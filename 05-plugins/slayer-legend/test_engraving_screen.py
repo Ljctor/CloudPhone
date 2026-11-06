@@ -325,5 +325,20 @@ class Preview(unittest.TestCase):
         self.assertAlmostEqual(y, 0.35538461538461535)
 
 
+class LiveEcstasyInventory(unittest.TestCase):
+    def test_all_eight_cards_and_second_j_level_50(self):
+        for width, height in ((480, 1040), (720, 1560)):
+            with self.subTest(width=width):
+                shot = resized(fixtures.screen("eg_ecstasy_cards"), width, height)
+                cards = es.cards(shot, TABLE["shapes"])
+                self.assertEqual([card["index"] for card in cards], list(range(8)))
+                self.assertEqual([card["shape"] for card in cards], ["L", "J", "L", "I", "I", "I", "I", "L"])
+                self.assertEqual([card["level"] for card in cards], [45, 50, 45, 47, 47, 49, 49, 46])
+                self.assertEqual([card["locked"] for card in cards], [True] * 8)
+                self.assertEqual([card["placed"] for card in cards], [False, False, False, True, True, True, True, False])
+                self.assertEqual(cards[1]["cells"], [(0, 1), (1, 1), (2, 0), (2, 1)])
+                self.assertEqual(len(es.crystals(shot, 1)), 4)
+
+
 if __name__ == "__main__":
     unittest.main()

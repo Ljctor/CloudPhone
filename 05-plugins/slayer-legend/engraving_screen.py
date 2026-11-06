@@ -282,7 +282,8 @@ def crystals(shot, index):
     """The centres (x, y pixels) of the crystals drawn on a card: the bright
     top facets (red + green >= 84; the links between them are dimmer), in
     the card's middle (not its icon, padlock, E or Lv text), each facet a
-    group of at least 3 pixels, facets closer than 7 px merged."""
+    group of at least 4 pixels, facets closer than 7 px merged. The real
+    Ecstasy J card has a separate 3-pixel drawing fragment, not a crystal."""
     x0, y0 = _card_px(shot, index)
     def facet(x, y):
         r, g, b = _pixel(shot, x, y)
@@ -304,7 +305,7 @@ def crystals(shot, index):
             seen.add((x, y))
             group.append((x, y))
             todo.extend((x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if (x + dx, y + dy) in bright)
-        if len(group) >= 3:
+        if len(group) >= 4:
             groups.append((sum(x for x, _ in group) / len(group), sum(y for _, y in group) / len(group)))
     merged = []
     for cx, cy in groups:

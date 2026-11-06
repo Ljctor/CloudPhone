@@ -645,7 +645,18 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None):
         if seen.get("screen") == "latent_power":
             return "latent_power" if getattr(screens, "latent_power", lambda image: False)(shot) else None
         panel = character_panel(shot)
-        return panel if seen.get("screen") == "battle" and panel in seen.get("overlays", ()) else None
+        overlays = set(seen.get("overlays", ()))
+        if seen.get("screen") != "battle":
+            return None
+        if panel and panel in overlays:
+            return panel
+        # Equipment has its own guarded close-tab route. A lit label alone
+        # is insufficient: require the recognised Weapon overlay as well.
+        if ("equipment_weapon" in overlays
+                and not overlays.difference({"panel", "equipment_weapon", "better_weapon_toast"})
+                and screens.open_tab(shot) == (.41, "equipment_weapon")):
+            return "equipment_weapon"
+        return None
 
     def menu_recoverable(shot):
         """Read-only capability: exactly the panels this recovery can close."""
@@ -659,11 +670,12 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None):
         async def leave_menu():
             shot = await look()
             if not parked(shot) and not await ports.analyse(screens.plain_battle, shot):
-                if await ports.analyse(getattr(screens, "latent_power", lambda image: False), shot):
-                    await to_battle()
-                else:
-                    panel = await ports.analyse(character_panel, shot)
-                    await close_character(shot, panel)
+                route = await ports.analyse(menu_recovery_key, shot)
+                if route is None:
+                    raise Stop("panneau non reconnu : navigation arrêtée")
+                # Use the common fresh-screen dispatcher, which closes each
+                # recognised panel through its own guard under this lease.
+                await to_battle()
 
         async def finish_parking():
             if not parks(mode):

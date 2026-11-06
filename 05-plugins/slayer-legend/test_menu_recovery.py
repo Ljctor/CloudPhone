@@ -323,6 +323,56 @@ def build(game):
         return soul.build(game)
 
 
+class EquipmentRecovery(unittest.TestCase):
+    def build_equipment(self, game, recognised=True):
+        original = soul.fake_screens()
+        old_look = original.look
+        def look(shot):
+            seen = old_look(shot)
+            if recognised and shot[2]['screen'] == 'equipment':
+                seen['overlays'] = ['panel', 'equipment_weapon']
+            return seen
+        original.look = look
+        with patch.object(soul, 'fake_screens', return_value=original):
+            return soul.build(game)
+
+    def test_real_equipment_landmarks_route_as_equipment_not_character(self):
+        shot = model.screen(*screens.REGISTRY['equipment_weapon']['fixtures'], 'equipment_close_tab_lit_live_480')
+        game = soul.Game()
+        with patch.object(soul, 'fake_screens', return_value=screens):
+            _, api = soul.build(game)
+        self.assertEqual(screens.open_tab(shot), (.41, 'equipment_weapon'))
+        self.assertFalse(any(getattr(screens, name)(shot) for name in ('character_enhance', 'character_growth', 'character_promotion')))
+        self.assertEqual(api['menu_recovery_key'](shot), 'equipment_weapon')
+
+    def test_recognised_equipment_dispatches_own_close_then_parks(self):
+        game = soul.Game(screen='equipment')
+        _, api = self.build_equipment(game)
+        before = game.state['equipped'], game.state['selected']
+        self.assertEqual(api['menu_recovery_key'](game.snapshot()), 'equipment_weapon')
+        answer = asyncio.run(api['back_to_battle']('mpw4'))
+        self.assertEqual(answer['result'], 'done', answer)
+        self.assertEqual(game.moves, [('equipment_weapon','close_tab'),('battle','menu_equipment'),
+                                      ('equipment_weapon','soul_weapon')])
+        self.assertEqual((game.state['equipped'],game.state['selected']), before)
+        self.assertEqual(game.leases, [('stage_change','farm mpw4')])
+        self.assertNotIn('verified_setup', answer)
+
+    def test_lit_equipment_without_specific_overlay_never_taps(self):
+        game = soul.Game(screen='equipment')
+        _, api = self.build_equipment(game, recognised=False)
+        self.assertFalse(api['menu_recoverable'](game.snapshot()))
+        self.assertEqual(asyncio.run(api['back_to_battle']('mpw4'))['result'], 'failed')
+        self.assertEqual(game.moves, [])
+
+    def test_no_effect_close_stops_without_repeating_or_parking(self):
+        game = soul.Game(screen='equipment')
+        game.apply = lambda *args: None
+        _, api = self.build_equipment(game)
+        self.assertEqual(asyncio.run(api['back_to_battle']('mpw4'))['result'], 'failed')
+        self.assertEqual(game.moves, [('equipment_weapon','close_tab')])
+
+
 class MenuRecovery(unittest.TestCase):
     def test_promotion_closes_once_then_parks_without_changing_loadout(self):
         game = soul.Game(screen='promotion')

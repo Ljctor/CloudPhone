@@ -7,6 +7,7 @@ python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend/review_app" -p
 # Real manual-edge:<capture> graph IDs retain history and consume only their exact integration marker.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend/review_app" -p test_review_server.py -q
 base=${1:?Usage: verify.sh http://LISTEN_ADDRESS:WEB_PORT}
+python3 "$(dirname "$0")/../slayer-legend/test_engraving_screen.py" LiveEcstasyInventory
 curl -fsS "${base%/}/api/v1/plugins/slayer-legend/navigation/oral-feedback?limit=1" | python3 -c '
 import json, sys
 queue = json.load(sys.stdin)
@@ -26,6 +27,7 @@ node "$(dirname "$0")/../slayer-legend/test_page_inventory.mjs"
 # Root section declarations keep Overlay free of a menu logo.
 node "$(dirname "$0")/../slayer-legend/test_page_game.mjs"
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_title_logo.py -q
+# Real Equipment/Weapon routes use the shared guarded dispatcher; no generic Character fallback.
 # Real Latent Power and Character landmarks; Enhance/Growth/Promotion use their
 # identified close tab, with ambiguous identities and unknown returns refused.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_menu_recovery.py -q
