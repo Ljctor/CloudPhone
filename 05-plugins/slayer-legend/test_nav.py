@@ -193,8 +193,7 @@ class Graph(unittest.TestCase):
         self.assertIsNone(nav.guard("battle", "preset_badge", 0.965, 0.405))
         self.assertIn("forbidden", nav.guard("battle", "auto", 0.93, 0.447))
         self.assertIn("forbidden", nav.guard("battle", "auto", 0.93, 0.447, verified=True))
-        self.assertIsNone(nav.validate("battle_settings", "preset", 0.66, 0.305))
-        self.assertIn("paused by the user", nav.guard("battle_settings", "preset", 0.66, 0.305))
+        self.assertIn("check first", nav.guard("battle_settings", "preset", 0.66, 0.305))
         self.assertIsNone(nav.guard("battle_settings", "close", 0.09, 0.965))
 
     def test_select_region(self):
@@ -230,6 +229,21 @@ class Graph(unittest.TestCase):
         self.assertIn("paused by the user", nav.guard("mine_fight", "repeat", *mine.REPEAT_TAP))
         self.assertIsNone(nav.guard("mine_list", "scroll", 0.5, 0.40, "swipe"))
         self.assertIsNone(nav.guard("mine_list", "scroll", 0.5, 0.65, "swipe"))
+
+
+class ConfiguredPreset(unittest.TestCase):
+    def test_only_configured_button_with_readable_different_selection_is_allowed(self):
+        seen = {"settings_open": True, "configured_preset": "IV", "selected_preset": "III"}
+        self.assertTrue(nav.action_allowed("battle_settings", "preset"))
+        self.assertIsNone(nav.guard("battle_settings", "preset", .66, .305, verified=True, seen=seen))
+        for update in ({"settings_open": False}, {"selected_preset": None}, {"selected_preset": "IV"},
+                       {"configured_preset": None}, {"configured_preset": "II"}):
+            self.assertIsNotNone(nav.guard("battle_settings", "preset", .66, .305,
+                                          verified=True, seen={**seen, **update}))
+        self.assertIsNotNone(nav.guard("battle_settings", "preset", .66, .305, verified=True))
+        self.assertIsNotNone(nav.guard("battle_settings", "preset", .66, .305, seen=seen))
+        self.assertFalse(nav.action_allowed("battle", "auto"))
+        self.assertFalse(nav.action_allowed("quest_panel", "claim"))
 
 
 if __name__ == "__main__":

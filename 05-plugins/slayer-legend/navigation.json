@@ -3178,7 +3178,7 @@
       0.9,
       0.32
      ],
-     "label": "preset I-V (x 0.17/0.32/0.50/0.66/0.83); III is mpw18"
+     "label": "preset I-V (x 0.17/0.32/0.50/0.66/0.83); III is mpw18", "precondition": "fresh Battle settings title and a different readable selected preset; target is the configured preset only", "needs": {"configured_preset": true}
     }
    ]
   },

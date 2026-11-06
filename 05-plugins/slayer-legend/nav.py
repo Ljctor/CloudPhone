@@ -69,6 +69,14 @@ def _needs(screen, move, x, y, seen):
     where = f"{screen}/{move['id']}"
     if not isinstance(seen, dict):
         return f"{where} needs what the fresh capture shows (seen)"
+    if needs.get("configured_preset"):
+        numerals = ("I", "II", "III", "IV", "V")
+        target, selected = seen.get("configured_preset"), seen.get("selected_preset")
+        if not seen.get("settings_open") or target not in numerals or selected not in numerals or target == selected:
+            return f"{where} needs fresh Battle settings and a different readable configured preset"
+        point = ((.17, .32, .50, .66, .83)[numerals.index(target)], .305)
+        if abs(x - point[0]) > .01 or abs(y - point[1]) > .01:
+            return f"{where} must tap only the configured preset {target}"
     if needs.get("required_screen") and (seen.get("look") or {}).get("screen") != needs["required_screen"]:
         return f"{where} needs the freshly recognised screen {needs['required_screen']!r}"
     if needs.get("reduced_battle"):
@@ -140,6 +148,7 @@ ENGRAVING_ACTIONS = frozenset({
 
 
 SOUL_WEAPON_ACTIONS = frozenset({("soul_weapon", "equip")})
+PRESET_ACTIONS = frozenset({("battle_settings", "preset")})
 
 def action_allowed(screen, move_id):
     """Policy preflight only; never substitutes for guard's fresh geometry."""
@@ -147,14 +156,14 @@ def action_allowed(screen, move_id):
     return bool(move and not move.get("forbidden")
                 and (move.get("semantic_kind") in ("navigation", "draggable")
                      or (move.get("semantic_kind") == "action"
-                         and (screen, move_id) in ENGRAVING_ACTIONS | SOUL_WEAPON_ACTIONS)))
+                         and (screen, move_id) in ENGRAVING_ACTIONS | SOUL_WEAPON_ACTIONS | PRESET_ACTIONS)))
 
 
 def guard(screen, move_id, x=None, y=None, kind="tap", verified=False, seen=None):
     """Validate calibrated navigation, then enforce the user's action pause.
 
     Only the four engraving finishing actions and the configured Soul Weapon
-    Equip action are exempt from the action pause.
+    Equip and configured Battle settings preset actions are exempt from the action pause.
     Their calibrated preconditions and geometry still pass through validate().
     Pink draggables retain all existing shape, identity and forbidden checks;
     debug annotations never grant permission to an unknown move.
@@ -189,6 +198,9 @@ def check():
             seen = {"tags": [], "tag": needs.get("tag"), "selected": "target", "target": "target",
                     "active_tab": needs.get("active_tab"),
                     "tag_box": [point[0] - 0.01, point[1] - 0.01, point[0] + 0.01, point[1] + 0.01]} if point else None
+            if point and needs.get("configured_preset"):
+                point = (.66, .305)
+                seen.update(settings_open=True, configured_preset="IV", selected_preset="III")
             if point and needs.get("required_screen"):
                 seen.update(look={"screen": needs["required_screen"], "overlays": []})
             if point and needs.get("reduced_battle"):

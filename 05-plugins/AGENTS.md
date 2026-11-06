@@ -7,6 +7,14 @@ Default task: after part 04 converged, install the plugins with
 
 Rules:
 
+- Configured farming setup authorizes `battle_settings/preset` as an explicit
+  action exception alongside the existing Soul Weapon Equip and engraving
+  exceptions. Only the configured preset's calibrated button may be tapped,
+  with a fresh Battle settings title and a different selected preset read as
+  I–V. Verify the selected frame and then its battle badge. Opening the badge
+  retains its existing guarded arrow sequence. AUTO and spending stay forbidden;
+  this exception grants no other orange action.
+
 - Free play reserves control for the user, including when the game is not
   in the foreground. An agent must not launch the game, switch to Agent mode,
   or run gameplay tests merely because the phone appears idle. A general

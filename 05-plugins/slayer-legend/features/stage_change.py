@@ -492,7 +492,11 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None):
         seen = await ports.analyse(controls.selected, shot)
         if seen != name:
             preset_policy(name, seen)
-            await tap(shot, "battle_settings", "preset", controls.preset_tap(name))
+            if seen not in ("I", "II", "III", "IV", "V"):
+                raise Stop("choix du preset {preset} dans Battle settings (lu : {seen})", preset=name, seen=t("rien"))
+            await tap(shot, "battle_settings", "preset", controls.preset_tap(name), verified=True,
+                      seen={"settings_open": bool(await ports.analyse(controls.settings_open, shot)),
+                            "configured_preset": name, "selected_preset": seen})
             shot, chosen = await settle(controls.selected, accept=lambda v: v == name)
             if chosen != name:
                 raise Stop("choix du preset {preset} dans Battle settings (lu : {seen})", preset=name,

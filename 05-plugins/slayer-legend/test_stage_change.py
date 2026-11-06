@@ -556,6 +556,31 @@ class Sequence(unittest.TestCase):
         self.assertEqual(game.moves, [])
 
 
+class ConfiguredPreset(unittest.TestCase):
+    def test_runtime_guard_applies_configured_preset_and_reads_it_back(self):
+        game = Game(stage=920, preset="III")
+        ports = game.ports()
+        ports.action_allowed = nav.action_allowed
+        api = feature.stage_change(ports, *readers(game), rules, TABLE)["api"]
+        answer = asyncio.run(api["set_preset"]("IV"))
+        self.assertEqual(answer["result"], "done", answer)
+        self.assertEqual(game.state["preset"], "IV")
+        self.assertEqual(game.moves.count(("battle_settings", "preset")), 1)
+        self.assertNotIn(("battle", "auto"), game.moves)
+
+    def test_unreadable_selected_preset_stops_before_action(self):
+        game = Game(stage=920, preset="III")
+        ports = game.ports()
+        ports.action_allowed = nav.action_allowed
+        parts = readers(game)
+        parts[2].selected = lambda shot: None
+        api = feature.stage_change(ports, *parts, rules, TABLE)["api"]
+        answer = asyncio.run(api["set_preset"]("IV"))
+        self.assertEqual(answer["result"], "failed")
+        self.assertNotIn(("battle_settings", "preset"), game.moves)
+        self.assertEqual(game.state["preset"], "III")
+
+
 class Switches(unittest.TestCase):
     def test_plan_by_default_and_post(self):
         game = Game()

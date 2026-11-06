@@ -7,6 +7,9 @@ python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend/review_app" -p
 # Real manual-edge:<capture> graph IDs retain history and consume only their exact integration marker.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend/review_app" -p test_review_server.py -q
 base=${1:?Usage: verify.sh http://LISTEN_ADDRESS:WEB_PORT}
+# The configured preset alone is allowed, with fresh identity and target geometry.
+python3 "$(dirname "$0")/../slayer-legend/test_nav.py" ConfiguredPreset
+python3 "$(dirname "$0")/../slayer-legend/test_stage_change.py" ConfiguredPreset
 python3 "$(dirname "$0")/../slayer-legend/test_engraving_screen.py" LiveEcstasyInventory
 curl -fsS "${base%/}/api/v1/plugins/slayer-legend/navigation/oral-feedback?limit=1" | python3 -c '
 import json, sys
