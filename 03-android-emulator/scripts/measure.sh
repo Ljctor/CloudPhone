@@ -20,7 +20,9 @@ require_root
 load_conf
 
 seconds=${1:-60}
-[[ $seconds =~ ^[0-9]+$ ]] && [ "$seconds" -ge 10 ] || die "SECONDS must be a whole number, at least 10"
+if ! [[ $seconds =~ ^[0-9]+$ ]] || [ "$seconds" -lt 10 ]; then
+  die "SECONDS must be a whole number, at least 10"
+fi
 
 pgrep -u "$SERVICE_USER" -f "tcp:$ANDROID_ADB_SERVER_PORT" >/dev/null ||
   die "no adb server of $SERVICE_USER on port $ANDROID_ADB_SERVER_PORT: is the instance running?"
