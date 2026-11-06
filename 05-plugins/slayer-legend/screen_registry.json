@@ -160,13 +160,13 @@
       "identifies_parent": true,
       "parent_anchors": [
         {"patch": "settings_live_header", "limit": 0.45},
-        {"patch": "settings_live_presets_ii", "limit": 0.45},
+        {"reader": "battle_controls.selected"},
         {"patch": "settings_live_close", "limit": 0.45}
       ],
       "anchors": [
         {"patch": "settings_title", "limit": 0.6}
       ],
-      "fixtures": ["battle_emerald", "settings_title", "settings_live_header", "settings_live_presets_ii", "settings_live_close"]
+      "fixtures": ["battle_emerald", "settings_title", "settings_live_header", "settings_live_presets_ii", "settings_live_presets_iii", "settings_live_close"]
     },
     "better_weapon_toast": {
       "battle_viewport": {"size": "unknown", "rect": null, "source": null, "calibrated": false, "shaded": null},

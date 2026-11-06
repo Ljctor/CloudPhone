@@ -419,6 +419,7 @@ def _share_margin(value, level, above):
 
 _engraving = None
 _soul_weapon = None
+_battle_controls = None
 # Anchors of one look share measurements; concurrent executor workers must
 # never reuse measurements from another capture. Direct margin() calls use
 # no cache. ContextVar also restores the caller's cache on a nested look.
@@ -604,7 +605,17 @@ def quest_panel(shot):
 
 def _reader(name):
     """A reader by name: one of this module's, or engraving_screen's."""
-    global _engraving, _soul_weapon
+    global _engraving, _soul_weapon, _battle_controls
+    if name.startswith("battle_controls."):
+        if _battle_controls is None:
+            with _seen_lock:
+                if _battle_controls is None:
+                    spec = importlib.util.spec_from_file_location(
+                        "cloudphone_plugin_slayer_legend_screens_controls", os.path.join(HERE, "battle_controls.py"))
+                    module = importlib.util.module_from_spec(spec)
+                    spec.loader.exec_module(module)
+                    _battle_controls = module
+        return getattr(_battle_controls, name.split(".", 1)[1])
     if name.startswith("soul_weapon."):
         if _soul_weapon is None:
             with _seen_lock:

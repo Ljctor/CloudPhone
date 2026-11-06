@@ -174,6 +174,22 @@ class Registry(unittest.TestCase):
                 self.assertEqual(found['screen'], 'unknown')
                 self.assertNotIn('battle_settings', found['overlays'])
 
+    def test_battle_settings_parent_is_independent_of_selected_preset(self):
+        for preset in ('ii', 'iii'):
+            parts = ['settings_live_header', f'settings_live_presets_{preset}', 'settings_live_close']
+            for width, height in ((480, 1040), (720, 1560)):
+                with self.subTest(preset=preset, width=width):
+                    shot = scaled(screen(*parts), width, height)
+                    found = screens.look(shot)
+                    self.assertEqual(found['screen'], 'battle')
+                    self.assertIn('battle_settings', found['overlays'])
+                    self.assertFalse(found['plain'])
+            for missing in parts:
+                with self.subTest(preset=preset, missing=missing):
+                    found = screens.look(screen(*(part for part in parts if part != missing)))
+                    self.assertEqual(found['screen'], 'unknown')
+                    self.assertNotIn('battle_settings', found['overlays'])
+
     def test_every_id_is_a_navigation_screen_or_a_named_overlay(self):
         overlays_only = {"panel", "better_weapon_toast"}
         for key, entry in screens.REGISTRY.items():

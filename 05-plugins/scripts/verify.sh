@@ -7,6 +7,7 @@ python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend/review_app" -p
 # Real manual-edge:<capture> graph IDs retain history and consume only their exact integration marker.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend/review_app" -p test_review_server.py -q
 base=${1:?Usage: verify.sh http://LISTEN_ADDRESS:WEB_PORT}
+python3 "$(dirname "$0")/../slayer-legend/test_screen_model.py" Registry.test_battle_settings_parent_is_independent_of_selected_preset Registry.test_complete_battle_settings_identifies_its_dimmed_parent
 # The configured preset alone is allowed, with fresh identity and target geometry.
 python3 "$(dirname "$0")/../slayer-legend/test_nav.py" ConfiguredPreset
 python3 "$(dirname "$0")/../slayer-legend/test_stage_change.py" ConfiguredPreset
