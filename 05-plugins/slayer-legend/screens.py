@@ -645,6 +645,21 @@ def equipment_weapon_tab(shot):
     return _reader("soul_weapon.tab")(shot) == "weapon"
 
 
+_accessories_label_patches = None
+
+
+def equipment_accessories_label(shot):
+    """Real old Accessories and current Accessory labels; selection is a
+    separate calibrated brightness reading, never inferred from the word."""
+    global _accessories_label_patches
+    if _accessories_label_patches is None:
+        _accessories_label_patches = (
+            Patch("equipment_l3_accessories_tabs", (104, 0, 93, 24), limit=.6),
+            Patch("equipment_accessory_label_live_480", limit=.6),
+        )
+    return any(patch.margin(shot) > 0 for patch in _accessories_label_patches)
+
+
 def equipment_accessories_tab(shot):
     return _reader("soul_weapon.tab")(shot) == "accessories"
 

@@ -132,7 +132,7 @@
       "battle_viewport": {"size": "small", "rect": [0.0, 0.046153846153846156, 1.0, 0.38846153846153847], "source": "screenshots/equipment_accessories.png", "calibrated": true, "shaded": false},
       "kind": "overlay", "over": ["battle"], "status": "registered",
       "anchors": [
-        {"patch": "equipment_l3_accessories_tabs", "box": [104, 0, 93, 24], "limit": 0.6},
+        {"reader": "equipment_accessories_label"},
         {"reader": "equipment_accessories_tab"}
       ],
       "fixtures": ["battle_emerald", "equipment_l3_accessories_tabs"]

@@ -63,8 +63,10 @@ export function hourlyRate(answer, field, fallback = null, now = responseTime(an
   else if (Object.hasOwn(answer?.resources ?? {}, field)) source = answer.resources[field];
   else return Number.isFinite(fallback?.hourly) && fallback.hourly >= 0
     && !fallback.invalidated && now - fallback.seen >= 0 && now - fallback.seen <= 300 ? fallback.hourly : null;
-  if (!source || source.status === 'stale' || !Number.isFinite(source.rate) || source.rate < 0) return null;
-  if (source.read != null && (now - source.read < 0 || now - source.read > (source.window ?? 300) + 10)) return null;
+  if (!source || (source.status && source.status !== 'measured')
+      || !Number.isFinite(source.rate) || source.rate < 0 || !Number.isFinite(source.read)) return null;
+  const window = Number.isFinite(source.window) && source.window > 0 ? source.window : 300;
+  if (!Number.isFinite(now) || now - source.read < 0 || now - source.read > window + 10) return null;
   return source.rate * 3600;
 }
 
@@ -96,8 +98,8 @@ export function soulsParts(souls) {
 // overlay: functions giving the lines written top left; enabled(): the
 // plugin is on (nothing is drawn while it is off).
 // Confidence grows as the measuring window fills: light blue to white.
-export function rateColour(answer, elapsed = 0) {
-  const share = Math.max(0, Math.min(1, ((answer?.span ?? 0) + elapsed) / (answer?.window ?? 300)));
+export function rateColour(answer) {
+  const share = Math.max(0, Math.min(1, (answer?.span ?? 0) / (answer?.window ?? 300)));
   return `rgb(${Math.round(175 + 80 * share)}, ${Math.round(221 + 34 * share)}, 255)`;
 }
 
@@ -212,7 +214,7 @@ export default function goldFeature(api, { overlay, enabled = () => true, screen
       const hourly = hourlyRate(gold.answer, field, gold.rates[field]);
       return hourly !== null ? `${shortNumber(hourly)}/h` : '.../h';
     });
-    const colour = rateColour(gold.answer, (Date.now() - gold.at) / 1000);
+    const colour = rateColour(gold.answer);
     rateRows.forEach(({ row }) => { row.style.opacity = String(gold.answer?.shade ?? 1); });
     const key = `${entries.join('|')}@${cell}@${colour}`;
     if (key !== ratesDrawn) {

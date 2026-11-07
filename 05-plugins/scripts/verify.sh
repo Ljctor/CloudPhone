@@ -101,6 +101,7 @@ python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_soul_
 # Selected Equipment text remains readable beside another tab's red badge.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_equipment_l3.py -q
 # Optional resource visits yield to failed or incomplete farming setup.
+# Both Accessory and legacy Accessories labels retain independent selected-tab proof.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_resource_refresh.py -q
 # Overlay groups hourly analysis and display settings; rate icons stay distinct.
 node "$(dirname "$0")/../slayer-legend/test_page_gold.mjs"

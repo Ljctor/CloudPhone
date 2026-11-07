@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import goldFeature, { combatCountersVisible, equipmentRateVisible, hourlyRate, measureResourceRate, estimatedCubes } from './page_gold.js';
+import goldFeature, { combatCountersVisible, equipmentRateVisible, hourlyRate, measureResourceRate, estimatedCubes, rateColour } from './page_gold.js';
 import { RATES, GOLD, OVERLAY } from './page_icons.js';
 import { GOLD_COUNTER_FONT as font, GOLD_COUNTER_SOURCES as sources } from './page_gold_counter_font.js';
 import { freshnessColour, observeResponse, responseTime } from './page_freshness.js';
@@ -36,6 +36,30 @@ assert.equal(hourlyRate({ resources: { cubes: measured } }, 'cubes', null, 1000)
   'a backend measurement survives a page reload without two client snapshots');
 assert.equal(hourlyRate({ souls: { blue: { ...measured, rate: 0 } } }, 'soul_blue', null, 1000), 0);
 const oldLocal = { hourly: 123, seen: 1000 };
+for (const field of ['gold', 'soul_green', 'soul_blue', 'soul_red', 'cubes', 'weapon_l3', 'accessory_l3']) {
+  const answer = (source) => field === 'gold' ? source : field.startsWith('soul_')
+    ? { souls: { [field.slice(5)]: source } } : { resources: { [field]: source } };
+  const source = { rate: 0, read: 1000, window: field === 'gold' ? 60 : 1800 };
+  assert.equal(hourlyRate(answer(source), field, oldLocal, 1001), 0, `${field}: measured zero stays zero`);
+  assert.equal(hourlyRate(answer(source), field, oldLocal, 1000 + source.window + 10), 0,
+    `${field}: existing freshness boundary is retained`);
+  assert.equal(hourlyRate(answer(source), field, oldLocal, 1000 + source.window + 11), null,
+    `${field}: an expired rate is unknown, never a permanent zero or fallback`);
+  for (const read of [undefined, null, NaN, Infinity, 1001]) {
+    assert.equal(hourlyRate(answer({ ...source, read }), field, oldLocal, 1000), null,
+      `${field}: missing or future acquisition dates cannot verify a rate`);
+  }
+  for (const status of ['unread', 'measuring', 'stale']) {
+    assert.equal(hourlyRate(answer({ ...source, status }), field, oldLocal, 1001), null,
+      `${field}: an explicit ${status} state cannot invent a measured zero`);
+  }
+}
+const sparseGold = { span: 3, window: 60 };
+assert.equal(rateColour(sparseGold, 120), rateColour(sparseGold),
+  'waiting without a new sample cannot fill a sparse confidence window');
+assert.notEqual(rateColour({ ...sparseGold, span: 30 }), rateColour(sparseGold),
+  'only a larger observed sample span increases confidence');
+assert.equal(rateColour({ span: 60, window: 60 }), 'rgb(255, 255, 255)');
 assert.equal(hourlyRate({ resources: { cubes: { rate: null } } }, 'cubes', oldLocal, 1000), null,
   'an explicit unknown backend rate cannot fall back to a local estimate');
 assert.equal(hourlyRate({ resources: { cubes: { ...measured, status: 'stale' } } }, 'cubes', oldLocal, 1000), null);

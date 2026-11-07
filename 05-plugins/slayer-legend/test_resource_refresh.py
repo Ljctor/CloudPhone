@@ -28,6 +28,32 @@ scroll_module = load("scrolling")
 REGISTRY = json.loads((HERE / "screen_registry.json").read_text())
 
 
+class AccessoryRoute(unittest.TestCase):
+    def test_real_selected_singular_accessory_is_a_refresh_destination(self):
+        screens = load("screens")
+        fixtures = load("test_fixtures")
+        shot = fixtures.screen("battle_emerald", "equipment_accessory_selected_live_480")
+        seen = screens.look(shot)
+        self.assertTrue(screens.equipment_accessories_tab(shot))
+        self.assertEqual(seen["screen"], "battle")
+        self.assertIn("equipment_accessories", seen["overlays"])
+        self.assertNotIn("equipment_weapon", seen["overlays"])
+        self.assertFalse(screens.character_enhance(shot))
+        route = next(move for move in nav.connections("equipment_weapon") if move["id"] == "accessories")
+        self.assertEqual(route["to"], "equipment_accessories")
+        self.assertIsNone(nav.guard("equipment_weapon", "accessories", *route["tap"]))
+
+    def test_current_singular_label_and_legacy_plural_are_recognised(self):
+        screens = load("screens")
+        fixtures = load("test_fixtures")
+        current = fixtures.screen("equipment_accessory_label_live_480")
+        legacy = fixtures.screen("equipment_l3_accessories_tabs")
+        self.assertTrue(screens.equipment_accessories_label(current))
+        self.assertTrue(screens.equipment_accessories_label(legacy))
+        self.assertFalse(screens.equipment_accessories_label((480,1040,bytes(480*1040*3))))
+        self.assertFalse(screens.equipment_accessories_tab(fixtures.screen("equipment_l3_weapon_tabs")), "visible unselected label never authorises Accessories")
+        self.assertFalse(screens.equipment_accessories_tab(current), "label alone is not selected-tab proof")
+
 class ResourcePriority(unittest.TestCase):
     def test_never_read_then_unverified_then_oldest_with_zero_kept_as_known(self):
         facts = {field: {"value": 0, "seen": 99, "verified": True}
