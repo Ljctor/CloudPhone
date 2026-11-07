@@ -30,6 +30,22 @@ def fixture(name):
 
 
 class NativeCubes(unittest.TestCase):
+    def test_native_shorter_counts_use_measured_baselines(self):
+        for name, text, size, baseline in (
+            ('cube_balance_480_short_a', '145,909,737', 36, 15.25),
+            ('cube_balance_480_short_b', '145,917,861', 38, 15.75),
+        ):
+            with self.subTest(name=name):
+                shot = fixture(name)
+                # Blind decoder sees no supplied amount or character cuts.
+                self.assertEqual(cubes.read(shot), {'text': text, 'value': int(text.replace(',', ''))})
+                alternatives = native.paths(native._mask(shot))
+                self.assertEqual(alternatives[0][0], 0)
+                self.assertEqual(alternatives[0][1], text)
+                self.assertEqual(alternatives[0][2], size)
+                self.assertEqual(alternatives[0][4], baseline)
+                self.assertGreaterEqual(alternatives[1][0] - alternatives[0][0], native.MIN_MARGIN)
+
     def test_reviewed_native_balances(self):
         for name, text in (
             ('cube_balance_480_base', '9,836,747,942'),

@@ -24,15 +24,19 @@ def resource_refresh(ports, screens, navigation, equipment, weapon, scrolling, m
               "supervised_verified": saved.get("supervised_verified") is True,
               "last_attempt": saved.get("last_attempt"), "last_complete": saved.get("last_complete"),
               "next_at": 0, "read": dict(saved.get("read") or {}), "missing": [],
-              "priority": [], "unsupported": rules.unsupported(), "coverage_complete": False}
+              "priority": [], "unsupported": rules.unsupported(), "coverage_complete": False,
+              "deferred_groups": [name for name in saved.get("deferred_groups", [])
+                                  if name in ("cubes", "weapon_l3", "accessory_l3")],
+              "phase_outcomes": {}}
     running = {"task": None, "mode": None, "deadline": None, "reported": None, "supervised_task": None,
                "cancelled": False, "supervised": False, "loadout": None}
     ports.store.register("resource_refresh", lambda: {key: status[key] for key in (
-        "last_attempt", "last_complete", "read", "supervised_verified")})
+        "last_attempt", "last_complete", "read", "supervised_verified", "deferred_groups")})
 
     def state():
         return {**status, "read": dict(status["read"]), "missing": list(status["missing"]),
-                "priority": list(status["priority"]), "unsupported": copy.deepcopy(status["unsupported"])}
+                "priority": list(status["priority"]), "unsupported": copy.deepcopy(status["unsupported"]),
+                "deferred_groups": list(status["deferred_groups"]), "phase_outcomes": copy.deepcopy(status["phase_outcomes"])}
 
     def report(result, reason=None):
         status.update(result=result, reason_t=reason)
@@ -197,9 +201,13 @@ def resource_refresh(ports, screens, navigation, equipment, weapon, scrolling, m
         raise UnreadCounter(f"{field} not found or unread within gesture limit")
 
     async def phase(field, expected, operation):
+        status["deferred_groups"] = [name for name in status["deferred_groups"] if name != field]
+        status["phase_outcomes"][field] = {"result": "reading"}
         try:
             await operation()
-        except UnreadCounter:
+            status["phase_outcomes"][field] = {"result": "observed"}
+        except UnreadCounter as error:
+            status["phase_outcomes"][field] = {"result": "unread", "reason": str(error)}
             # A missing number is independent from the next resource. Only
             # continue once the unchanged, authorized screen is read again;
             # a different screen/user interruption must still stop everything.
@@ -267,10 +275,17 @@ def resource_refresh(ports, screens, navigation, equipment, weapon, scrolling, m
             raise Stopped("no calibrated resource route from the current screen")
         await visible_resources(shot, source, rules.TOP_FIELDS + (rules.SOUL_FIELDS if source == "soul_weapon" else ()))
         groups = {"cubes": ("cubes",), "weapon_l3": ("weapon_l3",), "accessory_l3": ("accessory_l3",)}
-        order = sorted(groups, key=lambda name: min(status["priority"].index(field) for field in groups[name]))
+        # A group omitted for the return reserve goes first next time.
+        # Otherwise repeatedly unverified counters can starve an old balance.
+        deferred = list(status["deferred_groups"])
+        order = sorted(groups, key=lambda name: (name not in deferred,
+                       deferred.index(name) if name in deferred else min(status["priority"].index(field) for field in groups[name])))
         for name in order:
             if ports.clock.monotonic() + rules.RETURN_RESERVE >= running["deadline"]:
                 for remaining in order[order.index(name):]:
+                    if remaining not in status["deferred_groups"]:
+                        status["deferred_groups"].append(remaining)
+                    status["phase_outcomes"][remaining] = {"result": "budget_deferred"}
                     if remaining not in status["missing"]:
                         status["missing"].append(remaining)
                 break
@@ -319,8 +334,6 @@ def resource_refresh(ports, screens, navigation, equipment, weapon, scrolling, m
             if status["result"] in ("idle", "pending_supervision"):
                 report("pending_supervision", ports.t("Actualisation des ressources : premier passage supervisé en attente"))
             return state()
-        if supervised and status["supervised_verified"]:
-            return state()
         if not supervised and ports.clock.wall() < status["next_at"]:
             return state()
         current = modes["state"]()
@@ -337,6 +350,7 @@ def resource_refresh(ports, screens, navigation, equipment, weapon, scrolling, m
         facts = ports.game.get("facts", lambda: {})()
         status["priority"] = rules.priority(facts, status["read"])
         status["coverage_complete"] = False
+        status["phase_outcomes"] = {}
         status["last_attempt"] = ports.clock.wall()
         running.update(task=asyncio.current_task(), mode=current["mode"], deadline=ports.clock.monotonic() + rules.DEADLINE,
                        cancelled=False, supervised=supervised,
@@ -425,7 +439,7 @@ def resource_refresh(ports, screens, navigation, equipment, weapon, scrolling, m
         if not isinstance(body, dict) or body.get("supervised") is not True:
             return ports.respond({"error_t": ports.t("Attendu : {expected}", expected="{supervised: true}")}, status=400)
         task = running["supervised_task"]
-        if status["supervised_verified"] or status["active"] or task is not None and not task.done():
+        if status["active"] or task is not None and not task.done():
             return ports.respond({"accepted": False, **state()}, status=409)
         running["supervised_task"] = ports.spawn(tick(supervised=True))
         return ports.respond({"accepted": True, **state()})

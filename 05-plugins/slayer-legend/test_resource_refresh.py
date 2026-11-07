@@ -181,6 +181,7 @@ class ResourceRefresh(unittest.IsolatedAsyncioTestCase):
                                        {"state": lambda: model["mode"]}, farming, gold, rules,
                                        loadout=lambda name: model["loadout"])
         refresh_ref.update(part)
+        hooks["supervised_handler"] = next(handler for method, path, handler in part["routes"] if method == "POST")
         return model, inputs, captures, observed, intents, hooks, ports, part["api"]
 
     async def test_failed_setup_never_gives_resource_visits_priority_over_repair(self):
@@ -218,6 +219,38 @@ class ResourceRefresh(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(len(result["unsupported"]), 13)
             self.assertFalse(result["coverage_complete"], "uncalibrated resources stay explicit")
             self.assertFalse(any(action in ("equip", "enhance", "auto", "obtain") for _, action in inputs))
+
+    async def test_budget_deferred_cube_precedes_frequently_unverified_weapon_next_visit(self):
+        model, inputs, captures, observed, intents, hooks, ports, api = self.build()
+        ports.game["facts"] = lambda: {
+            **{field: {"value": 1, "seen": 90, "verified": True} for field in rules.RESOURCE_FIELDS},
+            "weapon_l3": {"value": 1, "seen": 95, "verified": False},
+            "accessory_l3": {"value": 1, "seen": 96, "verified": False},
+        }
+        with patch.object(rules, "RETURN_RESERVE", 58):
+            first = await api["tick"]()
+        self.assertIn("cubes", first["deferred_groups"])
+        self.assertEqual(first["phase_outcomes"]["cubes"]["result"], "budget_deferred")
+        self.assertEqual(model["screen"], "soul_weapon")
+        self.assertNotIn(("equipment_weapon", "inspect_weapon"), inputs)
+        model["now"] = first["next_at"] + 1
+        before = len(inputs)
+        second = await api["tick"]()
+        visit = inputs[before:]
+        self.assertIn(("equipment_weapon", "inspect_weapon"), visit)
+        order = list(second["phase_outcomes"])
+        self.assertLess(order.index("cubes"), order.index("weapon_l3"))
+        self.assertEqual(second["phase_outcomes"]["cubes"]["result"], "observed")
+        self.assertNotIn("cubes", second["deferred_groups"])
+        self.assertEqual(model["screen"], "soul_weapon")
+
+    async def test_unread_cube_is_reported_distinctly_from_a_budget_skip(self):
+        model, inputs, captures, observed, intents, hooks, ports, api = self.build(unread_cube=True)
+        result = await api["tick"]()
+        self.assertEqual(result["phase_outcomes"]["cubes"]["result"], "unread")
+        self.assertIn("cubes unread", result["phase_outcomes"]["cubes"]["reason"])
+        self.assertNotIn("cubes", result["deferred_groups"])
+        self.assertEqual(model["screen"], "soul_weapon")
 
     async def test_never_read_accessory_precedes_historically_observed_cubes(self):
         model, inputs, captures, observed, intents, hooks, ports, api = self.build()
@@ -552,6 +585,45 @@ class ResourceRefresh(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(state["result"], "pending_supervision")
         self.assertFalse(state["supervised_verified"])
         self.assertEqual((inputs, captures), ([], []))
+
+    async def test_verified_supervised_run_can_repeat_before_the_automatic_interval(self):
+        model, inputs, captures, observed, intents, hooks, ports, api = self.build(verified=True)
+        requested = copy.deepcopy(model["mode"])
+        held = []
+        hooks["input"] = lambda *args: held.append(ports.lease.state()["holder"])
+        first = await api["tick"](supervised=True)
+        before = len(inputs)
+        self.assertLess(model["now"], first["next_at"])
+        second = await api["tick"](supervised=True)
+        self.assertGreater(len(inputs), before)
+        self.assertEqual(second["result"], "complete")
+        self.assertEqual(model["mode"], requested)
+        self.assertTrue(held)
+        self.assertEqual(set(held), {rules.HOLDER})
+        self.assertIsNone(ports.lease.state())
+
+    async def test_explicit_supervised_endpoint_rejects_duplicate_then_accepts_another(self):
+        model, inputs, captures, observed, intents, hooks, ports, api = self.build(verified=True)
+        ports.respond = lambda body, status=200: (body, status)
+        tasks = []
+        def spawn(coroutine):
+            task = asyncio.create_task(coroutine)
+            tasks.append(task)
+            return task
+        ports.spawn = spawn
+        async def json_body(): return {"supervised": True}
+        request = NS(json=json_body)
+        accepted, code = await hooks["supervised_handler"](request)
+        self.assertEqual((accepted["accepted"], code), (True, 200))
+        duplicate, code = await hooks["supervised_handler"](request)
+        self.assertEqual((duplicate["accepted"], code), (False, 409))
+        await tasks[-1]
+        accepted, code = await hooks["supervised_handler"](request)
+        self.assertEqual((accepted["accepted"], code), (True, 200))
+        await tasks[-1]
+        self.assertEqual(api["state"]()["result"], "complete")
+        self.assertEqual(model["screen"], "soul_weapon")
+        self.assertIsNone(ports.lease.state())
 
     async def test_successful_or_partial_supervised_return_arms_only_future_visits(self):
         for partial in (False, True):

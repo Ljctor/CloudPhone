@@ -7,6 +7,7 @@ python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend/review_app" -p
 # Real manual-edge:<capture> graph IDs retain history and consume only their exact integration marker.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend/review_app" -p test_review_server.py -q
 base=${1:?Usage: verify.sh http://LISTEN_ADDRESS:WEB_PORT}
+python3 "$(dirname "$0")/../slayer-legend/test_cube_native.py" NativeCubes.test_native_shorter_counts_use_measured_baselines
 python3 "$(dirname "$0")/../slayer-legend/test_screen_model.py" Registry.test_battle_settings_parent_is_independent_of_selected_preset Registry.test_complete_battle_settings_identifies_its_dimmed_parent
 # The configured preset alone is allowed, with fresh identity and target geometry.
 python3 "$(dirname "$0")/../slayer-legend/test_nav.py" ConfiguredPreset
@@ -102,6 +103,8 @@ python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_soul_
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_equipment_l3.py -q
 # Optional resource visits yield to failed or incomplete farming setup.
 # Both Accessory and legacy Accessories labels retain independent selected-tab proof.
+# Budget-deferred phases go before repeated reads; OCR misses stay independently diagnosed.
+# Explicit supervised visits may repeat; duplicate requests remain refused under the shared lease.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_resource_refresh.py -q
 # Overlay groups hourly analysis and display settings; rate icons stay distinct.
 node "$(dirname "$0")/../slayer-legend/test_page_gold.mjs"

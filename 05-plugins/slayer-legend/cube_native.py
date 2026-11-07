@@ -20,6 +20,10 @@ NATIVE_DIGITS_CALIBRATED = True
 MAX_PIXEL_ERROR = 2
 MIN_MARGIN = 4
 MAX_ADVANCE = 179.02  # Actual UI.Text rect 402.7875 times Canvas scale 480/1080.
+# Shorter real balances choose larger source fonts and a lower baseline.
+# Reviewed 145,909,737 and independent 145,917,861 match at zero pixel
+# error at 15.25 and 15.75; retain the existing fit/error/ambiguity limits.
+BASELINES = (14.0, 14.25, 14.5, 14.75, 15.0, 15.25, 15.5, 15.75)
 
 
 def paths(rows):
@@ -56,7 +60,7 @@ def paths(rows):
         if abs(glyphs['0'][1] * 0.5 - 2 - (bottom - top)) > 3:
             continue
         for origin in [first + v / 4 for v in range(-6, 2)]:
-            for baseline in (14.0, 14.25, 14.5, 14.75):
+            for baseline in BASELINES:
                 error = 1000000000.0
                 for char in '0123456789':
                     right = math.ceil(origin + glyphs[char][4] * 0.5 - 0.5)
