@@ -278,7 +278,7 @@ const historicalUi = loadout(api);
 await settle();
 historicalUi.options('mpw18').find((row) => row.label === 'État').value();
 await settle();
-const metrics = () => historicalUi.rateOptions('mpw18')[0].items();
+const metrics = () => historicalUi.historyItems('mpw18');
 assert.deepEqual(metrics().map((row) => row.key), ['gold', 'cubes', 'weapon_l3', 'soul_green', 'soul_blue', 'soul_red']);
 assert.equal(metrics()[0].value, '1.23B');
 assert.equal(metrics()[1].value, '2.35B', 'cube hourly rate is abbreviated');
@@ -287,8 +287,8 @@ assert.ok(metrics()[0].detail.includes('2023'));
 assert.equal(metrics()[3].value, '—');
 assert.equal(metrics()[3].detail, 'Jamais mesuré');
 for (const mode of ['free', 'mine', 'mpw4']) {
-  assert.equal(historicalUi.rateOptions(mode)[0].items().length, 6);
-  assert.ok(historicalUi.rateOptions(mode)[0].items().every((row) => row.value === '—'));
+  assert.equal(historicalUi.historyItems(mode).length, 6);
+  assert.ok(historicalUi.historyItems(mode).every((row) => row.value === '—'));
 }
 settings.stage18 = String(accepted.mpw18.stage + 1);
 historicalUi.onSetting('stage18', settings.stage18);
@@ -298,6 +298,36 @@ historicalUi.onSetting('stage18', settings.stage18);
 assert.equal(metrics()[0].value, '1.23B');
 rateHistory.configs.mpw18.revision = 'different-configuration';
 assert.ok(metrics().every((row) => row.value === '—'), 'another revision cannot supply rates');
+// Content identity survives a new acceptance revision and switching A → B → A.
+const targetA = structuredClone(accepted.mpw18);
+const targetB = { ...structuredClone(targetA), stage: targetA.stage + 1 };
+rateHistory.history = {
+  stableA: { mode: 'mpw18', target: { soul_weapon: targetA.soul_weapon, preset: targetA.preset, stage: targetA.stage },
+    revision: 'old-acceptance', fields: [{ field: 'gold', rate_per_hour: 7000,
+      measured_at: 1700000000, source: 'observed_window' }] },
+  stableB: { mode: 'mpw18', target: targetB, revision: 'another-acceptance', fields: [
+    { field: 'gold', rate_per_hour: 8000, measured_at: 1700000001, source: 'observed_window' }] },
+  wrongMode: { mode: 'mpw4', target: targetA, fields: [{ field: 'cubes', rate_per_hour: 9999,
+    measured_at: 1700000000, source: 'observed_window' }] },
+};
+const postsBeforeBrowsing = posts.length;
+assert.equal(metrics()[0].value, '7.00A');
+assert.equal(metrics()[1].value, '—', 'another mode cannot lend its measurement');
+settings.stage18 = String(targetB.stage);
+historicalUi.onSetting('stage18', settings.stage18);
+assert.equal(metrics()[0].value, '8.00A');
+settings.stage18 = String(targetA.stage);
+historicalUi.onSetting('stage18', settings.stage18);
+assert.equal(metrics()[0].value, '7.00A');
+const brief = historicalUi.historyBriefOptions('mpw18');
+assert.equal(brief[0].label, 'Derniers taux mesurés');
+assert.equal(brief.filter(row => row.compact).length, 6);
+assert.equal(brief[1].value(), '7.00A');
+assert.ok(brief[1].timestamp().includes('2023'));
+assert.equal(brief[2].value(), 'Jamais mesuré');
+assert.equal(posts.length, postsBeforeBrowsing, 'reading summaries never writes settings or starts gameplay');
+assert.deepEqual(historicalUi.historyBriefOptions('free'), []);
+assert.deepEqual(historicalUi.historyBriefOptions('mine'), []);
 historicalUi.dispose();
 assert.equal(deadlines.size, 0);
 console.log('Automatic complete loadout saving, ordered revisions, rejected/ambiguous writes and current evidence: OK');

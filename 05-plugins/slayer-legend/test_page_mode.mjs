@@ -37,8 +37,18 @@ for (const dialog of modeDialogs) {
   assert.equal(dialog.title, 'Configuration des modes');
   assert.equal(dialog.tabs, modeDialogs[0].tabs, 'all Configure buttons share the exact same tab definition');
   assert.equal(dialog.initialTab, dialog.select.value);
-  assert.equal(dialog.tabs.find((tab) => tab.id === dialog.initialTab).options[0].type, 'metrics');
-  assert.equal(dialog.tabs[0].options[0].items().length, 6);
+  for (const farming of ['mpw18', 'mpw4', 'soul']) {
+    const rates = dialog.tabs.find((tab) => tab.id === farming).options.filter((option) => option.compact);
+    assert.equal(rates.length, 6);
+    assert.ok(rates.every((row) => row.type === 'status' && row.icon() && row.timestamp));
+  }
+}
+for (const name of ['mpw18', 'mpw4', 'soul']) {
+  const index = ui.options.findIndex((option) => option.type === 'dialog' && option.select.value === name);
+  const rows = ui.options.slice(index + 1, index + 8);
+  assert.equal(rows[0].label, 'Derniers taux mesurés');
+  assert.equal(rows.filter((row) => row.type === 'status' && row.compact && row.historyMode === name).length, 6,
+    'six rates are directly visible under the selector without opening Configure');
 }
 assert.ok(!ui.options.find((option) => option.key === 'defaultMode').choices().some((choice) => choice.value === 'agent'));
 const intentRow = ui.options.find((option) => option.label === 'Intention');

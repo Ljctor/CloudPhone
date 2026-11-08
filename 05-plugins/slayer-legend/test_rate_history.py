@@ -130,6 +130,114 @@ class History(unittest.TestCase):
         self.assertEqual(self.row()['rate_per_hour'], 3600)
         self.assertEqual(self.row()['measured_at'], 1011)
 
+    def test_index_retains_a_b_a_and_all_history_across_restart(self):
+        original = copy.deepcopy(self.parts['soul'])
+        self.proof()
+        self.sample('gold', 100, 1001)
+        self.sample('gold', 110, 1011)
+        index_a = feature.key_of('soul', original)
+        self.parts['soul'] = {'stage': 921, 'preset': 'III',
+                              'soul_weapon': {'id': 43, 'variant': 'Gold-balanced'}}
+        self.now = 1020
+        self.proof()
+        self.sample('gold', 200, 1021)
+        self.sample('gold', 240, 1031)
+        index_b = feature.key_of('soul', self.parts['soul'])
+        self.assertNotEqual(index_a, index_b)
+        self.saved = json.loads(json.dumps(self.saved))
+        self.build()
+        answer = self.built['api']['get']()
+        self.assertEqual(set(answer['history']), {index_a, index_b})
+        self.assertEqual(answer['configs']['soul']['index'], index_b)
+        historical = lambda record: next(row for row in record['fields'] if row['field'] == 'gold')
+        self.assertEqual(historical(answer['history'][index_a])['rate_per_hour'], 3600)
+        self.assertEqual(historical(answer['history'][index_b])['rate_per_hour'], 14400)
+        # Returning to A immediately shows A's dated snapshot. It does not
+        # restore its previous active episode or fabricate a new timestamp.
+        self.parts['soul'] = {'soul_weapon': dict(reversed(list(original['soul_weapon'].items()))),
+                              'preset': original['preset'], 'stage': original['stage']}
+        self.now = 2000
+        returned = self.built['api']['get']()
+        self.assertEqual(returned['configs']['soul']['index'], index_a)
+        self.assertTrue(returned['configs']['soul']['historical'])
+        self.assertEqual(historical(returned['configs']['soul'])['measured_at'], 1011)
+        self.sample('gold', 999999, 2001)
+        self.assertEqual(self.row()['measured_at'], 1011, 'lookup never verifies an active episode')
+        self.assertEqual(set(self.built['api']['get']()['history']), {index_a, index_b})
+
+    def test_index_uses_canonical_target_and_isolates_modes_and_fields(self):
+        original = self.parts['soul']
+        key = feature.key_of('soul', original)
+        extra = {**copy.deepcopy(original), 'revision': 'presentation-only', 'slot_name': 'example'}
+        extra['soul_weapon']['label'] = 'display-only'
+        self.assertEqual(feature.key_of('soul', extra), key)
+        self.assertNotEqual(feature.key_of('mpw4', original), key)
+        for change in ({'stage': 921}, {'preset': 'III'},
+                       {'soul_weapon': {'id': 43, 'variant': 'Gold-maxed'}},
+                       {'soul_weapon': {'id': 32, 'variant': 'Gold-balanced'}}):
+            self.assertNotEqual(feature.key_of('soul', {**original, **change}), key)
+
+    def test_canonical_index_keeps_older_fields_across_receipt_revision_changes(self):
+        self.proof()
+        self.sample('gold', 100, 1001)
+        self.sample('gold', 110, 1011)
+        self.sample('cubes', 200, 1001)
+        self.sample('cubes', 210, 1011)
+        original_revision = engraving.revision(self.parts['soul'])
+        # Presentation metadata may alter a loadout receipt's revision, but
+        # it does not create another farming configuration or erase Cubes.
+        self.parts['soul']['revision'] = 'new-presentation-token'
+        self.now = 1020
+        self.proof(target=feature.target_of(self.parts['soul']))
+        self.sample('gold', 200, 1021)
+        self.sample('gold', 240, 1031)
+        self.assertEqual(self.row('cubes')['revision'], original_revision)
+        self.saved = json.loads(json.dumps(self.saved))
+        self.build()
+        self.assertEqual(len(self.built['api']['get']()['history']), 1)
+        self.assertEqual(self.row('gold')['measured_at'], 1031)
+        self.assertEqual(self.row('cubes')['measured_at'], 1011)
+        self.assertEqual(self.row('cubes')['rate_per_hour'], 3600)
+
+    def test_malformed_persisted_index_or_measurement_stays_unknown(self):
+        self.proof()
+        self.sample('gold', 100, 1001)
+        self.sample('gold', 110, 1011)
+        valid = copy.deepcopy(self.saved)
+        key = feature.key_of('soul', self.parts['soul'])
+        for damage in ('wrong_key', 'future', 'missing_revision', 'negative_rate', 'wrong_row_index', 'unbound_revision'):
+            with self.subTest(damage=damage):
+                self.saved = copy.deepcopy(valid)
+                configs = self.saved['config_rate_history']['configs']
+                row = configs[key]['rates']['gold']
+                if damage == 'wrong_key':
+                    configs['not-the-content-index'] = configs.pop(key)
+                elif damage == 'future':
+                    row['measured_at'] = row['window_end'] = self.now + 1
+                elif damage == 'missing_revision':
+                    row.pop('revision')
+                elif damage == 'wrong_row_index':
+                    row['config_index'] = 'another-configuration'
+                elif damage == 'unbound_revision':
+                    row.pop('config_index')
+                    row['revision'] = 'unrelated-receipt'
+                else:
+                    row['rate_per_hour'] = -1
+                self.build()
+                self.assertIsNone(self.row()['rate_per_hour'])
+
+    def test_legacy_record_without_row_indexes_restores_without_erasing_history(self):
+        self.proof()
+        self.sample('gold', 100, 1001)
+        self.sample('gold', 110, 1011)
+        for record in self.saved['config_rate_history']['configs'].values():
+            for row in record['rates'].values():
+                row.pop('config_index')
+        self.build()
+        self.assertEqual(self.row()['rate_per_hour'], 3600)
+        key = feature.key_of('soul', self.parts['soul'])
+        self.assertEqual(self.row()['config_index'], key)
+
     def test_mode_input_launch_and_late_epoch_boundaries_never_join_samples(self):
         for boundary in ('mode', 'input', 'launch', 'epoch'):
             with self.subTest(boundary=boundary):

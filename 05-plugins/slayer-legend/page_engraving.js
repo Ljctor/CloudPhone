@@ -313,8 +313,9 @@ export default function loadoutFeature(api, { onApplied = () => {}, execution = 
     if (value(mode, 'Weapon') && !variant(mode)) return 'Choisir une gravure valide pour cette arme';
     return null;
   };
-  const same = (left, right) => JSON.stringify({ stage: left?.stage ?? null,
-    preset: left?.preset ?? null, soul_weapon: left?.soul_weapon ?? null }) === JSON.stringify(right);
+  const canonical = (part) => ({ stage: part?.stage ?? null, preset: part?.preset ?? null,
+    soul_weapon: part?.soul_weapon ? { id: part.soul_weapon.id, variant: part.soul_weapon.variant } : null });
+  const same = (left, right) => JSON.stringify(canonical(left)) === JSON.stringify(canonical(right));
   const accepted = (mode) => {
     const part = data.saved?.[mode];
     if (!part) return api.tr('Cible acceptée indisponible');
@@ -431,11 +432,19 @@ export default function loadoutFeature(api, { onApplied = () => {}, execution = 
   };
 
   const historyItems = (mode) => {
-    const recorded = data.rateHistory?.configs?.[mode];
     const accepted = data.saved?.[mode];
-    const matching = FARMING_MODES.includes(mode) && accepted?.revision
-      && recorded?.revision === accepted.revision && same(accepted, target(mode));
-    const fields = matching ? recorded.fields ?? [] : [];
+    const wanted = FARMING_MODES.includes(mode) ? target(mode) : null;
+    const current = data.rateHistory?.configs?.[mode];
+    // Historical identity is the complete target plus mode, not the latest
+    // acceptance revision. Returning A → B → A must recover A's measurements.
+    const historical = Object.values(data.rateHistory?.history ?? {})
+      .filter((record) => record.mode === mode && same(record.target, wanted))
+      .sort((a, b) => Math.max(0, ...(b.fields ?? []).map((row) => row.measured_at ?? 0))
+        - Math.max(0, ...(a.fields ?? []).map((row) => row.measured_at ?? 0)))[0];
+    const currentMatches = current?.target ? same(current.target, wanted)
+      : accepted?.revision && current?.revision === accepted.revision && same(accepted, wanted);
+    const recorded = historical ?? (currentMatches ? current : null);
+    const fields = FARMING_MODES.includes(mode) ? recorded?.fields ?? [] : [];
     const gear = fields.find((row) => ['weapon_l3', 'accessory_l3', 'gear_l3'].includes(row.field));
     const gearField = gear?.field ?? 'gear_l3';
     const labels = { gold: 'Gold/h', cubes: 'Cubes/h', weapon_l3: 'Armes L3/h',
@@ -449,12 +458,29 @@ export default function loadoutFeature(api, { onApplied = () => {}, execution = 
         icon: RESOURCE_ICONS[field] ?? EQUIPMENT_L3_ICONS[field === 'accessory_l3' ? 'accessory' : 'weapon'],
         value: measured ? shortNumber(row.rate_per_hour) : '—',
         detail: measured ? new Date(row.measured_at * 1000).toLocaleString() : api.tr('Jamais mesuré'),
+        measuredAt: measured ? row.measured_at : null,
       };
     });
   };
 
+  const historyBriefOptions = (mode) => FARMING_MODES.includes(mode)
+      ? [{ type: 'status', label: 'Derniers taux mesurés',
+          value: () => api.tr('Historique de cette configuration'), historyMode: mode },
+        ...['Gold/h', 'Cubes/h', 'Équipement L3/h', 'Âmes vertes/h', 'Âmes bleues/h', 'Âmes rouges/h']
+        .map((label, index) => ({ type: 'status', label, compact: true,
+          historyMode: mode,
+          icon: () => historyItems(mode)[index].icon,
+          value: () => { const row = historyItems(mode)[index];
+            return row.measuredAt ? row.value : api.tr('Jamais mesuré'); },
+          timestamp: () => { const row = historyItems(mode)[index];
+            return row.measuredAt ? new Date(row.measuredAt * 1000).toLocaleString() : ''; },
+          title: () => historyItems(mode)[index].detail,
+        }))] : [];
+
   return {
-    rateOptions: (mode) => [{ type: 'metrics', label: 'Historique de cette configuration', items: () => historyItems(mode) }],
+    historyItems,
+    rateOptions: historyBriefOptions,
+    historyBriefOptions,
     // The options of a mode's dialog, in page_mode.js.
     options: (mode, stageChoices = () => []) => [
       { type: 'choice', key: keyOf(mode, 'Stage'), label: { mpw18: 'Stage Gear Farming', mpw4: 'Stage Gold Farming', soul: 'Stage Soul Farming' }[mode],

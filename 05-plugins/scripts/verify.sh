@@ -93,7 +93,7 @@ python3 "$(dirname "$0")/../slayer-legend/test_stage_change.py" \
 python3 "$(dirname "$0")/../slayer-legend/test_watchdog.py"
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_hourly_resources.py -q
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_rate_completions.py -q
-# Six historical rates require exact configuration and verified acquisition episodes.
+# Six dated snapshots keep canonical A/B/A indexes across restart; lookups never resume live episodes.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_rate_history.py -q
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_gold_native.py -q
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_native_cache.py -q
@@ -109,6 +109,7 @@ python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_resou
 # Overlay groups hourly analysis and display settings; rate icons stay distinct.
 node "$(dirname "$0")/../slayer-legend/test_page_gold.mjs"
 # Autosave/revisions and fixed history slots reject rates for another visible target.
+# Selected configuration histories appear under each mode selector, without opening Configure.
 node "$(dirname "$0")/../slayer-legend/test_page_mode.mjs"
 # Recovery messages stay bound to their weapon/variant; accepted fields and
 # supported placement do not repeat an unverified capability status.

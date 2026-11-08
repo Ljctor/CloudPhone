@@ -236,14 +236,14 @@ export default function modeFeature(api, { known, watchdog, stage }) {
     },
     options: [
       { type: 'section', key: 'mode', label: 'Mode et farming' },
-      ...configuredModes.map((name) => ({
+      ...configuredModes.flatMap((name) => [{
         type: 'dialog', label: MODE_NAMES[name], title: 'Configuration des modes',
         tabs: modeTabs, initialTab: name,
         select: { key: 'mode', value: name, default: 'mpw18',
           disabled: () => ['mpw4', 'soul'].includes(name) ? !loadouts.stage(name)
             : name === 'mine' && (!Number(api.setting('mineFloor')) || !Number(api.setting('mineArea'))),
         },
-      })),
+      }, ...loadouts.historyBriefOptions(name)]),
       { type: 'status', label: 'Agent mode', visible: () => (farm.answer?.mode ?? mode()) === 'agent',
         value: left },
       {

@@ -42,7 +42,9 @@ def target_of(part):
 
 
 def key_of(mode, target):
-    return hashlib.sha256(json.dumps([mode, target], sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+    # Presentation order, revision tokens and unrelated API metadata are not
+    # configuration identity. The mode still separates identical loadouts.
+    return hashlib.sha256(json.dumps([mode, target_of(target)], sort_keys=True, separators=(',', ':')).encode()).hexdigest()
 
 
 def rate_history(ports, rules, modes, loadouts, game, watchdog, table):
@@ -73,11 +75,13 @@ def rate_history(ports, rules, modes, loadouts, game, watchdog, table):
             if (field in fields_for(target) and isinstance(row, dict)
                     and all(finite(row.get(k)) for k in ('rate_per_hour', 'measured_at', 'window_start', 'window_end', 'span'))
                     and row.get('source') == 'observed_window' and finite(row.get('episode_since'))
-                    and row.get('revision') == record.get('revision')
+                    and isinstance(row.get('revision'), str) and bool(row['revision'])
+                    and (row.get('config_index') == key
+                         or 'config_index' not in row and row['revision'] == record['revision'])
                     and row['rate_per_hour'] >= 0 and 0 <= row['episode_since'] <= row['window_start'] < row['window_end']
                     and row['window_end'] == row['measured_at'] <= ports.clock.wall()
                     and row['span'] == row['window_end'] - row['window_start']):
-                rates[field] = copy.deepcopy(row)
+                rates[field] = {**copy.deepcopy(row), 'config_index': key}
         records[key] = {'mode': mode, 'target': target, 'revision': record.get('revision'), 'rates': rates}
     ports.store.register('config_rate_history', lambda: {'version': 1, 'configs': copy.deepcopy(records)})
 
@@ -219,12 +223,20 @@ def rate_history(ports, rules, modes, loadouts, game, watchdog, table):
             record['rates'][field] = {'rate_per_hour': rate * 3600, 'measured_at': samples[-1][0],
                                       'window_start': samples[0][0], 'window_end': samples[-1][0],
                                       'span': samples[-1][0] - samples[0][0], 'revision': episode['revision'],
+                                      'config_index': key,
                                       'episode_since': episode['since'], 'capture_epoch': episode['epoch'], 'source': 'observed_window'}
+            record['revision'] = episode['revision']
             changed = True
         if changed:
             ports.store.save()
 
     unsubscribe = game['on_read'](completed)
+
+    def historical_fields(target, rates):
+        return [{'field': field, 'label': LABELS[field], 'rate_per_hour': None,
+                 'measured_at': None, 'window_start': None, 'window_end': None,
+                 'span': None, 'source': None, **copy.deepcopy(rates.get(field, {}))}
+                for field in fields_for(target)]
 
     def response():
         current()  # Polling may invalidate an episode; it never creates data.
@@ -239,11 +251,14 @@ def rate_history(ports, rules, modes, loadouts, game, watchdog, table):
             configs[mode] = {'mode': mode, 'supported': supported,
                              'reason': None if supported else 'mode_not_supported' if mode not in FARMED else 'configuration_incomplete',
                              'revision': loadouts['revision'](mode) if mode in FARMED else None,
+                             'index': key_of(mode, target) if supported else None, 'historical': True,
                              'target': target if target is not None else copy.deepcopy(part),
-                             'fields': [{'field': field, 'label': LABELS[field], 'rate_per_hour': None,
-                                         'measured_at': None, 'window_start': None, 'window_end': None,
-                                         'span': None, 'source': None, **rates.get(field, {})} for field in fields]}
-        return {'version': 1, 'configs': configs}
+                             'fields': historical_fields(target, rates)}
+        history = {index: {'index': index, 'mode': record['mode'], 'target': copy.deepcopy(record['target']),
+                           'revision': record['revision'], 'historical': True,
+                           'fields': historical_fields(record['target'], record['rates'])}
+                   for index, record in sorted(records.items())}
+        return {'version': 1, 'configs': configs, 'history': history}
 
     async def get(_request):
         return ports.respond(response())
