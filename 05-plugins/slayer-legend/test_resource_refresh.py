@@ -449,17 +449,40 @@ class ResourceRefresh(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn(("equipment_weapon", "accessories"), inputs)
         self.assertEqual(model["screen"], "unknown")
 
-    async def test_bootstrap_takes_two_cube_observations_but_existing_rate_needs_one(self):
-        for rate, expected in ((None, 2), (1.0, 1)):
+    async def test_each_cube_visit_measures_twice_even_with_an_old_global_rate(self):
+        for rate, expected in ((None, 2), (1.0, 2)):
             model, inputs, captures, observed, intents, hooks, ports, api = self.build()
             hooks["rate"] = rate
+            original_mode = copy.deepcopy(model["mode"])
+            holders = []
+            hooks["scan"] = lambda screen: holders.append(ports.lease.state()["holder"])
             result = await api["tick"]()
+            self.assertEqual(model["mode"], original_mode)
+            self.assertEqual(set(holders), {rules.HOLDER})
             self.assertEqual(result["result"], "complete")
             self.assertEqual(len([r for shot, r in observed if "cubes" in r]), expected)
             self.assertLess(model["now"], 100 + rules.DEADLINE)
-            if rate is None:
-                times = [at for at, (_, row) in zip(hooks["observed_at"], observed) if row.get("cubes") is not None]
-                self.assertGreaterEqual(times[1] - times[0], 10)
+            times = [at for at, (_, row) in zip(hooks["observed_at"], observed) if row.get("cubes") is not None]
+            self.assertGreaterEqual(times[1] - times[0], 10)
+            self.assertEqual(model["screen"], "soul_weapon")
+            self.assertIsNone(ports.lease.state())
+
+    async def test_cube_second_observation_yields_to_return_budget_then_is_prioritized(self):
+        model, inputs, captures, observed, intents, hooks, ports, api = self.build()
+        hooks["rate"] = 123.0
+        with patch.object(rules, "DEADLINE", 24):
+            first = await api["tick"]()
+        self.assertEqual(len([row for _, row in observed if row.get("cubes") is not None]), 1)
+        self.assertEqual(first["phase_outcomes"]["cubes"]["result"], "baseline_only")
+        self.assertIn("cubes", first["deferred_groups"])
+        self.assertLess(model["now"], 124)
+        self.assertEqual(model["screen"], "soul_weapon")
+        model["now"] = first["next_at"] + 1
+        second = await api["tick"]()
+        self.assertEqual(list(second["phase_outcomes"])[0], "cubes")
+        self.assertEqual(second["phase_outcomes"]["cubes"]["result"], "observed")
+        self.assertNotIn("cubes", second["deferred_groups"])
+        self.assertEqual(model["screen"], "soul_weapon")
 
     async def test_first_l3_visit_bootstraps_two_exact_observations_within_its_deadline(self):
         model, inputs, captures, observed, intents, hooks, ports, api = self.build()
@@ -554,9 +577,9 @@ class ResourceRefresh(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["result"], "complete")
         self.assertEqual(hooks["observed_at"], acquisition_times)
         self.assertTrue(all(at is not None for at in acquisition_times))
-        self.assertEqual(result["read"]["cubes"], acquisition_times[2])
-        self.assertEqual(result["read"]["weapon_l3"], acquisition_times[3])
-        self.assertEqual(result["read"]["accessory_l3"], acquisition_times[4])
+        for field in ("cubes", "weapon_l3", "accessory_l3"):
+            indices = [index for index, (_, row) in enumerate(observed) if row.get(field) is not None]
+            self.assertEqual(result["read"][field], acquisition_times[indices[-1]])
 
     async def test_missing_acquisition_time_cannot_report_a_complete_visit(self):
         model, inputs, captures, observed, intents, hooks, ports, api = self.build(verified=False)

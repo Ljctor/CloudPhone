@@ -113,6 +113,93 @@ class History(unittest.TestCase):
         self.built['api']['get']()
         self.assertEqual(self.saved, before, 'polling cannot refresh or invent a measurement')
 
+    def test_actual_cube_reader_events_require_two_new_attributed_counts(self):
+        self.proof()
+        self.sample('cubes', 20842595, 1001)
+        self.assertIsNone(self.row('cubes')['rate_per_hour'], 'a global old slope cannot supply the missing point')
+        self.sample('cubes', 20842595, 1002)
+        self.assertEqual(self.row('cubes')['rate_per_hour'], 0)
+        self.assertEqual(self.row('cubes')['span'], 1)
+        self.assertEqual(self.row('cubes')['measured_at'], 1002)
+        self.assertEqual(self.row('cubes')['config_index'], feature.key_of('soul', self.parts['soul']))
+        self.sample('cubes', 20842615, 1011)
+        self.assertGreater(self.row('cubes')['rate_per_hour'], 0)
+        self.assertIsNone(self.row('cubes', mode='mpw4')['rate_per_hour'])
+
+    def test_cube_tracking_explains_rejection_without_creating_history(self):
+        self.sample('cubes', 100, 1001)
+        tracking = self.built['api']['get']()['tracking']
+        self.assertFalse(tracking['active'])
+        self.assertEqual(tracking['last_rejection'],
+                         {'reader': 'cubes', 'reason': 'no_verified_episode', 'at': 1001})
+        self.proof()
+        self.sample('cubes', 100, 1002)
+        self.now = 1012
+        self.fact['verified'] = False
+        event = {'reader': 'cubes', 'at': 1012, 'epoch': self.epoch,
+                 'context': {'gold_place': ('battle', [[1, 1, 1]])}, 'values': {'cubes': {'value': 120}}}
+        before = copy.deepcopy(self.built['api']['get']()['history'])
+        self.readers[0](event)
+        answer = self.built['api']['get']()
+        self.assertEqual(answer['history'], before)
+        self.assertEqual(answer['tracking']['index'], feature.key_of('soul', self.parts['soul']))
+        self.assertTrue(answer['tracking']['active'])
+        self.assertEqual(answer['tracking']['last_rejection']['reason'], 'stage_unverified')
+        self.fact.update(verified=True, seen=1012)
+        self.readers[0](event)
+        self.assertEqual(self.row('cubes')['rate_per_hour'], 7200)
+        self.assertEqual(self.row('cubes')['measured_at'], 1012)
+
+    def test_cube_tracking_reports_input_configuration_and_epoch_closures(self):
+        for cause in ('user_input', 'target_changed', 'mode_epoch_changed', 'relaunch', 'configuration_mutation'):
+            with self.subTest(cause=cause):
+                self.setUp()
+                self.proof()
+                self.sample('cubes', 100, 1001)
+                if cause == 'user_input':
+                    self.input = {'wall': 1002}
+                elif cause == 'target_changed':
+                    self.parts['soul']['preset'] = 'III'
+                elif cause == 'mode_epoch_changed':
+                    self.mode_epoch += 1
+                elif cause == 'relaunch':
+                    self.launches[0]('another process')
+                else:
+                    self.actions[0]({'screen': 'soul_weapon', 'move': 'equip'})
+                self.sample('cubes', 120, 1011)
+                answer = self.built['api']['get']()
+                self.assertFalse(answer['tracking']['active'])
+                self.assertEqual(answer['tracking']['last_rejection']['reason'], cause)
+                self.assertTrue(all(row['rate_per_hour'] is None for row in answer['configs']['soul']['fields']))
+
+    def test_cube_tracking_names_capture_stage_gate_and_pending_verification(self):
+        for cause in ('capture_epoch_invalid', 'capture_before_episode', 'capture_from_future',
+                      'capture_stage_context_missing', 'stage_stale', 'stage_from_newer_capture',
+                      'verification_pending'):
+            with self.subTest(cause=cause):
+                self.setUp()
+                self.proof()
+                self.sample('cubes', 100, 1001)
+                self.now = 1040 if cause == 'stage_stale' else 1011
+                event = {'reader': 'cubes', 'at': self.now, 'epoch': self.epoch,
+                         'context': {'gold_place': ('battle', [[1, 1, 1]])}, 'values': {'cubes': 120}}
+                if cause == 'capture_epoch_invalid':
+                    event['epoch'] = None
+                elif cause == 'capture_before_episode':
+                    event['at'] = 999
+                elif cause == 'capture_from_future':
+                    event['at'] += 1
+                elif cause == 'capture_stage_context_missing':
+                    event['context'] = {}
+                elif cause == 'stage_from_newer_capture':
+                    self.fact['seen'] = self.now + 1
+                elif cause == 'verification_pending':
+                    self.state.update(state='moving', tone='setup')
+                self.readers[0](event)
+                answer = self.built['api']['get']()
+                self.assertEqual(answer['tracking']['last_rejection']['reason'], cause)
+                self.assertEqual(answer['history'], {})
+
     def test_same_stage_other_variant_and_return_keep_separate_history(self):
         self.proof()
         self.sample('gold', 100, 1001)

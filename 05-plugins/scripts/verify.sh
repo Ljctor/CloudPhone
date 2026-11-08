@@ -93,7 +93,7 @@ python3 "$(dirname "$0")/../slayer-legend/test_stage_change.py" \
 python3 "$(dirname "$0")/../slayer-legend/test_watchdog.py"
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_hourly_resources.py -q
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_rate_completions.py -q
-# Six dated snapshots keep canonical A/B/A indexes across restart; lookups never resume live episodes.
+# Six dated snapshots keep canonical A/B/A indexes across restart; Cube rejection tracking never changes attribution.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_rate_history.py -q
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_gold_native.py -q
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_native_cache.py -q
@@ -105,6 +105,7 @@ python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_equip
 # Both Accessory and legacy Accessories labels retain independent selected-tab proof.
 # Budget-deferred phases go before repeated reads; OCR misses stay independently diagnosed.
 # Explicit supervised visits may repeat; duplicate requests remain refused under the shared lease.
+# Cubes get two current observations even when an older global slope exists; return reserve wins.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_resource_refresh.py -q
 # Overlay groups hourly analysis and display settings; rate icons stay distinct.
 node "$(dirname "$0")/../slayer-legend/test_page_gold.mjs"

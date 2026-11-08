@@ -205,7 +205,8 @@ def resource_refresh(ports, screens, navigation, equipment, weapon, scrolling, m
         status["phase_outcomes"][field] = {"result": "reading"}
         try:
             await operation()
-            status["phase_outcomes"][field] = {"result": "observed"}
+            if status["phase_outcomes"][field]["result"] == "reading":
+                status["phase_outcomes"][field] = {"result": "observed"}
         except UnreadCounter as error:
             status["phase_outcomes"][field] = {"result": "unread", "reason": str(error)}
             # A missing number is independent from the next resource. Only
@@ -236,12 +237,16 @@ def resource_refresh(ports, screens, navigation, equipment, weapon, scrolling, m
 
     async def cubes(shot):
         await sample_counter(shot, "cubes", "weapon_detail")
-        counter = gold.get("resources", lambda: {})().get("cubes", {})
-        if (counter.get("rate") is None and ports.clock.monotonic() + rules.BOOTSTRAP_GAP
-                + rules.RETURN_RESERVE < running["deadline"]):
+        # A global slope can belong to an older mode/configuration. Each
+        # visit needs its own two real observations for current attribution.
+        if ports.clock.monotonic() + rules.BOOTSTRAP_GAP + rules.RETURN_RESERVE < running["deadline"]:
             await ports.clock.sleep(rules.BOOTSTRAP_GAP)
             second, _ = await look("weapon_detail")
             await sample_counter(second, "cubes", "weapon_detail")
+        else:
+            status["phase_outcomes"]["cubes"] = {"result": "baseline_only", "reason": "return budget reserved"}
+            if "cubes" not in status["deferred_groups"]:
+                status["deferred_groups"].append("cubes")
 
     async def visible_resources(shot, screen, fields):
         observed = await sample(shot, None)

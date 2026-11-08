@@ -51,6 +51,14 @@ def rate_history(ports, rules, modes, loadouts, game, watchdog, table):
     records = {}
     active = None
     generation = 0
+    unavailable = 'no_verified_episode'
+    tracking = {'mode': None, 'index': None, 'active': False, 'last_rejection': None}
+
+    def rejected(event, reason):
+        if event.get('reader') == 'cubes':
+            at = event.get('at')
+            tracking['last_rejection'] = {'reader': 'cubes', 'reason': reason,
+                                          'at': at if finite(at) else None}
 
     def fields_for(target):
         stage = (target or {}).get('stage')
@@ -89,21 +97,23 @@ def rate_history(ports, rules, modes, loadouts, game, watchdog, table):
         value = ports.last_input() if callable(getattr(ports, 'last_input', None)) else None
         return copy.deepcopy(value)
 
-    def close(*_args):
-        nonlocal active, generation
+    def close(*_args, reason='episode_closed'):
+        nonlocal active, generation, unavailable
         active = None
         generation += 1
+        unavailable = reason
 
     if callable(getattr(ports, 'on_relaunch', None)):
-        ports.on_relaunch(close)
+        ports.on_relaunch(lambda *_args: close(reason='relaunch'))
 
     def action(event):
         if (event.get('screen'), event.get('move')) in MUTATIONS:
-            close()
+            close(reason='configuration_mutation')
 
     ports.on_action(action)
 
     def current():
+        nonlocal unavailable
         if active is None:
             return None
         state = modes['state']()
@@ -112,19 +122,31 @@ def rate_history(ports, rules, modes, loadouts, game, watchdog, table):
                 or state.get('hold') or state.get('mine', {}).get('enabled')
                 or modes['mode_epoch']() != active['mode_epoch'] or target != active['target'] or loadouts['revision'](active['mode']) != active['revision']
                 or input_mark() != active['input']):
-            close()
+            reason = ('disabled' if not ports.enabled() else
+                      'mode_changed' if state.get('mode') != active['mode'] else
+                      'mode_state_changed' if state.get('state') not in ('farming', 'moving', 'waiting') else
+                      'user_hold' if state.get('hold') else
+                      'mine_enabled' if state.get('mine', {}).get('enabled') else
+                      'mode_epoch_changed' if modes['mode_epoch']() != active['mode_epoch'] else
+                      'target_changed' if target != active['target'] else
+                      'revision_changed' if loadouts['revision'](active['mode']) != active['revision'] else 'user_input')
+            close(reason=reason)
         if active is not None and (state.get('state') != 'farming' or state.get('tone') != 'ok'):
             watched = watchdog['look']()
             checking = (state.get('state') in ('moving', 'waiting')
                         or watched.get('symptom') in ('verification_due', 'verification_overdue')
                         or watched.get('repairing') in ('loadout', 'stage_change', 'select_preset'))
             if not checking:
-                close()
+                close(reason='farming_not_verified')
+            else:
+                unavailable = 'verification_pending'
             return None  # Keep samples across a read-only check, not new reads.
+        if active is not None:
+            unavailable = None
         return active
 
     def verified(receipt):
-        nonlocal active
+        nonlocal active, unavailable
         mode = receipt.get('mode')
         if mode not in FARMED or receipt.get('result') != 'done':
             return
@@ -151,15 +173,29 @@ def rate_history(ports, rules, modes, loadouts, game, watchdog, table):
                   'since': at, 'accept_after': at, 'input': input_mark(), 'mode_epoch': modes['mode_epoch'](),
                   'epoch': None, 'place': None,
                   'windows': {field: rules.empty() for field in fields_for(target)}, 'last': {}}
+        tracking.update(mode=mode, index=key_of(mode, target))
+        unavailable = None
 
     modes['on_setup_verified'](verified)
 
-    def stage_matches(episode, captured):
+    def stage_rejection(episode, captured):
         fact = game['facts']().get('stage')
-        return bool(fact and fact.get('verified') and fact.get('source') == 'scan'
-                    and fact.get('value') == episode['target']['stage']
-                    and finite(fact.get('seen')) and episode['since'] <= fact['seen'] <= captured
-                    and captured - fact['seen'] <= 30)
+        if not fact:
+            return 'stage_missing'
+        if not fact.get('verified'):
+            return 'stage_unverified'
+        if fact.get('source') != 'scan':
+            return 'stage_not_scan'
+        if fact.get('value') != episode['target']['stage']:
+            return 'stage_mismatch'
+        seen = fact.get('seen')
+        if not finite(seen):
+            return 'stage_timestamp_invalid'
+        if seen < episode['since']:
+            return 'stage_before_episode'
+        if seen > captured:
+            return 'stage_from_newer_capture'
+        return 'stage_stale' if captured - seen > 30 else None
 
     def completed(event):
         episode = current()
@@ -167,24 +203,35 @@ def rate_history(ports, rules, modes, loadouts, game, watchdog, table):
         if (episode is None or not finite(at) or not episode['accept_after'] < at <= ports.clock.wall()
                 or type(event.get('epoch')) is not int or event['epoch'] < 0
                 or event.get('reader') not in ('gold', 'souls', 'cubes', 'equipment_l3', 'battle_stage', 'badge', 'battle_settings')):
+            rejected(event, unavailable if episode is None else
+                     'capture_timestamp_invalid' if not finite(at) else
+                     'capture_before_episode' if at <= episode['accept_after'] else
+                     'capture_from_future' if at > ports.clock.wall() else 'capture_epoch_invalid')
             return
         values = event.get('values') or {}
         if event['reader'] == 'battle_stage':
             if values.get('stage') is not None and values['stage'] != episode['target']['stage']:
-                close()
+                close(reason='observed_stage_changed')
             return
         if event['reader'] in ('badge', 'battle_settings'):
             if values.get('preset') is not None and values['preset'] != episode['target']['preset']:
-                close()
+                close(reason='observed_preset_changed')
             return
         if episode['epoch'] is not None and event.get('epoch') != episode['epoch']:
-            close()
+            close(reason='capture_epoch_changed')
+            rejected(event, 'capture_epoch_changed')
             return
         place = (event.get('context') or {}).get('gold_place')
-        if not place or place[0] != 'battle' or not place[1] or not stage_matches(episode, at):
+        if not place or place[0] != 'battle' or not place[1]:
+            rejected(event, 'capture_stage_context_missing')
+            return
+        stage_error = stage_rejection(episode, at)
+        if stage_error:
+            rejected(event, stage_error)
             return
         if episode['place'] is not None and not rules.same_place(episode['place'], place[1]):
-            close()
+            close(reason='capture_stage_mask_changed')
+            rejected(event, 'capture_stage_mask_changed')
             return
         episode['epoch'], episode['place'] = event.get('epoch'), place[1]
         readings = {}
@@ -200,9 +247,13 @@ def rate_history(ports, rules, modes, loadouts, game, watchdog, table):
                 if type(raw) is int and raw >= 0:
                     readings[field] = {'value': raw, 'text': str(raw), 'step': 1, 'full': True}
         changed = False
+        if event['reader'] == 'cubes' and 'cubes' not in readings:
+            rejected(event, 'counter_unread')
         for field, reading in readings.items():
             if (not reading or not finite(reading.get('value')) or reading['value'] < 0
                     or at <= episode['last'].get(field, float('-inf'))):
+                rejected(event, 'counter_unread' if not reading or not finite(reading.get('value'))
+                         or reading['value'] < 0 else 'duplicate_capture')
                 continue
             episode['last'][field] = at
             long = rules.WINDOW if field == 'gold' else rules.RESOURCE_WINDOW
@@ -213,6 +264,7 @@ def rate_history(ports, rules, modes, loadouts, game, watchdog, table):
             seconds = rules.window_for(window['step'], long, short)
             rate, samples = rules.rate(window['samples'], at, seconds)
             if rate is None or not finite(rate * 3600) or len(samples) < 2 or samples[0][0] < episode['since']:
+                rejected(event, 'insufficient_attributed_samples')
                 continue
             key = key_of(episode['mode'], episode['target'])
             record = records.setdefault(key, {'mode': episode['mode'], 'target': episode['target'],
@@ -239,7 +291,7 @@ def rate_history(ports, rules, modes, loadouts, game, watchdog, table):
                 for field in fields_for(target)]
 
     def response():
-        current()  # Polling may invalidate an episode; it never creates data.
+        episode = current()  # Polling may invalidate an episode; it never creates data.
         configs = {}
         for mode in (*FARMED, 'free', 'mine'):
             part = loadouts['loadout'](mode) if mode in FARMED else None
@@ -258,7 +310,8 @@ def rate_history(ports, rules, modes, loadouts, game, watchdog, table):
                            'revision': record['revision'], 'historical': True,
                            'fields': historical_fields(record['target'], record['rates'])}
                    for index, record in sorted(records.items())}
-        return {'version': 1, 'configs': configs, 'history': history}
+        return {'version': 1, 'configs': configs, 'history': history,
+                'tracking': {**copy.deepcopy(tracking), 'active': episode is not None}}
 
     async def get(_request):
         return ports.respond(response())
