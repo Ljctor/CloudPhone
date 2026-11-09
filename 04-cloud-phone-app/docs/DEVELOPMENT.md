@@ -73,6 +73,7 @@ the browser and the gateway; `App.tsx` only assembles them.
 | `gateway/src/videobridge_gateway/adapters/host_files.py` | every host file the gateway reads or writes: the request and status files the root-path units share with it, their times, the alerts' state (mode 600), `/proc`, `/sys`, the emulator's cgroup and command line |
 | `gateway/src/videobridge_gateway/adapters/adb.py` | every adb command (keys, Android's metrics and events, the plugins'), its path and serial, and whether adb still reaches Android from its error text |
 | `gateway/src/videobridge_gateway/adapters/ntfy.py` | the alert's HTTP post to ntfy.sh |
+| `gateway/src/videobridge_gateway/notification_delivery.py` | shared bounded notification queue, deduplication, delivery budget and retry scheduling |
 | `gateway/src/videobridge_gateway/adapters/systemd.py` | `systemctl show` of the emulator unit |
 | `gateway/src/videobridge_gateway/adapters/log_files.py` | the log records' files: written from one thread, rotated, gzipped, deleted after `RETENTION_DAYS`, read back |
 | `gateway/src/videobridge_gateway/plugins.py` | loads the installed plugins' `gateway.py`, serves their scripts |
@@ -183,7 +184,8 @@ Android keeps running. Reload the page (the index is never cached).
 | `GET /api/v1/logs?since=TIME&until=TIME&level=L&source=S&contains=T&limit=N` | the same records filtered, any of them optional: `since` and `until` Unix times in seconds, inclusive (a `since` that is a number is a time, anything else a cursor); `level` a minimum (`warning` gives warnings and errors); `source` exact; `contains` part of the text, any case; `limit` the newest N, 500 by default, 5000 at most. `{cursor, records[, more]}`, oldest first, `more: true` when the limit left some out. When memory does not reach back far enough, the gateway reads its log files too (see "Logs"). `cursor=CURSOR` with filters gives only the records after it, from memory. An invalid value is a 400 `{error}` |
 | `GET /api/v1/notify` | phone alerts through ntfy.sh (`core/alerts.py`, `http/notify.py`): `{available, enabled, topic, url}`; `available` is false without `--notify_file` |
 | `POST /api/v1/notify` | `{enabled[, newTopic]}`: turns them on or off; the first time (or with `newTopic`) the gateway draws a random topic `cloudphone-<24 hex>`, kept with the setting in `/var/lib/cloudphone/notify.json` (mode 600). While on, the gateway alerts every minute on Android's new events (crash, ANR, app stopped while noticeable, Android or emulator restart) and plugins send theirs with `context.notify`. Messages go through the public ntfy.sh service: anyone who knows the topic can read them, so they carry nothing private |
-| `POST /api/v1/notify/test` | one test alert; 502 when ntfy.sh did not take it |
+| `POST /api/v1/notify/test` | one test alert; 200 delivered, 202 queued, 502 refused |
+| `POST /api/v1/notify/deployment` | authenticated `{version, changes, verification}`; title fixed to Agent Codex — déploiement; 200 delivered, 202 deferred or deduplicated |
 | `GET /api/v1/settings` | the page's settings, the same for every browser and device: `{available, settings}`, `settings` the page's own (`language`, `touchMarker`, `autoFold`, `barDocked`, `foldedSections`, `foldedPlugins`, `logFilter`) with `plugins: {id: {key: value}}`; `available` is false without `--page_settings` |
 | `POST /api/v1/settings` `{key: value, plugins: {id: {key: value}}}` | merges the change (a key replaced, null removes it; a plugin's keys one by one, so two browsers changing two options keep both) and answers as `GET`. The page's own go to `/var/lib/cloudphone/page-settings.json`, a plugin's to `/var/lib/cloudphone/plugins/<id>/page-options.json` (both mode 600). No secret goes there: the alerts' topic stays in `notify.json` |
 | `GET /api/v1/emulator-settings` | renderer, cores and memory from the running emulator's command line, the configured screen (`display`), limits (`renderers`, `maxCores`, `maxMemoryMb`), state of the last request |
@@ -370,6 +372,25 @@ console at the same level. It reads `GET /api/v1/logs` every 4 s, with
 or without the panel open, and keeps the last 200 records of each side.
 Colours at display time only: normal in the theme's foreground (white),
 warning orange (`#ff9f0a`), error red (`#ff453a`).
+
+Every gateway, plugin and agent deployment notification passes through
+`notification_delivery.NotificationDelivery`. The ntfy adapter only performs
+HTTP and parses `Retry-After` (seconds or HTTP date). Delivery is serialized,
+with at least 60 seconds between accepted messages, a local 200-message
+24-hour budget and 30-minute deduplication by destination/title/text. Pending
+duplicates become one summary; the queue retains at most 20 distinct messages.
+Summaries preserve their sender title and never combine different senders.
+429 honors the remote delay, with a one-hour fallback; network errors, 408 and
+5xx use exponential delays from 15 seconds to 30 minutes plus jitter. Other
+4xx errors are not retried. No retry sleeps inside a caller's request.
+Pending messages are held in memory; only the cooldown, daily count and recent
+message hashes persist in `notify.json.delivery.json` (mode 600), preserving
+quota protection across restarts without storing message bodies or action tokens.
+Deferred messages omit action buttons because their tokens can expire.
+Disabling alerts or changing topic clears pending messages while preserving
+the shared delivery budget. `GET /api/v1/notify` includes safe delivery status;
+the test endpoint returns 202 with `queued: true` when deferred, and the UI
+reports that state without claiming successful delivery.
 
 Alerts reach the user only on the phone, through ntfy, as described under
 Phone alerts below. Nothing pops up over the screen for a record, with or

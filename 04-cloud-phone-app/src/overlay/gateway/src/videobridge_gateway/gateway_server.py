@@ -736,6 +736,8 @@ def init_app(videobridge_token, plugins_dir="", plugin_data=""):
     app.router.add_get("/api/v1/notify", notify.get_notify)
     app.router.add_post("/api/v1/notify", notify.set_notify)
     app.router.add_post("/api/v1/notify/test", notify.test_notify)
+    app.router.add_post("/api/v1/notify/deployment", notify.deployment_notify)
+    app.on_cleanup.append(notify.close)
     app.router.add_get("/api/v1/settings", page_settings.get_settings)
     app.router.add_post("/api/v1/settings", page_settings.set_settings)
     app.router.add_post("/api/v1/viewers/disconnect-others", viewers.disconnect_others(forget_state))

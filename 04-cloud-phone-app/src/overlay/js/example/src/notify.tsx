@@ -53,7 +53,8 @@ export function useAlerts(gatewayUrl, enabled) {
       method: 'POST', headers: postHeaders(), body: JSON.stringify(body),
     }).catch(() => null);
     if (response?.ok) setValue(await response.json());
-    return Boolean(response?.ok);
+    const result = await response?.json().catch(() => null);
+    return result?.sent ? 'Envoyée.' : result?.queued ? 'En attente de réessai.' : 'Échec de l’envoi.';
   };
   const test = async () => {
     const response = await postFetch(`${gatewayUrl}/api/v1/notify/test`, {
@@ -97,7 +98,7 @@ export function AlertsPanel({ alerts }) {
               <div style={styles.infoRow}>
                 <span style={styles.infoLabel}>{tr('Alerte de test')}</span>
                 <button style={styles.panelButton} onClick={async () => {
-                  setNote(await alerts.test() ? tr('Envoyée.') : tr('Échec de l’envoi.'));
+                  setNote(tr(await alerts.test()));
                 }}>{tr('Envoyer')}</button>
               </div>
               <div style={styles.infoNote}>

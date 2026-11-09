@@ -187,6 +187,30 @@ async def check():
 asyncio.run(check())
 PYCODE
 }
+notification_delivery_contract() {
+  "$PREFIX/current/venv/bin/python" - <<'PYCODE'
+import asyncio
+from videobridge_gateway.notification_delivery import NotificationDelivery
+from videobridge_gateway.adapters.ntfy import retry_delay
+async def check():
+    calls, saved = [], {}
+    async def transport(*args):
+        calls.append(args)
+        return {"status": 429, "retry_after": 3600}
+    delivery = NotificationDelivery(transport, clock=lambda: 100000,
+                                    save=lambda state: saved.update(state))
+    try:
+        await delivery.submit("https://example.invalid/verify", "offline", {"Title": "verify"})
+        await delivery.submit("https://example.invalid/verify", "offline", {"Title": "verify"})
+        assert len(calls) == 1 and len(delivery.pending) == 1
+        assert saved["next_at"] >= 103600
+        assert NotificationDelivery(transport, clock=lambda: 100000, restored=saved).due() >= 103600
+        assert retry_delay("120") == 120
+    finally:
+        await delivery.clear()
+asyncio.run(check())
+PYCODE
+}
 listens_only_on() {
   local port=$1 addresses
   addresses=$(ss -Hltn | awk -v p=":$port" 'substr($4, length($4) - length(p) + 1) == p { print $4 }')
@@ -215,6 +239,7 @@ check "gateway keeps its log records in $STATE/logs" bash -c \
   "[ \"\$(stat -c %U \"$STATE/logs\")\" = \"$SERVICE_USER\" ] && compgen -G \"$STATE/logs/records-*.jsonl*\" >/dev/null"
 check "gateway's start record names release $RELEASE_VERSION" bash -c \
   "curl -fsS --max-time 5 'http://$host:$WEB_PORT/api/v1/logs?contains=Gateway%20started&limit=1' | grep -qF 'version $RELEASE_VERSION'"
+check "notifications share bounded retry delivery" notification_delivery_contract
 check "gateway keeps the page's options on the server" bash -c \
   "curl -fsS --max-time 5 http://$host:$WEB_PORT/api/v1/settings | grep -q '\"available\": true'"
 check "gateway logs to the journal as cloudphone-gateway" bash -c \

@@ -30,6 +30,9 @@ reference docs are linked from there. Execution model and safety rules:
   outcome; distinguish deployed code from unverified gameplay. Report failure
   truthfully. Use the existing notification configuration without exposing its
   private topic or changing subscription settings.
+  Use authenticated `POST /api/v1/notify/deployment` with `version`, `changes`
+  and `verification` strings so deployment notices share the central delivery
+  queue, deduplication and backoff; do not post directly to ntfy.
 - After changing the video frontend or reconnect path, validate the published
   page through its configured user-facing origin, including HTTPS when used.
   In real Firefox and Chromium, require advancing decoded frames and media

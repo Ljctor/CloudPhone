@@ -1,0 +1,95 @@
+"""Network outage, quota, duplicates and restart exercise the shared sender."""
+import asyncio
+from pathlib import Path
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src/overlay/gateway/src'))
+from videobridge_gateway.notification_delivery import NotificationDelivery
+from videobridge_gateway.adapters.ntfy import retry_delay
+
+
+class DeliveryTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.now = 100000
+        self.calls, self.saved = [], {}
+        self.result = {'status': 200}
+        async def transport(url, text, headers):
+            self.calls.append((text, headers))
+            return self.result
+        self.transport = transport
+        self.delivery = NotificationDelivery(transport, clock=lambda: self.now,
+                                             save=lambda x: self.saved.update(x))
+
+    async def asyncTearDown(self):
+        await self.delivery.clear()
+
+    async def submit(self, text='incident', title='plugin'):
+        return await self.delivery.submit('https://example.invalid/private', text,
+                                         {'Title': title, 'Actions': 'expiring'})
+
+    async def flush(self):
+        async with self.delivery.lock:
+            return await self.delivery.flush()
+
+    async def test_quota_is_shared_and_survives_restart(self):
+        self.result = {'status': 429, 'retry_after': 3600}
+        self.assertFalse(await self.submit())
+        deadline = self.delivery.next_at
+        self.assertGreaterEqual(deadline, self.now + 3600)
+        await asyncio.gather(*(self.submit('other ' + str(i)) for i in range(50)))
+        self.assertEqual(len(self.calls), 1)
+        self.assertLessEqual(len(self.delivery.pending), 20)
+        restored = NotificationDelivery(self.transport, clock=lambda: self.now, restored=self.saved)
+        try:
+            await restored.submit('https://example.invalid/new-topic', 'restart', {'Title': 'agent'})
+            self.assertEqual(len(self.calls), 1)
+            self.assertEqual(restored.next_at, deadline)
+        finally:
+            await restored.clear()
+        self.now = deadline
+        self.result = {'status': 200}
+        self.assertTrue(await self.flush())
+        self.assertEqual(len(self.calls), 2)
+        self.assertIn('notifications regroupées', self.calls[-1][0])
+        self.assertNotIn('Actions', self.calls[-1][1])
+        self.assertEqual(len(self.delivery.pending), 0)
+
+    async def test_dedup_and_permanent_errors(self):
+        self.assertTrue(await self.submit())
+        self.assertFalse(await self.submit())
+        self.assertEqual(len(self.calls), 1)
+        await self.submit('next')
+        self.now += 60
+        self.result = {'status': 403}
+        await self.flush()
+        self.assertEqual(len(self.delivery.pending), 0)
+        await self.submit('next')
+        self.assertEqual(len(self.calls), 2)
+
+    async def test_backoff_and_budget(self):
+        self.result = {'status': 503}
+        await self.submit()
+        first_delay = self.delivery.next_at - self.now
+        self.now = self.delivery.next_at
+        await self.flush()
+        self.assertGreaterEqual(self.delivery.next_at - self.now, first_delay)
+        self.delivery.sent_today = self.delivery.DAILY_LIMIT
+        self.assertGreaterEqual(self.delivery.due(), self.delivery.day_started + 86400)
+        self.assertEqual(len(self.calls), 2)
+        self.assertEqual(retry_delay('60'), 60)
+        self.assertIsNone(retry_delay('invalid'))
+
+    async def test_batches_preserve_sender_identity(self):
+        self.delivery.next_at = self.now + 60
+        await self.submit('plugin error')
+        await self.submit('deployment', title='Agent Codex')
+        self.now += 60
+        self.assertTrue(await self.flush())
+        self.assertEqual(self.calls[-1][1]['Title'], 'plugin')
+        self.assertEqual(len(self.delivery.pending), 1)
+        self.assertNotIn('Actions', self.calls[-1][1])
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -136,6 +136,7 @@ const EN = {
   'Copie impossible : touche longuement le lien.': 'Could not copy: long-press the link.',
   'Alerte de test': 'Test alert',
   'Envoyée.': 'Sent.',
+  'En attente de réessai.': 'Waiting to retry.',
   'Échec de l’envoi.': 'Sending failed.',
   'Envoyer': 'Send',
   'ntfy est une app de notifications (Android, iOS, web). Installe-la, touche + et colle le lien.':
