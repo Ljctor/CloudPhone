@@ -57,6 +57,8 @@ export default function modeFeature(api, { known, watchdog, stage }) {
     'Application demandée…': 'Application requested…',
     'Configuration des modes': 'Mode configuration',
     'Application non confirmée · vérification en cours': 'Application unconfirmed · checking status',
+    'Cause du blocage': 'Blocking reason',
+    'Pause après ton dernier geste': 'Paused after your last input',
   });
   // chosen: when the mode was last chosen here; sending: a POST under way.
   // at: when answer came (Date.now()), for the hold's countdown.
@@ -91,6 +93,7 @@ export default function modeFeature(api, { known, watchdog, stage }) {
   // asked: when the answer was asked (Date.now()).
   const remember = (answer, asked = 0) => {
     farm.answer = answer;
+    if (answer?.status_t) farm.error = null;
     farm.at = Date.now();
     if (answer?.configured) farm.oldUntil = null;
     // The gateway changed the mode itself (a timed mode ended: back to
@@ -276,6 +279,7 @@ export default function modeFeature(api, { known, watchdog, stage }) {
         value: () => {
           if (farm.applying) return api.tr('Application demandée…');
           if (farm.error) return api.tr(farm.error);
+          if (farm.inputUntil > Date.now()) return api.tr('Pause après ton dernier geste');
           if (mode() === 'mine' && !Number(api.setting('mineFloor'))) return api.tr('Choisis l’étage et la zone');
           const answer = farm.answer;
           if (!answer) return '…';
@@ -283,6 +287,7 @@ export default function modeFeature(api, { known, watchdog, stage }) {
             return api.tr('{mode} · en attente : tu joues · nouvel essai dans {seconds} s',
               { mode: api.tr(MODE_NAMES[answer.hold.mode] ?? answer.hold.mode), seconds: holdLeft() });
           }
+          if (answer.status_t) return api.tr(answer.status_t);
           if (answer.setup_result?.result === 'failed' && answer.setup_result.mode === answer.mode
               && Number.isFinite(answer.setup_result.at) && Date.now() / 1000 - answer.setup_result.at >= 0
               && Date.now() / 1000 - answer.setup_result.at <= 120 && answer.setup_result.message_t) return api.tr(answer.setup_result.message_t);
@@ -295,6 +300,9 @@ export default function modeFeature(api, { known, watchdog, stage }) {
           return api.tr(answer.message_t || MODE_NAMES[answer.mode] || answer.mode) + warning(answer.gold) + looked;
         },
       },
+      { type: 'status', label: 'Cause du blocage',
+        visible: () => farm.inputUntil <= Date.now() && farm.answer?.tone === 'error' && Boolean(farm.answer?.reason_t),
+        value: () => farm.answer?.reason_t ? api.tr(farm.answer.reason_t) : '...' },
       { type: 'status', label: 'Intention', visible: () => Boolean(activeIntention()),
         value: () => {
           const intent = activeIntention();

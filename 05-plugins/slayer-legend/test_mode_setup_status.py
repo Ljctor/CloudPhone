@@ -566,11 +566,15 @@ class SetupStatus(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn('en attente', state['setup_blocker_t']['template'], 'off alone cannot prove first-run history')
         self.assertIsNone(state['setup_result'])
         self.assertEqual(state['tone'], 'error')
+        self.assertEqual(state['status_t']['template'], 'Bloqué')
+        self.assertEqual(state['reason_t'], state['setup_blocker_t'])
         self.playing = True
         self.assertEqual(self.part['api']['state']()['tone'], 'hold')
         self.playing = False
         self.part['api']['watched_by'](lambda: {'mode': 'mpw18', 'repairing': 'park'})
         self.assertEqual(self.part['api']['state']()['tone'], 'setup', 'an active return keeps its movement tone')
+        self.assertEqual(self.part['api']['state']()['status_t']['template'], 'Retour en cours')
+        self.assertIsNone(self.part['api']['state']()['reason_t'], 'a live return does not display a stale block')
 
     async def test_mine_override_does_not_inherit_a_farm_engraving_blocker(self):
         self.mine_active = True

@@ -499,6 +499,10 @@ if state["until"] is not None:
     assert isinstance(state["until"], (int, float)) and not isinstance(state["until"], bool)
     assert math.isfinite(state["until"])
 assert {"setup_blocker_t", "setup_result", "setup_request"} <= state.keys()
+assert {"status_t", "reason_t"} <= state.keys()
+assert isinstance(state["status_t"], dict) and "template" in state["status_t"]
+assert state["tone"] == "error" or state["reason_t"] is None
+assert state["tone"] != "error" or state["reason_t"] is not None
 request = state["setup_request"]
 assert request is None or (request["mode"] == state["mode"]
                            and len(request["if_revision"]) == 24 and not state["setup"])

@@ -139,7 +139,30 @@ def mode(ports, rules, timer, values, mines, screens, scroll, loadouts, farming,
                            "left": max(0, round(hold["until"] - ports.clock.monotonic()))} if hold else None)
         answer["gold"] = status["scroll"]["gold"] if status["mode"] == "mpw4" else None
         answer["mine"] = mines["state"]()
-        answer["tone"] = tone(answer["mine"])
+        look = status["watched"]() if status["watched"] else None
+        if look and look.get("mode") != ("mine" if answer["mine"].get("enabled") else answer["mode"]):
+            look = None
+        if not answer["intention"] and look and look.get("repairing"):
+            answer["intention"] = look.get("intention")
+        answer["tone"] = tone(answer["mine"], look)
+        if answer["tone"] == "ok" and answer["intention"]:
+            answer["tone"] = "setup"
+        answer["status_t"] = t({"ok": "Consigne atteinte", "hold": "Pause après ton dernier geste",
+                                 "setup": "Retour en cours", "error": "Bloqué"}[answer["tone"]])
+        if answer["tone"] == "ok" and answer["mode"] in ("free", "agent"):
+            answer["status_t"] = t("Observation du jeu")
+        answer["reason_t"] = None
+        if answer["tone"] == "error":
+            result = answer["setup_result"] or {}
+            answer["reason_t"] = answer["setup_blocker_t"]
+            if not answer["reason_t"] and (look or {}).get("blocked"):
+                answer["reason_t"] = look.get("message_t")
+            if not answer["reason_t"] and result.get("result") == "failed":
+                answer["reason_t"] = result.get("message_t")
+            if not answer["reason_t"]:
+                answer["reason_t"] = answer["message_t"] or t("Configuration du mode non vérifiée")
+            if (look or {}).get("symptom") in ("unexpected", "after_mode_screen") and not answer["setup_blocker_t"]:
+                answer["reason_t"] = t("Écran du jeu non reconnu · navigation suspendue")
         if answer["tone"] == "error" and not answer["message_t"] and status["watched"]:
             look = status["watched"]()
             if look and look.get("mode") == answer["mode"]:
@@ -165,10 +188,9 @@ def mode(ports, rules, timer, values, mines, screens, scroll, loadouts, farming,
         return setup.request(status["mode"], configured=status["configured"],
                              mine_enabled=mines["state"]().get("enabled"), busy=busy)
 
-    def tone(mine):
+    def tone(mine, look):
         """The overlay's colour (rules.tone)."""
         name = "mine" if mine.get("enabled") else status["mode"]
-        look = status["watched"]() if status["watched"] else None
         playing = (ports.pause_left() or 0) > 0 if hasattr(ports, "pause_left") else False
         watched = look if look and look.get("mode") == name else None
         base = rules.tone(name, status["state"], status["hold"] is not None, playing,

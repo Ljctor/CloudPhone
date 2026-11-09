@@ -395,5 +395,12 @@
   "gravure interrompue : ancienne cible différente de la configuration demandée": "Engraving interrupted: saved target differs from requested configuration",
   "Gravure {variant} de {name} incomplète : {count} case(s) manquante(s), bonus de complétion indisponible": "Engraving {variant} of {name} is incomplete: {count} missing cell(s); completion bonus unavailable",
   "Gravure {variant} de {name} invalide : couverture hors motif ou superposée, bonus de complétion indisponible": "Engraving {variant} of {name} is invalid: outside or overlapping cells; completion bonus unavailable",
-  "fermer Battle settings": "close Battle settings"
+  "fermer Battle settings": "close Battle settings",
+  "Consigne atteinte": "Instruction reached",
+  "Pause après ton dernier geste": "Paused after your last input",
+  "Retour en cours": "Returning to the instruction",
+  "Bloqué": "Blocked",
+  "Observation du jeu": "Observing the game",
+  "Configuration du mode non vérifiée": "Mode configuration not verified",
+  "Écran du jeu non reconnu · navigation suspendue": "Game screen not recognized · navigation paused"
 }
