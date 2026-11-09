@@ -196,7 +196,6 @@ export default function modeFeature(api, { known, watchdog, stage }) {
   // read-only. The mode radios alone choose the active mode.
   const configuredModes = ['free', 'mpw18', 'mpw4', 'soul', 'mine'];
   const modeTabs = configuredModes.map((name) => ({ id: name, label: MODE_NAMES[name], options: [
-    ...loadouts.rateOptions(name),
     ...(name === 'mine' ? [
       { type: 'number', key: 'mineFloor', label: 'Étage à farmer', placeholder: '161' },
       { type: 'choice', key: 'mineArea', label: 'Zone à farmer', choices: [
@@ -204,6 +203,7 @@ export default function modeFeature(api, { known, watchdog, stage }) {
         ...[1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: String(n) })),
       ] },
     ] : name === 'free' ? [] : loadouts.options(name, () => stageChoices(name))),
+    ...loadouts.rateOptions(name),
     { type: 'status', label: 'Temps restant', value: left,
       visible: () => (farm.answer?.mode ?? mode()) === name && name !== defaultMode() },
     { type: 'status', label: 'Minuteur actif',
@@ -243,7 +243,7 @@ export default function modeFeature(api, { known, watchdog, stage }) {
           disabled: () => ['mpw4', 'soul'].includes(name) ? !loadouts.stage(name)
             : name === 'mine' && (!Number(api.setting('mineFloor')) || !Number(api.setting('mineArea'))),
         },
-      }, ...loadouts.historyBriefOptions(name)]),
+      }]),
       { type: 'status', label: 'Agent mode', visible: () => (farm.answer?.mode ?? mode()) === 'agent',
         value: left },
       {

@@ -150,6 +150,74 @@ class History(unittest.TestCase):
         self.assertEqual(self.row('cubes')['rate_per_hour'], 7200)
         self.assertEqual(self.row('cubes')['measured_at'], 1012)
 
+    def test_popup_unread_stage_keeps_only_a_fresh_episode_reader_receipt(self):
+        self.proof()
+        self.now = 1001
+        self.event('battle_stage', {'stage': 920})
+        self.now = 1002
+        self.event('battle_stage', {'stage': None})
+        self.fact['verified'] = False  # Actual FactStore marks an unread modal scan unverified.
+
+        def popup_cube(value, at):
+            self.now = at
+            self.readers[0]({'reader': 'cubes', 'at': at, 'epoch': self.epoch,
+                             'context': {'gold_place': ('battle', [[1, 1, 1]])},
+                             'values': {'cubes': {'value': value}}})
+
+        popup_cube(100, 1003)
+        popup_cube(110, 1013)
+        self.assertEqual(self.row('cubes')['rate_per_hour'], 3600)
+        self.assertEqual(self.row('cubes')['window_start'], 1003)
+        self.assertEqual(self.row('cubes')['measured_at'], 1013)
+        before = copy.deepcopy(self.row('cubes'))
+        popup_cube(10000, 1032)
+        self.assertEqual(self.row('cubes'), before, 'receipt expires 30 seconds after the actual stage capture')
+        self.assertEqual(self.built['api']['get']()['tracking']['last_rejection']['reason'], 'stage_stale')
+
+    def test_stage_receipt_does_not_survive_epoch_input_or_observed_stage_changes(self):
+        for boundary, reason in (('epoch', 'capture_epoch_changed'), ('input', 'user_input'),
+                                 ('stage', 'observed_stage_changed'), ('target', 'target_changed')):
+            with self.subTest(boundary=boundary):
+                self.setUp()
+                self.proof()
+                self.now = 1001
+                self.event('battle_stage', {'stage': 920})
+                self.fact['verified'] = False
+                if boundary == 'epoch':
+                    self.epoch += 1
+                elif boundary == 'input':
+                    self.input = {'wall': 1002}
+                elif boundary == 'target':
+                    self.parts['soul']['preset'] = 'III'
+                else:
+                    self.now = 1002
+                    self.event('battle_stage', {'stage': 921})
+                self.now = 1003
+                self.readers[0]({'reader': 'cubes', 'at': self.now, 'epoch': self.epoch,
+                                 'context': {'gold_place': ('battle', [[1, 1, 1]])}, 'values': {'cubes': 100}})
+                answer = self.built['api']['get']()
+                self.assertFalse(answer['tracking']['active'])
+                self.assertEqual(answer['tracking']['last_rejection']['reason'], reason)
+                self.assertEqual(answer['history'], {})
+
+    def test_new_episode_cannot_reuse_a_pre_relaunch_stage_receipt(self):
+        self.proof()
+        self.now = 1001
+        self.event('battle_stage', {'stage': 920})
+        self.launches[0]('another process')
+        self.epoch += 1
+        self.now = 1002
+        self.proof()
+        self.fact['verified'] = False
+        for at, value in ((1003, 100), (1013, 110)):
+            self.now = at
+            self.readers[0]({'reader': 'cubes', 'at': at, 'epoch': self.epoch,
+                             'context': {'gold_place': ('battle', [[1, 1, 1]])}, 'values': {'cubes': value}})
+        answer = self.built['api']['get']()
+        self.assertTrue(answer['tracking']['active'])
+        self.assertEqual(answer['tracking']['last_rejection']['reason'], 'stage_unverified')
+        self.assertEqual(answer['history'], {})
+
     def test_cube_tracking_reports_input_configuration_and_epoch_closures(self):
         for cause in ('user_input', 'target_changed', 'mode_epoch_changed', 'relaunch', 'configuration_mutation'):
             with self.subTest(cause=cause):

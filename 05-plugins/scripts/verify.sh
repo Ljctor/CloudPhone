@@ -93,7 +93,7 @@ python3 "$(dirname "$0")/../slayer-legend/test_stage_change.py" \
 python3 "$(dirname "$0")/../slayer-legend/test_watchdog.py"
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_hourly_resources.py -q
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_rate_completions.py -q
-# Six dated snapshots keep canonical A/B/A indexes across restart; Cube rejection tracking never changes attribution.
+# Historical Cubes accept a real in-episode stage receipt for at most 30 seconds across unread modal frames.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_rate_history.py -q
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_gold_native.py -q
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_native_cache.py -q

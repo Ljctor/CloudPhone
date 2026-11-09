@@ -172,6 +172,7 @@ def rate_history(ports, rules, modes, loadouts, game, watchdog, table):
         active = {'proof': proof, 'mode': mode, 'target': target, 'revision': revision,
                   'since': at, 'accept_after': at, 'input': input_mark(), 'mode_epoch': modes['mode_epoch'](),
                   'epoch': None, 'place': None,
+                  'stage_receipt': None,
                   'windows': {field: rules.empty() for field in fields_for(target)}, 'last': {}}
         tracking.update(mode=mode, index=key_of(mode, target))
         unavailable = None
@@ -180,10 +181,24 @@ def rate_history(ports, rules, modes, loadouts, game, watchdog, table):
 
     def stage_rejection(episode, captured):
         fact = game['facts']().get('stage')
+        receipt = episode['stage_receipt']
+        if receipt is not None:
+            seen = receipt['seen']
+            # A modal can make the next stage OCR unreadable. That is not a
+            # different stage: retain this episode's actual matching reader
+            # completion, without renewing its capture time or 30-second age.
+            contradictory = (fact and fact.get('verified') and fact.get('source') == 'scan'
+                             and fact.get('value') != episode['target']['stage']
+                             and finite(fact.get('seen')) and seen <= fact['seen'] <= captured)
+            if contradictory:
+                return 'stage_mismatch'
+            if (receipt['epoch'] == episode['epoch'] and episode['since'] <= seen <= captured
+                    and captured - seen <= 30):
+                return None
         if not fact:
-            return 'stage_missing'
+            return 'stage_stale' if receipt is not None and captured - receipt['seen'] > 30 else 'stage_missing'
         if not fact.get('verified'):
-            return 'stage_unverified'
+            return 'stage_stale' if receipt is not None and captured - receipt['seen'] > 30 else 'stage_unverified'
         if fact.get('source') != 'scan':
             return 'stage_not_scan'
         if fact.get('value') != episode['target']['stage']:
@@ -210,8 +225,14 @@ def rate_history(ports, rules, modes, loadouts, game, watchdog, table):
             return
         values = event.get('values') or {}
         if event['reader'] == 'battle_stage':
+            if episode['epoch'] is not None and event['epoch'] != episode['epoch']:
+                close(reason='capture_epoch_changed')
+                return
             if values.get('stage') is not None and values['stage'] != episode['target']['stage']:
                 close(reason='observed_stage_changed')
+            elif type(values.get('stage')) is int and values['stage'] == episode['target']['stage']:
+                episode['epoch'] = event['epoch']
+                episode['stage_receipt'] = {'value': values['stage'], 'seen': at, 'epoch': event['epoch']}
             return
         if event['reader'] in ('badge', 'battle_settings'):
             if values.get('preset') is not None and values['preset'] != episode['target']['preset']:
