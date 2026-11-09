@@ -192,6 +192,11 @@ notification_delivery_contract() {
 import asyncio
 from videobridge_gateway.notification_delivery import NotificationDelivery
 from videobridge_gateway.adapters.ntfy import retry_delay
+from videobridge_gateway.http import notify
+from unittest.mock import patch
+with patch.object(notify.host_files, "read_file", return_value=None):
+    notify.load("/unused/notify.json")
+assert notify.DELIVERY.status()["pending"] == 0
 async def check():
     calls, saved = [], {}
     async def transport(*args):

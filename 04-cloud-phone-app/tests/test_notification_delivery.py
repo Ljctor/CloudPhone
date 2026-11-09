@@ -3,13 +3,30 @@ import asyncio
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src/overlay/gateway/src'))
+import videobridge_gateway
+videobridge_gateway.__path__.insert(0, str(Path(__file__).resolve().parents[1] / 'src/overlay/gateway/src/videobridge_gateway'))
 from videobridge_gateway.notification_delivery import NotificationDelivery
 from videobridge_gateway.adapters.ntfy import retry_delay
+from videobridge_gateway.http import notify
 
 
 class DeliveryTests(unittest.IsolatedAsyncioTestCase):
+    async def test_first_boot_without_delivery_metadata(self):
+        before = notify.DELIVERY
+        state = dict(notify.STATE)
+        try:
+            with patch.object(notify.host_files, 'read_file', return_value=None):
+                notify.load('/unused/notify.json')
+            self.assertEqual(notify.DELIVERY.status()['pending'], 0)
+            self.assertFalse(notify.STATE['enabled'])
+        finally:
+            await notify.DELIVERY.clear()
+            notify.DELIVERY = before
+            notify.STATE.update(state)
+
     async def asyncSetUp(self):
         self.now = 100000
         self.calls, self.saved = [], {}

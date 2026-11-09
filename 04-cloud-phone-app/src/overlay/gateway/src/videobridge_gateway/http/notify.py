@@ -31,7 +31,7 @@ def load(path):
     if path:
         try:
             restored = json.loads(host_files.read_file(path + '.delivery.json', encoding='utf-8'))
-        except (ValueError, OSError):
+        except (ValueError, TypeError, OSError):
             pass
     save = (lambda state: host_files.write_private(path + '.delivery.json', json.dumps(state))) if path else None
     try:
