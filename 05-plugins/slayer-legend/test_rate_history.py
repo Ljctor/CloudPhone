@@ -27,6 +27,7 @@ class History(unittest.TestCase):
         self.now = 1000.0
         self.input = None
         self.epoch = 1
+        self.scroll_state = False
         self.mode_epoch = 0
         self.enabled = True
         self.state = {'mode': 'soul', 'state': 'farming', 'tone': 'ok', 'hold': None}
@@ -59,7 +60,12 @@ class History(unittest.TestCase):
             {'loadout': lambda mode: copy.deepcopy(self.parts[mode]),
              'revision': lambda mode: engraving.revision(self.parts[mode])},
             {'facts': lambda: {'stage': self.fact}, 'on_read': self.subscribe},
-            {'on_setup_verified': self.repairs.append, 'look': lambda: self.watch}, self.table)
+            {'on_setup_verified': self.repairs.append, 'look': lambda: self.watch}, self.table,
+            NS(look=lambda shot: {'screen': shot[2]['screen'], 'overlays': shot[2]['overlays']}),
+            NS(rate_state=lambda shot, look: shot[2]['scroll'] if look(shot)['screen'] == 'battle'
+               and not set(look(shot)['overlays']) - {'panel', 'soul_weapon', 'equipment_weapon',
+                                                     'equipment_accessories', 'battle_settings',
+                                                     'better_weapon_toast'} else None))
 
     def subscribe(self, callback):
         self.readers.append(callback)
@@ -80,7 +86,8 @@ class History(unittest.TestCase):
         self.fact = {'value': self.parts.get(self.state['mode'], self.parts['soul'])['stage'],
                      'verified': True, 'source': 'scan', 'seen': at}
         event = {'reader': reader, 'at': at, 'epoch': self.epoch if epoch is None else epoch,
-                 'context': {'gold_place': ('battle', [[1, 1, 1]])}, 'values': values}
+                 'context': {'gold_place': ('battle', [[1, 1, 1]])}, 'values': values,
+                 'shot': (480, 1040, {'screen': 'battle', 'overlays': [], 'scroll': self.scroll_state})}
         self.readers[0](event)
 
     def sample(self, field, value, at):
@@ -149,6 +156,43 @@ class History(unittest.TestCase):
         self.readers[0](event)
         self.assertEqual(self.row('cubes')['rate_per_hour'], 7200)
         self.assertEqual(self.row('cubes')['measured_at'], 1012)
+
+    def test_gold_scroll_measurements_are_halved_and_keep_the_observed_state(self):
+        self.proof()
+        self.scroll_state = True
+        self.sample('gold', 100, 1001)
+        self.sample('gold', 200, 1011)
+        row = self.row('gold')
+        self.assertEqual(row['rate_per_hour'], 18000)
+        self.assertEqual(row['normalization'], 'gold_scroll_half_v1')
+        self.assertIs(row['scroll_active'], True)
+
+    def test_gold_windows_restart_when_the_scroll_changes_or_becomes_unknown(self):
+        self.proof()
+        self.scroll_state = False
+        self.sample('gold', 100, 1001)
+        self.sample('gold', 200, 1011)
+        self.assertEqual(self.row('gold')['rate_per_hour'], 36000)
+
+        self.scroll_state = True
+        self.sample('gold', 400, 1021)  # New baseline; the mixed window is discarded.
+        self.sample('gold', 600, 1031)
+        self.assertEqual(self.row('gold')['rate_per_hour'], 36000)
+        self.assertEqual(self.row('gold')['window_start'], 1021)
+        self.assertIs(self.row('gold')['scroll_active'], True)
+
+        unknown = {'reader': 'gold', 'at': 1041, 'epoch': self.epoch,
+                   'context': {'gold_place': ('battle', [[1, 1, 1]])},
+                   'values': {'gold_reading': {'value': 800, 'text': '800', 'step': 1, 'full': True}},
+                   'shot': (480, 1040, {'screen': 'equipment_weapon', 'overlays': [], 'scroll': False})}
+        self.now = 1041
+        self.readers[0](unknown)
+        self.scroll_state = False
+        self.sample('gold', 900, 1051)  # Baseline after the unread interval.
+        self.sample('gold', 1000, 1061)
+        self.assertEqual(self.row('gold')['rate_per_hour'], 36000)
+        self.assertEqual(self.row('gold')['window_start'], 1051)
+        self.assertIs(self.row('gold')['scroll_active'], False)
 
     def test_popup_unread_stage_keeps_only_a_fresh_episode_reader_receipt(self):
         self.proof()

@@ -115,7 +115,7 @@ def setup(context):
                                         and mode["api"]["state"]()["state"] not in ("moving", "waiting")
                                         and not mine["api"]["state"]()["enabled"])
     gold = feature("gold").gold(ports, screens, stage, module("gold"), feature("gold_rules"),
-                                module("soul_counters"), table)
+                                module("soul_counters"), table, module("gold_scroll"))
     refresh = feature("resource_refresh").resource_refresh(
         ports, screens, module("nav"), module("equipment_l3"), module("soul_weapon"), module("scrolling"),
         mode["api"], farming["api"], gold["api"], feature("resource_refresh_rules"),
@@ -126,7 +126,8 @@ def setup(context):
                                             mode["api"], mine["api"], launch["api"], engraving["api"]["loadout"],
                                             farming["api"], gold["api"])
     rate_history = feature("rate_history").rate_history(
-        ports, feature("gold_rules"), mode["api"], engraving["api"], game["api"], watchdog["api"], table)
+        ports, feature("gold_rules"), mode["api"], engraving["api"], game["api"], watchdog["api"], table,
+        module("screens"), module("gold_scroll"))
     # The overlay's tone reads the watchdog's last look.
     mode["api"]["watched_by"](watchdog["api"]["look"])
     features = [

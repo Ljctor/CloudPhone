@@ -18,6 +18,11 @@ const DOTS = { green: '🟢', blue: '🔵', red: '🔴' };
 const ENGLISH = {
   'Historique de cette configuration': 'History for this configuration',
   'Jamais mesuré': 'Never measured',
+  'À remesurer': 'Needs remeasurement',
+  'Avec parchemin doré · taux divisé par 2': 'With Gold Scroll · rate divided by 2',
+  'Sans parchemin doré': 'Without Gold Scroll',
+  'Taux observé': 'Observed rate',
+  'Ancienne mesure sans état du parchemin · à remesurer': 'Old measurement without scroll state · needs remeasurement',
   'Équipement L3/h': 'Gear L3/h',
   'Armes L3/h': 'Weapons L3/h',
   'Accessoires L3/h': 'Accessories L3/h',
@@ -452,13 +457,23 @@ export default function loadoutFeature(api, { onApplied = () => {}, execution = 
       soul_green: 'Âmes vertes/h', soul_blue: 'Âmes bleues/h', soul_red: 'Âmes rouges/h' };
     return ['gold', 'cubes', gearField, 'soul_green', 'soul_blue', 'soul_red'].map((field) => {
       const row = fields.find((entry) => entry.field === field);
-      const measured = row?.source === 'observed_window' && Number.isFinite(row.rate_per_hour)
+      const goldNormalized = field !== 'gold'
+        || row?.normalization === 'gold_scroll_half_v1' && typeof row?.scroll_active === 'boolean';
+      const measured = row?.source === 'observed_window' && goldNormalized && Number.isFinite(row.rate_per_hour)
         && row.rate_per_hour >= 0 && Number.isFinite(row.measured_at) && row.measured_at > 0;
+      const previouslyMeasured = row?.source === 'observed_window'
+        && Number.isFinite(row.measured_at) && row.measured_at > 0;
+      const detail = measured ? `${new Date(row.measured_at * 1000).toLocaleString()} · ${field === 'gold'
+        ? row.scroll_active ? api.tr('Avec parchemin doré · taux divisé par 2')
+          : api.tr('Sans parchemin doré') : api.tr('Taux observé')}`
+        : previouslyMeasured && field === 'gold'
+          ? api.tr('Ancienne mesure sans état du parchemin · à remesurer') : api.tr('Jamais mesuré');
       return { key: field, label: labels[field],
         icon: RESOURCE_ICONS[field] ?? EQUIPMENT_L3_ICONS[field === 'accessory_l3' ? 'accessory' : 'weapon'],
-        value: measured ? shortNumber(row.rate_per_hour) : '—',
-        detail: measured ? new Date(row.measured_at * 1000).toLocaleString() : api.tr('Jamais mesuré'),
-        measuredAt: measured ? row.measured_at : null,
+        value: measured ? shortNumber(row.rate_per_hour)
+          : previouslyMeasured && field === 'gold' ? api.tr('À remesurer') : api.tr('Jamais mesuré'),
+        detail,
+        measuredAt: previouslyMeasured ? row.measured_at : null,
       };
     });
   };

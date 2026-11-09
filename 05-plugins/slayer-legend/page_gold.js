@@ -125,6 +125,16 @@ export function equipmentRateVisible(answer, field, now = responseTime(answer)) 
 }
 
 export default function goldFeature(api, { overlay, enabled = () => true, screenScan = null }) {
+  api.addTranslations?.({
+    'Parchemin doré actif · Gold/h divisé par 2': 'Gold Scroll active · Gold/h divided by 2',
+    'Parchemin doré inactif · Gold/h de base': 'Gold Scroll inactive · base Gold/h',
+    'État du parchemin illisible · Gold/h en attente': 'Scroll state unreadable · Gold/h paused',
+    ' · avec parchemin doré ÷2': ' · with Gold Scroll ÷2',
+    ' · sans parchemin doré': ' · without Gold Scroll',
+    ' · état du parchemin inconnu': ' · Gold Scroll state unknown',
+    'Mesure normalisée avec le parchemin doré actif (÷2)': 'Normalized with Gold Scroll active (÷2)',
+    'Mesure normalisée sans parchemin doré': 'Normalized with no Gold Scroll',
+  });
   const gold = { answer: null, at: 0, timer: null, font: null, cube: null, rates: {} };
   let scan = null;
   let screenPending = false;
@@ -215,7 +225,14 @@ export default function goldFeature(api, { overlay, enabled = () => true, screen
       return hourly !== null ? `${shortNumber(hourly)}/h` : '.../h';
     });
     const colour = rateColour(gold.answer);
-    rateRows.forEach(({ row }) => { row.style.opacity = String(gold.answer?.shade ?? 1); });
+    const goldHint = gold.answer?.scroll_active === true
+      ? api.tr('Mesure normalisée avec le parchemin doré actif (÷2)')
+      : gold.answer?.scroll_active === false ? api.tr('Mesure normalisée sans parchemin doré')
+        : api.tr('État du parchemin illisible · Gold/h en attente');
+    rateRows.forEach(({ row, field }) => {
+      row.style.opacity = String(gold.answer?.shade ?? 1);
+      row.title = field === 'gold' ? goldHint : '';
+    });
     const key = `${entries.join('|')}@${cell}@${colour}`;
     if (key !== ratesDrawn) {
       rateRows.forEach(({ row, icon, value }, index) => {
@@ -264,8 +281,12 @@ export default function goldFeature(api, { overlay, enabled = () => true, screen
     ? gold.answer?.souls?.[field.slice(5)] : gold.answer?.resources?.[field];
   const rateValue = (field) => {
     const hourly = hourlyRate(gold.answer, field, gold.rates[field]);
-    return hourly !== null ? `${shortNumber(hourly)}/h`
+    const value = hourly !== null ? `${shortNumber(hourly)}/h`
       : rateSource(field)?.read ? '.../h' : 'never read';
+    if (field !== 'gold') return value;
+    const scroll = gold.answer?.scroll_active;
+    return value + (scroll === true ? api.tr(' · avec parchemin doré ÷2')
+      : scroll === false ? api.tr(' · sans parchemin doré') : api.tr(' · état du parchemin inconnu'));
   };
   const showGold = () => {
     // Mode and timer describe the plugin, even when a menu hides the game's
@@ -312,13 +333,13 @@ export default function goldFeature(api, { overlay, enabled = () => true, screen
     // Draws again (or removes) after the plugin was turned on or off.
     update: () => showGold(),
     resourceOptions: RATE_FIELDS.map(([field, icon]) => ({
-      type: 'status', key: `hourly-${field}`, label: RATE_LABELS[field], icon, compact: true,
-      value: () => rateValue(field),
-      timestamp: () => rateSource(field)?.read
-        ? new Date(rateSource(field).read * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '',
-      color: () => hourlyRate(gold.answer, field, gold.rates[field]) === null
-        ? '#8a919c' : rateColour(rateSource(field)),
-    })),
+        type: 'status', key: `hourly-${field}`, label: RATE_LABELS[field], icon, compact: true,
+        value: () => rateValue(field),
+        timestamp: () => rateSource(field)?.read
+          ? new Date(rateSource(field).read * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '',
+        color: () => hourlyRate(gold.answer, field, gold.rates[field]) === null
+          ? '#8a919c' : rateColour(rateSource(field)),
+      })),
     displayOptions: [
       { type: 'section', key: 'display-rates', label: 'Débits', folded: true, icon: RATES },
       {

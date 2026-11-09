@@ -47,12 +47,13 @@ def key_of(mode, target):
     return hashlib.sha256(json.dumps([mode, target_of(target)], sort_keys=True, separators=(',', ':')).encode()).hexdigest()
 
 
-def rate_history(ports, rules, modes, loadouts, game, watchdog, table):
+def rate_history(ports, rules, modes, loadouts, game, watchdog, table, screens=None, scroll=None):
     records = {}
     active = None
     generation = 0
     unavailable = 'no_verified_episode'
-    tracking = {'mode': None, 'index': None, 'active': False, 'last_rejection': None}
+    tracking = {'mode': None, 'index': None, 'active': False, 'gold_scroll_active': None,
+                'last_rejection': None}
 
     def rejected(event, reason):
         if event.get('reader') == 'cubes':
@@ -88,7 +89,10 @@ def rate_history(ports, rules, modes, loadouts, game, watchdog, table):
                          or 'config_index' not in row and row['revision'] == record['revision'])
                     and row['rate_per_hour'] >= 0 and 0 <= row['episode_since'] <= row['window_start'] < row['window_end']
                     and row['window_end'] == row['measured_at'] <= ports.clock.wall()
-                    and row['span'] == row['window_end'] - row['window_start']):
+                    and row['span'] == row['window_end'] - row['window_start']
+                    and (field != 'gold' or row.get('normalization') is None
+                         or row.get('normalization') == 'gold_scroll_half_v1'
+                         and type(row.get('scroll_active')) is bool)):
                 rates[field] = {**copy.deepcopy(row), 'config_index': key}
         records[key] = {'mode': mode, 'target': target, 'revision': record.get('revision'), 'rates': rates}
     ports.store.register('config_rate_history', lambda: {'version': 1, 'configs': copy.deepcopy(records)})
@@ -173,11 +177,21 @@ def rate_history(ports, rules, modes, loadouts, game, watchdog, table):
                   'since': at, 'accept_after': at, 'input': input_mark(), 'mode_epoch': modes['mode_epoch'](),
                   'epoch': None, 'place': None,
                   'stage_receipt': None,
+                  'scroll_active': None,
                   'windows': {field: rules.empty() for field in fields_for(target)}, 'last': {}}
         tracking.update(mode=mode, index=key_of(mode, target))
         unavailable = None
 
     modes['on_setup_verified'](verified)
+
+    def observe_scroll(episode, event):
+        observed = (False if scroll is None or screens is None else
+                    scroll.rate_state(event.get('shot'), screens.look) if event.get('shot') else None)
+        if observed is None or observed != episode['scroll_active']:
+            episode['windows']['gold'] = rules.empty()
+            episode['scroll_active'] = observed
+        tracking['gold_scroll_active'] = observed
+        return observed
 
     def stage_rejection(episode, captured):
         fact = game['facts']().get('stage')
@@ -224,6 +238,7 @@ def rate_history(ports, rules, modes, loadouts, game, watchdog, table):
                      'capture_from_future' if at > ports.clock.wall() else 'capture_epoch_invalid')
             return
         values = event.get('values') or {}
+        scroll_active = observe_scroll(episode, event)
         if event['reader'] == 'battle_stage':
             if episode['epoch'] is not None and event['epoch'] != episode['epoch']:
                 close(reason='capture_epoch_changed')
@@ -268,6 +283,9 @@ def rate_history(ports, rules, modes, loadouts, game, watchdog, table):
                 if type(raw) is int and raw >= 0:
                     readings[field] = {'value': raw, 'text': str(raw), 'step': 1, 'full': True}
         changed = False
+        if event['reader'] == 'gold' and scroll_active is None:
+            rejected(event, 'gold_scroll_state_unknown')
+            return
         if event['reader'] == 'cubes' and 'cubes' not in readings:
             rejected(event, 'counter_unread')
         for field, reading in readings.items():
@@ -293,11 +311,15 @@ def rate_history(ports, rules, modes, loadouts, game, watchdog, table):
             previous = record['rates'].get(field)
             if previous and previous['measured_at'] >= samples[-1][0]:
                 continue
-            record['rates'][field] = {'rate_per_hour': rate * 3600, 'measured_at': samples[-1][0],
+            record['rates'][field] = {'rate_per_hour': rate * 3600 / (2 if field == 'gold' and scroll_active else 1),
+                                      'measured_at': samples[-1][0],
                                       'window_start': samples[0][0], 'window_end': samples[-1][0],
                                       'span': samples[-1][0] - samples[0][0], 'revision': episode['revision'],
                                       'config_index': key,
-                                      'episode_since': episode['since'], 'capture_epoch': episode['epoch'], 'source': 'observed_window'}
+                                      'episode_since': episode['since'], 'capture_epoch': episode['epoch'],
+                                      'source': 'observed_window',
+                                      **({'normalization': 'gold_scroll_half_v1', 'scroll_active': scroll_active}
+                                         if field == 'gold' else {})}
             record['revision'] = episode['revision']
             changed = True
         if changed:
@@ -308,7 +330,11 @@ def rate_history(ports, rules, modes, loadouts, game, watchdog, table):
     def historical_fields(target, rates):
         return [{'field': field, 'label': LABELS[field], 'rate_per_hour': None,
                  'measured_at': None, 'window_start': None, 'window_end': None,
-                 'span': None, 'source': None, **copy.deepcopy(rates.get(field, {}))}
+                 'span': None, 'source': None, 'normalized': field != 'gold',
+                 'normalization': None, 'scroll_active': None,
+                 **copy.deepcopy(rates.get(field, {})),
+                 'normalized': (field != 'gold' or rates.get(field, {}).get('normalization') == 'gold_scroll_half_v1'
+                               and type(rates.get(field, {}).get('scroll_active')) is bool)}
                 for field in fields_for(target)]
 
     def response():

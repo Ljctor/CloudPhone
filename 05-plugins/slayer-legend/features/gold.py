@@ -109,7 +109,7 @@ def restored_resources(saved, now, rules):
     return restored
 
 
-def gold(ports, screens, stage, counter, rules, souls=None, table=None):
+def gold(ports, screens, stage, counter, rules, souls=None, table=None, scroll=None):
     """souls: soul_counters.py (None: no souls rates)."""
     colours = souls.COLOURS if souls else ()
     interval = getattr(rules, "GOLD_SECONDS", rules.SECONDS)
@@ -133,6 +133,8 @@ def gold(ports, screens, stage, counter, rules, souls=None, table=None):
         "balance": None,
         "reset_at": None,
         "reset_reason": None,
+        "scroll_active": None,
+        "scroll_observed": False,
     }
 
     store = getattr(ports, "store", None)
@@ -168,6 +170,16 @@ def gold(ports, screens, stage, counter, rules, souls=None, table=None):
 
     if store is not None:
         store.register("hourly_resources", resource_snapshot)
+
+    def observe_scroll(shot):
+        """Reset only Gold's slope whenever its doubling state is uncertain or changes."""
+        observed = (scroll.rate_state(shot, screens.look)
+                    if scroll is not None and screens is not None else False)
+        if not status["scroll_observed"] or observed != status["scroll_active"]:
+            status["window"] = rules.restarted(status["window"], status["window"]["place"])
+            status["scroll_active"] = observed
+            status["scroll_observed"] = True
+        return observed
 
     def observe_resources(shot, readings, captured_at=None):
         """Count a visit's forced scan now; a short popup need not wait for
@@ -264,6 +276,7 @@ def gold(ports, screens, stage, counter, rules, souls=None, table=None):
                 or captured_at <= status["observed"].get(reader, float("-inf"))):
             return
         status["observed"][reader] = captured_at
+        gold_scroll = observe_scroll(shot)
         kind, here = readings.get("gold_place") or (None, None)
         if reader == "gold":
             status["frame"], status["frame_at"] = shot[2], captured_at
@@ -275,7 +288,7 @@ def gold(ports, screens, stage, counter, rules, souls=None, table=None):
                 status["box"] = reading["box"]
                 status["shade"] = reading.get("shade", 1.0)
             window, counts = rules.where(status["window"], kind, here)
-            if counts and reading and after_reset:
+            if counts and reading and after_reset and gold_scroll is not None:
                 previous = window["samples"]
                 window = rules.counted(window, reading, captured_at)
                 if (previous and window["samples"] and window["samples"][-1][0] == captured_at
@@ -376,6 +389,10 @@ def gold(ports, screens, stage, counter, rules, souls=None, table=None):
             status["watching"] = True
             status["task"] = ports.spawn(watch())
         status["window"], rate, samples, seconds = measured(status["window"])
+        if status["scroll_active"] is None:
+            rate = None
+        elif status["scroll_active"]:
+            rate = rate / 2 if rate is not None else None
         return rate, samples, seconds
 
     def souls_now():
@@ -481,6 +498,9 @@ def gold(ports, screens, stage, counter, rules, souls=None, table=None):
                 "reset_at": status["reset_at"],
                 "reset_reason": status["reset_reason"],
                 "rate": rate,
+                "scroll_active": status["scroll_active"],
+                "scroll_state_known": status["scroll_active"] is not None,
+                "gold_normalization": "gold_scroll_half_v1" if status["scroll_active"] is not None else None,
                 "rate_text": counter.rate_text(rate),
                 "span": span(samples),
                 "window": seconds,

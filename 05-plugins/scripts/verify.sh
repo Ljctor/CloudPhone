@@ -91,9 +91,10 @@ python3 "$(dirname "$0")/../slayer-legend/test_stage_change.py" \
 # Due proof is pending, failures/overdue remain blockers; complete receipts acknowledge only setup faults.
 # Menu retries retain a target/route-bound backoff and precise failure across restart.
 python3 "$(dirname "$0")/../slayer-legend/test_watchdog.py"
+python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_gold_scroll.py -q
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_hourly_resources.py -q
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_rate_completions.py -q
-# Historical Cubes accept a real in-episode stage receipt for at most 30 seconds across unread modal frames.
+# Gold rates require a readable Gold Scroll state; scroll transitions and unread intervals restart the window.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_rate_history.py -q
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_gold_native.py -q
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_native_cache.py -q

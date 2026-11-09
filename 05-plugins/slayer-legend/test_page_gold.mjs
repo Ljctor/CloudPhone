@@ -99,6 +99,7 @@ const layer = document.createElement('div');
 layer.offsetHeight = 1560;
 layer.offsetWidth = 720;
 const answer = { box: [298 / 720, 0.2, 0.6, 0.21], read: 1000, shade: 1, rate: 1, span: 300, window: 300,
+  scroll_active: false,
   farming_stage: 800, farming_drop: 'weapon', farming_read: 1000,
   souls: { green: { ...measured, rate: .2 }, blue: { ...measured, rate: 0 }, red: { rate: null } },
   resources: { cubes: measured, weapon_l3: { ...measured, rate: .5 }, accessory_l3: { rate: null } } };
@@ -207,10 +208,10 @@ const lastGoldRead = answer.read;
 const lastGoldRate = answer.rate;
 answer.rate = null;
 answer.read = null;
-assert.equal(feature.resourceOptions[0].value(), 'never read',
+assert.equal(feature.resourceOptions[0].value(), 'never read · sans parchemin doré',
   'a visible but unread counter does not claim the number is hidden');
 answer.read = lastGoldRead;
-assert.equal(feature.resourceOptions[0].value(), '.../h',
+assert.equal(feature.resourceOptions[0].value(), '.../h · sans parchemin doré',
   'one real reading without a slope remains unmeasured');
 assert.equal(feature.resourceOptions.length, 7, 'all requested hourly resources have their own analysis row');
 assert.equal(feature.displayOptions[0].icon, RATES);
@@ -223,6 +224,10 @@ assert.equal(feature.resourceOptions.find((row) => row.key === 'hourly-weapon_l3
 assert.equal(feature.resourceOptions.find((row) => row.key === 'hourly-soul_red').value(), 'never read');
 assert.ok(feature.resourceOptions.every((row) => row.compact && row.icon && typeof row.timestamp === 'function'),
   'hourly rows align their icons and preserve a separate observation timestamp');
+answer.scroll_active = true;
+assert.match(feature.resourceOptions[0].value(), /avec parchemin doré ÷2$/,
+  'Gold/h settings identify that an active scroll was normalized by two');
+answer.scroll_active = false;
 answer.rate = lastGoldRate;
 answer.read = 0;
 answer.box = null;

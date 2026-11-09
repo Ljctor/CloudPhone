@@ -52,6 +52,14 @@ class Detector(unittest.TestCase):
         self.assertIsNone(scroll.seen(False, shot(True)))
         self.assertIsNone(scroll.seen(False, shot(False)))
 
+    def test_rate_state_accepts_only_known_battle_hud_views(self):
+        self.assertIs(scroll.rate_state(shot(True), lambda _: {'screen': 'battle', 'overlays': []}), True)
+        self.assertIs(scroll.rate_state(shot(False), lambda _: {
+            'screen': 'battle', 'overlays': ['panel', 'soul_weapon', 'equipment_weapon']}), False)
+        self.assertIsNone(scroll.rate_state(shot(True), lambda _: {
+            'screen': 'battle', 'overlays': ['quest_panel']}))
+        self.assertIsNone(scroll.rate_state(shot(True), lambda _: {'screen': 'equipment_weapon', 'overlays': []}))
+
 
 class Record(unittest.TestCase):
     def test_missing_after_two_looks(self):

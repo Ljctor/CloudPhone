@@ -21,6 +21,15 @@ BUFFS = (0.017, 0.054, 0.29, 0.079)
 # animation can hide it for a moment).
 LOOKS = 2
 
+# The normal farming view keeps the battle HUD visible under the bottom
+# equipment panel. These overlays leave the gold-buff strip below the avatar
+# readable; other overlays may cover it and therefore cannot prove either
+# state.
+RATE_VISIBLE_OVERLAYS = frozenset({
+    "panel", "soul_weapon", "equipment_weapon", "equipment_accessories",
+    "battle_settings", "better_weapon_toast",
+})
+
 
 def _gold(r, g, b):
     return r > 230 and 150 < g < 215 and b < 90
@@ -43,6 +52,23 @@ def shown(shot):
 def seen(fight, shot):
     """What one look tells: True or False on a fight screen, None elsewhere."""
     return shown(shot) if fight else None
+
+
+def rate_state(shot, screen_look):
+    """Whether the gold scroll is visibly active, inactive, or unreadable.
+
+    Rate windows use only battle captures whose overlays leave the buff strip
+    visible. Unknown is deliberately distinct from an inactive scroll: a
+    hidden icon cannot be used to join samples across a possible transition.
+    """
+    try:
+        look = screen_look(shot)
+        if (not isinstance(look, dict) or look.get("screen") != "battle"
+                or set(look.get("overlays") or ()) - RATE_VISIBLE_OVERLAYS):
+            return None
+        return shown(shot)
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return None
 
 
 def fresh():
