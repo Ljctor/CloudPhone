@@ -281,8 +281,8 @@ export default function goldFeature(api, { overlay, enabled = () => true, screen
     ? gold.answer?.souls?.[field.slice(5)] : gold.answer?.resources?.[field];
   const rateValue = (field) => {
     const hourly = hourlyRate(gold.answer, field, gold.rates[field]);
-    const value = hourly !== null ? `${shortNumber(hourly)}/h`
-      : rateSource(field)?.read ? '.../h' : 'never read';
+    if (hourly === null) return '...';
+    const value = `${shortNumber(hourly)}/h`;
     if (field !== 'gold') return value;
     const scroll = gold.answer?.scroll_active;
     return value + (scroll === true ? api.tr(' · avec parchemin doré ÷2')

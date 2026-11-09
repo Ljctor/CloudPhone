@@ -13,7 +13,7 @@ assert.deepEqual(featured.image.box, [200, 700, 280, 810]);
 assert.equal(featured.value, '+200 · 0/5');
 const rows = tables.find((table) => table.key.endsWith('-rarities')).rows();
 assert.deepEqual(rows.map((row) => row.label), ['Mythic', 'Legendary', 'Epic']);
-assert.ok(rows[0].cells.every((cell) => cell.image === null && cell.value === 'never read'));
+assert.ok(rows[0].cells.every((cell) => cell.image === null && cell.value === '...'));
 assert.ok(rows[1].cells.every((cell) => cell.image.url.endsWith('equipment_weapon_scroll_1')));
 assert.ok(tables[1].caption().includes('possession actuelle non confirmée'));
 weapon.examples = [];
@@ -28,7 +28,7 @@ assert.deepEqual(partners.map((row) => row.cells.map((cell) => cell.label)), [
   ['Loar', 'Sala', 'Noah'], ['Zappy', 'Mum', 'Todd'], ['Luga', 'Kart', 'Radeon', 'Ark', 'Herb', 'Bo'],
 ]);
 assert.equal(partners[0].cells[0].value, '4 ★');
-assert.equal(partners[0].cells[1].value, 'never read');
+assert.equal(partners[0].cells[1].value, '...');
 assert.deepEqual(spirits.find((table) => table.key.endsWith('-reserves')).rows().map((row) => row.label), ['Legendary', 'Epic']);
 assert.equal(spirits.find((table) => table.key.endsWith('-reserves')).rows()[0].cells[0].label, 'Other');
 const familiars = inventoryTables({ screen: 'familiar', inventory: { kind: 'familiars', items: [

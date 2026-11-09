@@ -33,13 +33,13 @@ export default function gameFeature(api, { resourceOptions = [], displayOptions 
     return String(value);
   };
   const text = (row) => {
-    if (row.value === null || row.value === undefined) return 'never read';
+    if (row.value === null || row.value === undefined) return '...';
     return shown(row);
   };
   const resourceText = (row) => {
-    if (row.value == null) return 'never read';
+    if (row.value == null) return '...';
     if (row.field === 'cubes') return String(typeof row.value === 'object' ? row.value.text ?? row.value.value : row.value);
-    return shortNumber(row.value) ?? 'never read';
+    return shortNumber(row.value) ?? '...';
   };
   const observed = (current) => ({
     timestamp: () => current().seen ? time(current().seen) : '',
@@ -68,7 +68,7 @@ export default function gameFeature(api, { resourceOptions = [], displayOptions 
         type: 'status', label: field.label, icon: RESOURCE_ICONS[field.field],
         compact: true,
         ...observed(current),
-        title: () => current().seen ? api.tr('vu à {time}', { time: time(current().seen) }) : 'never read',
+        title: () => current().seen ? api.tr('vu à {time}', { time: time(current().seen) }) : '...',
         visible: () => { ask(); return true; },
         value: () => resourceText(current()),
       };
@@ -138,7 +138,7 @@ export default function gameFeature(api, { resourceOptions = [], displayOptions 
     if (inventory.status === 'never_read') {
       return [{ type: 'status', key: `inventory-${screen.screen}-unread`,
         label: inventory.kind === 'classes' ? 'Classes' : screen.label,
-        value: () => 'never read', muted: () => true }];
+        value: () => '...', muted: () => true }];
     }
     if (inventory.kind === 'promotion_ranks' && inventory.ranks?.length) {
       const rows = [];
@@ -149,7 +149,7 @@ export default function gameFeature(api, { resourceOptions = [], displayOptions 
             const current = screenOf(screen.screen) ?? screen;
             const status = current.inventory?.ranks?.find((row) => row.name === rank.name)?.status ?? rank.status;
             const label = status === 'complete' ? api.tr('Terminé') :
-              status === 'challenge' ? api.tr('Défi') : status ?? 'never read';
+              status === 'challenge' ? api.tr('Défi') : status ?? '...';
             const detail = current.details?.find((row) => row.label === rank.name)?.value;
             const extra = typeof detail === 'string' ? detail.split(' · ').slice(1).join(' · ') : '';
             return extra ? `${label} · ${extra}` : label;
@@ -243,11 +243,11 @@ export default function gameFeature(api, { resourceOptions = [], displayOptions 
       }
       if (id === 'enhance' && !game.answer?.screens?.some((screen) => /growing_knowledge/.test(screen.screen))) {
         content.push({ type: 'status', key: 'progression-growing-knowledge', label: 'Growing Knowledge',
-          value: () => 'never read' });
+          value: () => '...' });
       }
       if (id === 'growth' && !game.answer?.screens?.some((screen) => /latent/.test(screen.screen))) {
         content.push({ type: 'status', key: 'progression-latent-power', label: 'Latent Power',
-          value: () => 'never read' });
+          value: () => '...' });
       }
       if (id === 'growth') for (const field of ['dragon_power', 'dragon_spark']) {
         const current = () => game.answer?.resources?.find((row) => row.field === field) ?? { value: null };
@@ -255,7 +255,7 @@ export default function gameFeature(api, { resourceOptions = [], displayOptions 
           (field === 'dragon_power' ? 'Dragon Power' : 'Dragon Spark'),
           value: () => resourceText(current()), ...observed(current) });
       }
-      rows.push(...(content.length ? content : [{ type: 'status', label, value: () => 'never read' }]));
+      rows.push(...(content.length ? content : [{ type: 'status', label, value: () => '...' }]));
     }
     return rows;
   };

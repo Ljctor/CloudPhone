@@ -72,7 +72,7 @@ def examples(directory, data_directory, prefix):
                                 " · ".join(f"{rank['name']} ({rank['status']})"
                                            for rank in observed_inventory["ranks"])})
             elif observed_inventory.get("status") == "never_read":
-                details.append({"label": "Classes", "value": "never read"})
+                details.append({"label": "Classes", "value": "..."})
         for section in node.get("scroll", []):
             if section.get("measured") and section.get("captures"):
                 start, end = section.get("start"), section.get("end")

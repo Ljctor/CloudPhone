@@ -56,8 +56,6 @@ export default function modeFeature(api, { known, watchdog, stage }) {
   api.addTranslations?.({
     'Application demandée…': 'Application requested…',
     'Configuration des modes': 'Mode configuration',
-    'Durée initiale : {minutes} min': 'Initial duration: {minutes} min',
-    'Minuteur actif': 'Active timer',
     'Application non confirmée · vérification en cours': 'Application unconfirmed · checking status',
   });
   // chosen: when the mode was last chosen here; sending: a POST under way.
@@ -204,19 +202,6 @@ export default function modeFeature(api, { known, watchdog, stage }) {
       ] },
     ] : name === 'free' ? [] : loadouts.options(name, () => stageChoices(name))),
     ...loadouts.rateOptions(name),
-    { type: 'status', label: 'Temps restant', value: left,
-      visible: () => (farm.answer?.mode ?? mode()) === name && name !== defaultMode() },
-    { type: 'status', label: 'Minuteur actif',
-      visible: () => (farm.answer?.mode ?? mode()) !== name,
-      value: () => api.tr('Durée initiale : {minutes} min', { minutes: TIMED_MINUTES }) },
-    { type: 'buttons', label: 'Ajuster (minutes)',
-      visible: () => (farm.answer?.mode ?? mode()) === name && name !== defaultMode(),
-      buttons: [30, 5, 1, -1, -5, -30].map((minutes) => ({
-        label: minutes > 0 ? `+${minutes}` : `−${-minutes}`, run: () => moveTimer(minutes),
-        disabled: () => (farm.answer?.mode ?? mode()) !== name || name === defaultMode()
-          || (minutes < 0 && !Number.isFinite(farm.answer?.until)),
-      })),
-    },
   ] }));
 
   return {

@@ -17,7 +17,6 @@ const DOTS = { green: '🟢', blue: '🔵', red: '🔴' };
 
 const ENGLISH = {
   'Historique de cette configuration': 'History for this configuration',
-  'Jamais mesuré': 'Never measured',
   'À remesurer': 'Needs remeasurement',
   'Avec parchemin doré · taux divisé par 2': 'With Gold Scroll · rate divided by 2',
   'Sans parchemin doré': 'Without Gold Scroll',
@@ -467,11 +466,11 @@ export default function loadoutFeature(api, { onApplied = () => {}, execution = 
         ? row.scroll_active ? api.tr('Avec parchemin doré · taux divisé par 2')
           : api.tr('Sans parchemin doré') : api.tr('Taux observé')}`
         : previouslyMeasured && field === 'gold'
-          ? api.tr('Ancienne mesure sans état du parchemin · à remesurer') : api.tr('Jamais mesuré');
+          ? api.tr('Ancienne mesure sans état du parchemin · à remesurer') : '...';
       return { key: field, label: labels[field],
         icon: RESOURCE_ICONS[field] ?? EQUIPMENT_L3_ICONS[field === 'accessory_l3' ? 'accessory' : 'weapon'],
         value: measured ? shortNumber(row.rate_per_hour)
-          : previouslyMeasured && field === 'gold' ? api.tr('À remesurer') : api.tr('Jamais mesuré'),
+          : previouslyMeasured && field === 'gold' ? api.tr('À remesurer') : '...',
         detail,
         measuredAt: previouslyMeasured ? row.measured_at : null,
       };
@@ -486,7 +485,7 @@ export default function loadoutFeature(api, { onApplied = () => {}, execution = 
           historyMode: mode,
           icon: () => historyItems(mode)[index].icon,
           value: () => { const row = historyItems(mode)[index];
-            return row.measuredAt ? row.value : api.tr('Jamais mesuré'); },
+            return row.value; },
           timestamp: () => { const row = historyItems(mode)[index];
             return row.measuredAt ? new Date(row.measuredAt * 1000).toLocaleString() : ''; },
           title: () => historyItems(mode)[index].detail,

@@ -284,20 +284,20 @@ assert.equal(metrics()[0].value, '1.23B');
 assert.equal(metrics()[1].value, '2.35B', 'cube hourly rate is abbreviated');
 assert.equal(metrics()[2].value, '0', 'a measured zero is different from no measurement');
 assert.ok(metrics()[0].detail.includes('2023'));
-assert.equal(metrics()[3].value, '—');
-assert.equal(metrics()[3].detail, 'Jamais mesuré');
+assert.equal(metrics()[3].value, '...');
+assert.equal(metrics()[3].detail, '...');
 for (const mode of ['free', 'mine', 'mpw4']) {
   assert.equal(historicalUi.historyItems(mode).length, 6);
-  assert.ok(historicalUi.historyItems(mode).every((row) => row.value === '—'));
+  assert.ok(historicalUi.historyItems(mode).every((row) => row.value === '...'));
 }
 settings.stage18 = String(accepted.mpw18.stage + 1);
 historicalUi.onSetting('stage18', settings.stage18);
-assert.ok(metrics().every((row) => row.value === '—'), 'a visible unsaved draft cannot borrow accepted target rates');
+assert.ok(metrics().every((row) => row.value === '...'), 'a visible unsaved draft cannot borrow accepted target rates');
 settings.stage18 = String(accepted.mpw18.stage);
 historicalUi.onSetting('stage18', settings.stage18);
 assert.equal(metrics()[0].value, '1.23B');
 rateHistory.configs.mpw18.revision = 'different-configuration';
-assert.ok(metrics().every((row) => row.value === '—'), 'another revision cannot supply rates');
+assert.ok(metrics().every((row) => row.value === '...'), 'another revision cannot supply rates');
 // Content identity survives a new acceptance revision and switching A → B → A.
 const targetA = structuredClone(accepted.mpw18);
 const targetB = { ...structuredClone(targetA), stage: targetA.stage + 1 };
@@ -312,7 +312,7 @@ rateHistory.history = {
 };
 const postsBeforeBrowsing = posts.length;
 assert.equal(metrics()[0].value, '7.00A');
-assert.equal(metrics()[1].value, '—', 'another mode cannot lend its measurement');
+assert.equal(metrics()[1].value, '...', 'another mode cannot lend its measurement');
 settings.stage18 = String(targetB.stage);
 historicalUi.onSetting('stage18', settings.stage18);
 assert.equal(metrics()[0].value, '8.00A');
@@ -324,7 +324,7 @@ assert.equal(brief[0].label, 'Derniers taux mesurés');
 assert.equal(brief.filter(row => row.compact).length, 6);
 assert.equal(brief[1].value(), '7.00A');
 assert.ok(brief[1].timestamp().includes('2023'));
-assert.equal(brief[2].value(), 'Jamais mesuré');
+assert.equal(brief[2].value(), '...');
 assert.equal(posts.length, postsBeforeBrowsing, 'reading summaries never writes settings or starts gameplay');
 assert.deepEqual(historicalUi.historyBriefOptions('free'), []);
 assert.deepEqual(historicalUi.historyBriefOptions('mine'), []);

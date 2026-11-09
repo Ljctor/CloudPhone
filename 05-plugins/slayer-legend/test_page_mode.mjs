@@ -41,14 +41,17 @@ for (const dialog of modeDialogs) {
     const rates = dialog.tabs.find((tab) => tab.id === farming).options.filter((option) => option.compact);
     assert.equal(rates.length, 6);
     assert.ok(rates.every((row) => row.type === 'status' && row.icon() && row.timestamp));
+    assert.ok(!dialog.tabs.find((tab) => tab.id === farming).options.some((option) =>
+      ['Temps restant', 'Minuteur actif', 'Ajuster (minutes)'].includes(option.label)),
+    'configuration tabs contain target settings and rates, never mode status or timer controls');
   }
 }
 for (const name of ['mpw18', 'mpw4', 'soul']) {
   const index = ui.options.findIndex((option) => option.type === 'dialog' && option.select.value === name);
-  const rows = ui.options.slice(index + 1, index + 8);
-  assert.equal(rows[0].label, 'Derniers taux mesurés');
-  assert.equal(rows.filter((row) => row.type === 'status' && row.compact && row.historyMode === name).length, 6,
-    'six rates are directly visible under the selector without opening Configure');
+  const nextDialog = ui.options.findIndex((option, i) => i > index && option.type === 'dialog');
+  const following = ui.options.slice(index + 1, nextDialog < 0 ? undefined : nextDialog);
+  assert.ok(!following.some((row) => row.compact && row.historyMode === name),
+    'configuration history is shown only after opening the mode configuration dialog');
 }
 assert.ok(!ui.options.find((option) => option.key === 'defaultMode').choices().some((choice) => choice.value === 'agent'));
 const intentRow = ui.options.find((option) => option.label === 'Intention');

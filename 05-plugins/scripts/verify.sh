@@ -111,7 +111,7 @@ python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_resou
 # Overlay groups hourly analysis and display settings; rate icons stay distinct.
 node "$(dirname "$0")/../slayer-legend/test_page_gold.mjs"
 # Autosave/revisions and fixed history slots reject rates for another visible target.
-# Selected configuration histories appear under each mode selector, without opening Configure.
+# Mode configuration holds target settings/history only; execution status and timers stay outside.
 node "$(dirname "$0")/../slayer-legend/test_page_mode.mjs"
 # Recovery messages stay bound to their weapon/variant; accepted fields and
 # supported placement do not repeat an unverified capability status.
@@ -311,7 +311,7 @@ assert "observeResponse(answer, started)" in script
 assert "now = responseTime(answer)" in script
 assert "if (!Number.isFinite(now)) return base" in script
 assert "api.tr(" + chr(39) + "non visible" + chr(39) + ")" not in script
-assert "never read" in script
+assert "'...'" in script
 assert "outline: 2" in script
 assert "combatCountersVisible" in script
 assert "screenObservationAge(scan)" in script

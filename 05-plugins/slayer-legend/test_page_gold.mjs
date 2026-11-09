@@ -208,11 +208,11 @@ const lastGoldRead = answer.read;
 const lastGoldRate = answer.rate;
 answer.rate = null;
 answer.read = null;
-assert.equal(feature.resourceOptions[0].value(), 'never read · sans parchemin doré',
+assert.equal(feature.resourceOptions[0].value(), '...',
   'a visible but unread counter does not claim the number is hidden');
 answer.read = lastGoldRead;
-assert.equal(feature.resourceOptions[0].value(), '.../h · sans parchemin doré',
-  'one real reading without a slope remains unmeasured');
+assert.equal(feature.resourceOptions[0].value(), '...',
+  'a real reading without a slope shows only the unknown marker');
 assert.equal(feature.resourceOptions.length, 7, 'all requested hourly resources have their own analysis row');
 assert.equal(feature.displayOptions[0].icon, RATES);
 assert.notEqual(RATES, GOLD);
@@ -221,7 +221,7 @@ assert.match(decodeURIComponent(RATES), /<circle/);
 assert.deepEqual(feature.displayOptions.filter((row) => row.type === 'choice').map((row) => row.key),
   ['goldOverlay', 'stonesOverlay']);
 assert.equal(feature.resourceOptions.find((row) => row.key === 'hourly-weapon_l3').value(), '1.80A/h');
-assert.equal(feature.resourceOptions.find((row) => row.key === 'hourly-soul_red').value(), 'never read');
+assert.equal(feature.resourceOptions.find((row) => row.key === 'hourly-soul_red').value(), '...');
 assert.ok(feature.resourceOptions.every((row) => row.compact && row.icon && typeof row.timestamp === 'function'),
   'hourly rows align their icons and preserve a separate observation timestamp');
 answer.scroll_active = true;

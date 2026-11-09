@@ -2,7 +2,7 @@
 // example, never evidence of current possession, rarity or awakening.
 import { INVENTORY_SPRITES } from './page_inventory_sprites.js';
 
-const NEVER = 'never read';
+const UNKNOWN = '...';
 const equipment = new Set(['weapons', 'accessories', 'classes']);
 const rarity = (item) => String(item.rarity ?? '').toLowerCase();
 export function inventoryTables(screen, current = () => screen) {
@@ -23,7 +23,7 @@ export function inventoryTables(screen, current = () => screen) {
     // Legacy inventory sources were measured on 480 × 1040 captures.
     return { url: example.url, box: source.box, width: source.width ?? 480, height: source.height ?? 1040 };
   };
-  const cell = (item, label = item?.name ?? NEVER) => {
+  const cell = (item, label = item?.name ?? UNKNOWN) => {
     const parts = [];
     if (item?.level != null) parts.push(`Lv.${item.level}`);
     if (item?.enhancement != null) parts.push(`+${item.enhancement}`);
@@ -32,8 +32,8 @@ export function inventoryTables(screen, current = () => screen) {
     if (fraction?.numerator != null && fraction?.denominator != null)
       parts.push(`${fraction.numerator}/${fraction.denominator}`);
     const bonuses = [
-      { role: 'primary', ...(item?.primary_bonus ?? (kind === 'relics' ? { display_text: NEVER } : {}) ) },
-      { role: 'inheritance', ...(item?.inheritance_bonus ?? (kind === 'relics' ? { display_text: NEVER } : {}) ) },
+      { role: 'primary', ...(item?.primary_bonus ?? (kind === 'relics' ? { display_text: UNKNOWN } : {}) ) },
+      { role: 'inheritance', ...(item?.inheritance_bonus ?? (kind === 'relics' ? { display_text: UNKNOWN } : {}) ) },
       ...(item?.bonuses ?? []),
     ].filter((bonus) => bonus.display_text != null);
     const indicators = {};
@@ -54,14 +54,14 @@ export function inventoryTables(screen, current = () => screen) {
         image: elementSprite.url,
       };
     }
-    return { label, image: image(item), value: parts.join(' · ') || NEVER, bonuses, indicators };
+    return { label, image: image(item), value: parts.join(' · ') || UNKNOWN, bonuses, indicators };
   };
   const empty = (label) => cell(null, label);
   const table = (suffix, label, rows, historical = false) => ({
     type: 'inventory-table', key: `inventory-${screen.screen}-${suffix}`, label,
     rows,
     caption: () => {
-      if (!historical) return NEVER;
+      if (!historical) return UNKNOWN;
       const dates = [...new Set(examples().map((entry) => entry.captured).filter(Boolean))];
       return ['Relevé historique · possession actuelle non confirmée',
         ...dates.map((stamp) => new Date(stamp * 1000).toLocaleString())].join(' · ');
@@ -69,7 +69,7 @@ export function inventoryTables(screen, current = () => screen) {
   });
   const totals = table('totals', 'Bonus cumulés', () => [{ label: 'Total', cells: [empty('Bonus')] }]);
   if (kind === 'black_orb') return [table('elements', 'Black Orb · éléments', () => [{ label: 'Éléments',
-    cells: items().length ? items().map((item) => cell(item)) : [empty(NEVER)] }], true)];
+    cells: items().length ? items().map((item) => cell(item)) : [empty(UNKNOWN)] }], true)];
   if (kind === 'relics') {
     const first = ['Extra Dmg', 'Crit', 'HP'];
     const layoutKey = (item) => item.layout_key ?? item.name;
@@ -103,7 +103,7 @@ export function inventoryTables(screen, current = () => screen) {
       .map((names, index) => ({ label: `${index + 1}`, cells: names.map((name) => cell(best(name), name)) })), true),
       table('reserves', 'Réserves', () => ['Legendary', 'Epic'].map((name) => ({ label: name,
         cells: items().filter((item) => rarity(item) === name.toLowerCase() && (!named.includes(item.name) || best(item.name) !== item))
-          .map((item) => cell(item)) })).map((row) => ({ ...row, cells: row.cells.length ? row.cells : [empty(NEVER)] })), true)];
+          .map((item) => cell(item)) })).map((row) => ({ ...row, cells: row.cells.length ? row.cells : [empty(UNKNOWN)] })), true)];
   }
   return [table('altar', 'Altar · Familiers', () => [{ label: 'Altar',
     cells: [1, 2, 3, 4, 5, 6].map((slot) => {
@@ -113,5 +113,5 @@ export function inventoryTables(screen, current = () => screen) {
     table('reserves', 'Réserves · étoiles décroissantes', () => [{ label: 'Réserves',
       cells: items().filter((item) => !item.altar_slot && Number.isFinite(item.stars))
         .sort((a, b) => b.stars - a.stars).map((item) => cell(item)) }]
-      .map((row) => ({ ...row, cells: row.cells.length ? row.cells : [empty(NEVER)] })), true)];
+      .map((row) => ({ ...row, cells: row.cells.length ? row.cells : [empty(UNKNOWN)] })), true)];
 }

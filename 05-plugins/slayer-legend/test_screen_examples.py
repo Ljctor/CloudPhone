@@ -55,7 +55,7 @@ class ScreenExamples(unittest.TestCase):
             self.assertFalse(forest['details_provenance']['verified'])
             self.assertEqual(forest['details_provenance']['captured'], 42)
             self.assertEqual(other["examples"], [])
-            self.assertEqual(other["details"], [{"label": "Classes", "value": "never read"}])
+            self.assertEqual(other["details"], [{"label": "Classes", "value": "..."}])
             self.assertFalse(other["observed"])
 
     def test_another_weapon_snapshot_cannot_become_current_scan_evidence(self):
