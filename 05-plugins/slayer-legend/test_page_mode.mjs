@@ -77,7 +77,7 @@ assert.equal(intentRow.visible(), false, 'completed/absent intentions do not lea
 state.state = 'idle'; state.tone = 'error'; state.message_t = null;
 state.setup_blocker_t = { template: 'Gravure automatique désactivée · premier passage soumis à supervision', params: {} };
 await poll();
-const statusRow = ui.options.find((option) => option.label === 'État');
+const statusRow = ui.options.find((option) => option.label === 'Statut du mode');
 assert.match(statusRow.value(), /Gravure automatique désactivée.*supervision/);
 assert.equal(ui.overlay().length, 2);
 assert.ok(ui.overlay().every((line) => line.colour === '#ff4040'), 'idle proven blocker uses existing red tone');
@@ -181,5 +181,16 @@ assert.equal(statusRow.value(), 'Retour en cours', 'active return overrides stal
 assert.equal(causeRow.visible(), false);
 assert.match(intentRow.value(), /Soul Weapon.*vérifier la gravure/);
 assert.equal(ui.overlay()[0].colour, '#ffa31a');
+state.setup_checklist = {done: 3, total: 9, current: 'engraving', items: [
+  {id: 'engraving', label_t: 'Gravure et meilleures pièces', state: 'running', expected: 'Gold-maxed', observed: 'Relax', checked_at: Date.now()/1000},
+]};
+await poll();
+assert.match(statusRow.value(), /3\/9.*Gravure/);
+const engravingCheck = ui.options.find(option => option.key === 'setup-check-engraving');
+assert.equal(engravingCheck.visible(), true);
+assert.match(engravingCheck.value(), /Relax.*Cible Gold-maxed/);
+assert.ok(engravingCheck.timestamp());
+assert.equal(ui.options.find(option => option.key === 'setup-check-stage').visible(), false);
+assert.equal(ui.runtime().state, 'selected', 'selection can be healthy while setup is still returning');
 ui.dispose();
 console.log('Requested mode, compact execution status and temporary destination/purpose: OK');

@@ -55,6 +55,13 @@ class AccessoryRoute(unittest.TestCase):
         self.assertFalse(screens.equipment_accessories_tab(current), "label alone is not selected-tab proof")
 
 class ResourcePriority(unittest.TestCase):
+    def test_optional_visits_wait_for_complete_mode_setup(self):
+        mode = {'mode': 'soul', 'state': 'farming', 'configured': True,
+                'setup_checklist': {'done': 8, 'total': 9}}
+        self.assertFalse(rules.eligible(mode, True))
+        mode['setup_checklist']['done'] = 9
+        self.assertTrue(rules.eligible(mode, True))
+
     def test_never_read_then_unverified_then_oldest_with_zero_kept_as_known(self):
         facts = {field: {"value": 0, "seen": 99, "verified": True}
                  for field in rules.RESOURCE_FIELDS + rules.EXTRA_FIELDS}
@@ -678,6 +685,15 @@ class ResourceRefresh(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(inputs, before)
             self.assertEqual((api["state"]()["result"], api["state"]()["reason_t"]), last_outcome,
                              "an autonomous supervision gate must preserve the failed/interrupted attempt")
+
+    async def test_refresh_request_does_not_bypass_supervision_or_touch_game(self):
+        model, inputs, captures, observed, intents, hooks, ports, api = self.build(verified=False)
+        requested = api['request_refresh'](['weapon_l3', 'not_a_supported_field'])
+        self.assertEqual(set(requested['requested']), {'weapon_l3'})
+        self.assertFalse(requested['supervised_verified'])
+        await api['tick']()
+        self.assertEqual(inputs, [])
+        self.assertEqual(captures, [])
 
     async def test_cancelled_supervision_does_not_arm_automation(self):
         model, inputs, captures, observed, intents, hooks, ports, api = self.build(verified=False)

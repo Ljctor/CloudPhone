@@ -363,8 +363,17 @@ def rate_history(ports, rules, modes, loadouts, game, watchdog, table, screens=N
     async def get(_request):
         return ports.respond(response())
 
+    def status():
+        """Inspection must not close/reset an episode merely by opening options."""
+        rows = records.get(tracking.get('index'), {}).get('rates', {})
+        at = max((row['measured_at'] for row in rows.values()), default=None)
+        return {'state': 'off' if not ports.enabled() else 'tracking' if active is not None else 'waiting',
+                'active': active is not None, 'at': at, 'fresh_for': 300,
+                'mode': tracking.get('mode'), 'summary': {'measured_fields': len(rows)},
+                'reason': None if active is not None else 'rates require comparable completed readings'}
+
     async def stop(_app):
         unsubscribe()
 
     return {'routes': [('GET', '/rate-history', get)], 'shutdown': [stop],
-            'api': {'get': response}}
+            'api': {'get': response, 'state': status}}

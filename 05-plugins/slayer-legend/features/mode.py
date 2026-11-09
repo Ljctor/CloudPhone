@@ -124,6 +124,8 @@ def mode(ports, rules, timer, values, mines, screens, scroll, loadouts, farming,
     def state():
         answer = {key: status[key] for key in ("mode", "default", "until", "configured", "state")}
         answer["highest"] = highest()
+        answer["target"] = copy.deepcopy(loadouts["loadout"](status["mode"])) if status["mode"] in ("mpw18", "mpw4", "soul") else None
+        answer["target_revision"] = loadouts.get("revision", lambda name: None)(status["mode"]) if answer["target"] else None
         answer["message_t"] = status["message"]
         answer["setup_blocker_t"] = (setup.blocker(status["mode"], mines["state"]().get("enabled"))
                                      or execution_blocker())
@@ -172,6 +174,13 @@ def mode(ports, rules, timer, values, mines, screens, scroll, loadouts, farming,
             look = status["watched"]()
             if look and look.get("mode") == answer["mode"]:
                 answer["message_t"] = look.get("message_t")
+        answer["setup_checklist"] = setup.checklist(answer["mode"], state=answer["state"],
+                                                   tone=answer["tone"], reason=answer["reason_t"], mine=answer["mine"])
+        checklist = answer['setup_checklist']
+        if (answer['tone'] == 'ok' and answer['mode'] in ('mpw18', 'mpw4', 'soul')
+                and not answer['mine'].get('enabled') and checklist['done'] < checklist['total']):
+            answer['tone'] = 'setup'
+            answer['status_t'] = t('Vérification de la consigne')
         return answer
 
     def execution_blocker():
@@ -289,6 +298,7 @@ def mode(ports, rules, timer, values, mines, screens, scroll, loadouts, farming,
         owner = object()
         setup.clear_result()
         status["intention"] = {"owner": owner, "kind": "apply_loadout",
+                               "at": ports.clock.wall(),
                                "destination": "soul_weapon" if parked else "battle",
                                "destination_t": t("Soul Weapon") if parked else t("Combat"),
                                "purpose_t": t("appliquer la configuration demandée de {mode}", mode=rules.mode_name(name)),

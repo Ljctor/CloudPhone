@@ -75,6 +75,15 @@ class History(unittest.TestCase):
         self.assertEqual(len(self.proofs), 1)
         self.assertEqual(self.repairs, [], 'watchdog forwards mode proof; do not subscribe twice')
 
+    def test_status_inspection_does_not_close_or_persist_episode(self):
+        self.proof()
+        before = self.saves
+        self.state['mode'] = 'free'
+        status = self.built['api']['state']()
+        self.assertTrue(status['active'], 'reports owned episode memory without mutating it')
+        self.assertEqual(self.saves, before)
+        self.assertFalse(self.built['api']['get']()['tracking']['active'], 'the existing analytic lifecycle still invalidates context')
+
     def proof(self, **changes):
         mode = self.state['mode']
         receipt = {'result': 'done', 'mode': mode, 'at': self.now,

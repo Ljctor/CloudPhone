@@ -403,5 +403,15 @@
   "Observation du jeu": "Observing the game",
   "Configuration du mode non vérifiée": "Mode configuration not verified",
   "Écran du jeu non reconnu · navigation suspendue": "Game screen not recognized · navigation paused",
-  "Vérification de la consigne": "Checking the instruction"
+  "Vérification de la consigne": "Checking the instruction",
+  "Configuration applicable": "Applicable configuration",
+  "Jeu disponible": "Game available",
+  "Gravure et meilleures pièces": "Engraving and highest-level pieces",
+  "Pièces reverrouillées": "Pieces relocked",
+  "Écran d’attente": "Idle screen",
+  "Vérification finale": "Final verification",
+  "Combat de la mine": "Mine battle",
+  "Vérification de la progression interrompue · nouvelle lecture nécessaire": "Progression check interrupted · new reading required",
+  "{count} relevés restent historiques · lecteur actuel indisponible": "{count} readings remain historical · live reader unavailable",
+  "Écran non reconnu": "Unrecognized screen"
 }

@@ -254,9 +254,12 @@ export default function goldFeature(api, { overlay, enabled = () => true, screen
       ratesDrawn = key;
     }
   };
+  let renderReport = {state: 'unknown', at: null};
   const showLabel = (shown) => {
+    renderReport = {state: 'waiting', at: Date.now() / 1000};
     if (!shown) {
       label.remove();
+      renderReport = {state: 'hidden', at: Date.now() / 1000};
       drawn = '';
       return;
     }
@@ -271,6 +274,9 @@ export default function goldFeature(api, { overlay, enabled = () => true, screen
       drawText(label, gold.font, lines, cell);
       drawn = key;
     }
+    const bounds = label.getBoundingClientRect?.();
+    const visible = !bounds || bounds.width > 0 && bounds.height > 0;
+    renderReport = {state: label.isConnected && visible && label.width > 0 && label.height > 0 ? 'rendered' : 'waiting', at: Date.now() / 1000};
   };
   const tick = window.setInterval(() => {
     showGold();
@@ -332,6 +338,7 @@ export default function goldFeature(api, { overlay, enabled = () => true, screen
   return {
     // Draws again (or removes) after the plugin was turned on or off.
     update: () => showGold(),
+    runtime: () => ({...renderReport}),
     resourceOptions: RATE_FIELDS.map(([field, icon]) => ({
         type: 'status', key: `hourly-${field}`, label: RATE_LABELS[field], icon, compact: true,
         value: () => rateValue(field),

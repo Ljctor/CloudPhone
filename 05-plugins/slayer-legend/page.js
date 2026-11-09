@@ -38,6 +38,7 @@ import navigationDebug from './page_navigation_debug.js';
 import screen from './page_screen.js';
 import trace from './page_trace.js';
 import watchdog from './page_watchdog.js';
+import runtime from './page_runtime.js';
 
 const ENGLISH = {
   'Enregistrer un retour vocal': 'Record voice feedback',
@@ -267,11 +268,12 @@ export default function activate(api) {
   drawers.push(navigationDebugPart);
   const gamePart = game(api, { resourceOptions: goldPart.resourceOptions,
     displayOptions: [...counterPart.options, ...goldPart.displayOptions] });
-  const parts = [powerPart, counterPart, screenPart, modePart, goldPart, tracePart,
+  const runtimePart = runtime(api, {clientSources: {overlay: goldPart.runtime, mode_selector: modePart.runtime}});
+  const parts = [runtimePart, powerPart, counterPart, screenPart, modePart, goldPart, tracePart,
     navigationDebugPart, watchdogPart, gamePart];
   // ...and shown in this one, then « Debug & développement », last and
   // folded: the parts' developer rows and the plugin's log records.
-  const shown = [powerPart, modePart];
+  const shown = [powerPart, runtimePart, modePart];
   const debug = [
     { type: 'section', key: 'debug', label: 'Debug & développement', folded: true },
     ...[screenPart, counterPart, watchdogPart, tracePart, navigationDebugPart].flatMap((part) => part.debug ?? []),

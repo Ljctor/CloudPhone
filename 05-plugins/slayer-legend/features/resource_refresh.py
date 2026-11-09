@@ -27,16 +27,27 @@ def resource_refresh(ports, screens, navigation, equipment, weapon, scrolling, m
               "priority": [], "unsupported": rules.unsupported(), "coverage_complete": False,
               "deferred_groups": [name for name in saved.get("deferred_groups", [])
                                   if name in ("cubes", "weapon_l3", "accessory_l3")],
-              "phase_outcomes": {}}
+              "phase_outcomes": {}, "requested": {}}
     running = {"task": None, "mode": None, "deadline": None, "reported": None, "supervised_task": None,
                "cancelled": False, "supervised": False, "loadout": None}
     ports.store.register("resource_refresh", lambda: {key: status[key] for key in (
         "last_attempt", "last_complete", "read", "supervised_verified", "deferred_groups")})
 
     def state():
-        return {**status, "read": dict(status["read"]), "missing": list(status["missing"]),
+        return {**status, "enabled": ports.enabled(), "read": dict(status["read"]), "missing": list(status["missing"]),
                 "priority": list(status["priority"]), "unsupported": copy.deepcopy(status["unsupported"]),
-                "deferred_groups": list(status["deferred_groups"]), "phase_outcomes": copy.deepcopy(status["phase_outcomes"])}
+                "deferred_groups": list(status["deferred_groups"]), "phase_outcomes": copy.deepcopy(status["phase_outcomes"]),
+                "requested": {field: at for field, at in status["requested"].items()
+                              if status["read"].get(field, 0) < at}}
+
+    def request_refresh(fields):
+        """Queue metadata for the existing actor; never bypass its mode/lease gates."""
+        wanted = set(fields) & set((*rules.RESOURCE_FIELDS, *rules.EXTRA_FIELDS))
+        if wanted:
+            now = ports.clock.wall()
+            status["requested"].update({field: now for field in wanted})
+            status["next_at"] = min(status["next_at"], now)
+        return state()
 
     def report(result, reason=None):
         status.update(result=result, reason_t=reason)
@@ -86,6 +97,7 @@ def resource_refresh(ports, screens, navigation, equipment, weapon, scrolling, m
 
     def intention(destination, phase):
         status["intention"] = {"kind": "resource_refresh", "destination": destination, "phase": phase,
+                               "at": ports.clock.wall(),
                                "purpose_t": ports.t("Actualiser les compteurs de ressources"),
                                "route": None, "route_known": False}
 
@@ -436,6 +448,15 @@ def resource_refresh(ports, screens, navigation, equipment, weapon, scrolling, m
     async def handle_get(request):
         return ports.respond(state())
 
+    async def handle_request(request):
+        try:
+            if await request.json() != {}:
+                raise ValueError()
+        except (ValueError, TypeError):
+            return ports.respond({"error_t": ports.t("Attendu : {expected}", expected="{}")}, status=400)
+        queued = request_refresh((*rules.RESOURCE_FIELDS, *rules.EXTRA_FIELDS))
+        return ports.respond({"accepted": True, **queued}, status=202)
+
     async def handle_supervised(request):
         try:
             body = await request.json()
@@ -449,6 +470,8 @@ def resource_refresh(ports, screens, navigation, equipment, weapon, scrolling, m
         running["supervised_task"] = ports.spawn(tick(supervised=True))
         return ports.respond({"accepted": True, **state()})
 
-    return {"api": {"state": state, "intention": lambda: status["intention"], "tick": tick, "cancel": cancel},
-            "routes": [("GET", "/resource-refresh", handle_get), ("POST", "/resource-refresh", handle_supervised)],
+    return {"api": {"state": state, "intention": lambda: status["intention"], "tick": tick, "cancel": cancel,
+                    "request_refresh": request_refresh},
+            "routes": [("GET", "/resource-refresh", handle_get), ("POST", "/resource-refresh", handle_supervised),
+                       ("POST", "/resource-refresh/request", handle_request)],
             "startup": [start]}

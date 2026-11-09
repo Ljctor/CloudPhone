@@ -120,6 +120,12 @@ await new Promise((resolve) => setImmediate(resolve));
 const label = layer.children.find((node) => node.style.cssText?.includes('left:3%'));
 assert.ok(label?.isConnected, 'mode and timer are drawn once the overlay font is ready');
 assert.equal(label.title, 'MPW18\n00:42', 'the visible overlay identifies both mode and timer');
+assert.equal(feature.runtime().state, 'rendered');
+label.getBoundingClientRect = () => ({width: 0, height: 0});
+feature.update();
+assert.equal(feature.runtime().state, 'waiting', 'a connected canvas with hidden layout is not a rendered overlay');
+delete label.getBoundingClientRect;
+feature.update();
 const labelCell = layer.offsetHeight / 1040 * 8 / 13;
 assert.ok(label.context.fills.some((fill) => fill.colour === '#ffa31a' && fill.rect[1] < 15 * labelCell),
   'the mode line has visible ink');
@@ -224,6 +230,8 @@ assert.equal(feature.resourceOptions.find((row) => row.key === 'hourly-weapon_l3
 assert.equal(feature.resourceOptions.find((row) => row.key === 'hourly-soul_red').value(), '...');
 assert.ok(feature.resourceOptions.every((row) => row.compact && row.icon && typeof row.timestamp === 'function'),
   'hourly rows align their icons and preserve a separate observation timestamp');
+answer.rate = lastGoldRate;
+answer.read = lastGoldRead;
 answer.scroll_active = true;
 assert.match(feature.resourceOptions[0].value(), /avec parchemin doré ÷2$/,
   'Gold/h settings identify that an active scroll was normalized by two');

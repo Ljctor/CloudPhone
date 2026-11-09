@@ -154,7 +154,10 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None):
     (None: no such step)."""
     names = select.regions(table)
     switches = kept_switches((ports.store.saved.get("farming") or {}).get("switches"))
-    status = {"last": None}
+    status = {"last": None, "progress": None, "progress_id": 0, "execution": None}
+    setup_progress = ContextVar("farming_setup_progress", default=None)
+    if hasattr(ports, "on_relaunch"):
+        ports.on_relaunch(lambda *_: status.update(progress=None))
     agent_context = [lambda: False]
     transaction_guard = ContextVar("farming_transaction_guard", default=None)
 
@@ -517,6 +520,10 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None):
         timings = {}
         require_authority()
         async with ports.leased(HOLDER, f"farm {mode}", LEASE_SECONDS, **({"pause": False} if force else {})):
+            operation = {"mode": mode, "result": "running", "active": None,
+                         "steps": {name: "pending" for name, _ in steps}, "at": ports.clock.wall(),
+                         "revision": soul["revision"](mode) if soul and soul.get("revision") and mode in FARMED else None}
+            status["execution"] = operation
             input_reader = getattr(ports, "last_input", None)
             started_input = copy.deepcopy(input_reader()) if callable(input_reader) else None
             def require_current_input():
@@ -531,11 +538,33 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None):
                     if preflight is not None:
                         preflight()
                     began = ports.clock.monotonic()
+                    operation.update(active=name, updated_at=ports.clock.wall())
+                    operation['steps'][name] = 'running'
+                    progress = setup_progress.get()
+                    if progress is not None:
+                        progress["active"] = name
+                        progress["updated_at"] = ports.clock.wall()
+                        progress["steps"][name] = "running"
                     try:
                         await step()
+                        require_current_input()
+                        operation['steps'][name] = 'done'
+                        if progress is not None:
+                            progress["steps"][name] = "done"
+                            progress["checked_at"][name] = ports.clock.wall()
+                            progress["updated_at"] = progress["checked_at"][name]
                     except Plan as e:
+                        operation['steps'][name] = 'pending'
+                        if progress is not None:
+                            progress["steps"][name] = "pending"
                         plans.append(e.t)
                         ports.log("normal", f"Stage change, plan only: {ports.english(e.t)}")
+                    except BaseException as e:
+                        operation['steps'][name] = 'pending' if isinstance(e, (ports.Busy, asyncio.CancelledError)) else 'blocked'
+                        if progress is not None:
+                            progress["steps"][name] = "pending" if isinstance(e, (ports.Busy, asyncio.CancelledError)) else "blocked"
+                            progress["updated_at"] = ports.clock.wall()
+                        raise
                     finally:
                         timings[name] = round(ports.clock.monotonic() - began, 1)
                     require_current_input()
@@ -564,6 +593,10 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None):
             else:
                 require_current_input()
                 answer = {"result": "plan" if plans else "done", "text_t": joined(plans)}
+            finally:
+                outcome = locals().get('answer') or {}
+                operation.update(result=outcome.get('result', 'interrupted'),
+                                 reason_t=outcome.get('text_t'), updated_at=ports.clock.wall())
         require_current_input()
         answer["timings"] = timings
         status["last"] = {**answer, "mode": mode}
@@ -743,7 +776,21 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None):
         if preset:
             steps.append(("preset", lambda: set_preset(preset)))
         steps += soul_steps(mode)
-        answer = await run(mode, steps, force, lambda: preflight_soul(mode), park_on_block=True)
+        status["progress_id"] += 1
+        progress = {"id": status["progress_id"], "mode": mode, "target": copy.deepcopy(target),
+                    "revision": soul["revision"](mode) if soul and soul.get("revision") else None,
+                    "input_mark": copy.deepcopy(ports.last_input()) if callable(getattr(ports, "last_input", None)) else None,
+                    "at": ports.clock.wall(), "updated_at": ports.clock.wall(), "active": None,
+                    "steps": {name: "pending" for name, _ in steps}, "checked_at": {}, "result": "running"}
+        status["progress"] = progress
+        token = setup_progress.set(progress)
+        try:
+            answer = await run(mode, steps, force, lambda: preflight_soul(mode), park_on_block=True)
+        except BaseException:
+            progress["result"] = "interrupted"
+            raise
+        finally:
+            setup_progress.reset(token)
         # Only the complete transaction can acknowledge a failed setup.
         # A parking move and a healthy battle frame carry no such evidence.
         current = soul["loadout"](mode) if soul else None
@@ -758,6 +805,7 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None):
                  and not soul_verification_needed(mode, target)
                  and recovery.get("weapon_id") == chosen.get("id")
                  and recovery.get("variant") == chosen.get("variant")))
+        progress.update(result=answer["result"], verified_setup=answer["verified_setup"])
         return answer
 
     def relaunched(mode):
@@ -851,6 +899,8 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None):
         return await handle_get(request)
 
     api = {"farm": farm,
+           "setup_progress": lambda: copy.deepcopy(status["progress"]),
+           "navigation_status": lambda: copy.deepcopy(status["execution"]),
            "bind_agent_context": lambda current: agent_context.__setitem__(0, current),
            "change_stage": lambda stage, mode="mpw18": run(mode, [("stage", lambda: change_stage(stage))]),
            "set_preset": lambda name, mode="mpw18": run(mode, [("preset", lambda: set_preset(name))]),

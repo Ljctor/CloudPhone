@@ -121,6 +121,9 @@ def setup(context):
         mode["api"], farming["api"], gold["api"], feature("resource_refresh_rules"),
         loadout=engraving["api"]["loadout"])
     mode["api"]["resource_refresh_by"](refresh["api"]["state"])
+    progression = feature("progression").progression(
+        ports, game["api"], game_rules,
+        historical=examples["enrich"](game_rules.answer({}))["screens"], resource_refresh=refresh["api"])
     watchdog = feature("watchdog").watchdog(ports, screens, stage, feature("watchdog_rules"),
                                             lambda number: screen_rules.name_numeral(table, stage, number),
                                             mode["api"], mine["api"], launch["api"], engraving["api"]["loadout"],
@@ -146,12 +149,31 @@ def setup(context):
             on_spend=lambda at: gold["api"]["observe_spend"]("enhance", at)),
         gold,
         refresh,
+        progression,
         mine,
         farming,
         mode,
         engraving,
         watchdog,
     ]
+    runtime = feature("runtime_status")
+    features.append(runtime.runtime_status(ports, [
+        *runtime.observation_sources(pipeline, producer),
+        ("overlay", runtime.overlay_source),
+        ("mode_selector", runtime.selector_source(mode["api"]["state"])),
+        ("mode_battle_settings", runtime.battle_settings_source(mode["api"]["state"],
+             farming["api"].get("setup_progress", lambda: {}))),
+        ("navigation", runtime.navigation_source(mode["api"]["state"],
+             farming["api"].get("navigation_status", lambda: {}))),
+        ("resources", runtime.resource_source(refresh["api"]["state"], game["api"]["facts"],
+             feature("resource_refresh_rules").RESOURCE_FIELDS)),
+        ("progression", runtime.feature_source(progression["api"]["state"])),
+        ("rates", runtime.feature_source(rate_history["api"]["state"])),
+        ("watchdog", runtime.feature_source(watchdog["api"]["look"])),
+        ("launch", runtime.feature_source(launch["api"]["state"])),
+        ("mine", runtime.feature_source(mine["api"]["state"])),
+        ("engraving", runtime.engraving_source(farming["api"].get("soul_weapon_state", lambda: {}), mode["api"]["state"])),
+    ]))
     # Every feature registered its part of state.json: an old highest.json
     # becomes state.json now.
     ports.store.flush()

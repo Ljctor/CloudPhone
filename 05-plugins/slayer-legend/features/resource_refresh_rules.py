@@ -27,6 +27,9 @@ def eligible(mode, enabled, recovery=None, *, supervised=False):
     # a failed/incomplete farming setup. Old engraving history is insufficient
     # after relaunch; only the active farming state permits an automatic tour.
     stable = mode.get("mode") in MODES and mode.get("state") == "farming"
+    checklist = mode.get('setup_checklist') or {}
+    if checklist.get('total') and checklist.get('done', 0) < checklist['total']:
+        stable = False
     supervised_agent = (supervised and mode.get("mode") == "agent"
                         and mode.get("state") in ("free", "farming"))
     return bool(enabled and mode.get("configured") is True and (stable or supervised_agent)

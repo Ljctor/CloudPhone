@@ -15,6 +15,7 @@
 // the watchdog's look at the selected mode (page_watchdog.js).
 import loadout from './page_engraving.js';
 import { withDeadline } from './page_request_deadline.js';
+import { observationTimestamp } from './page_freshness.js';
 
 // Where earlier versions kept when the timed mode ends, in this browser:
 // sent once to a gateway that knows no mode yet, then removed (the
@@ -29,6 +30,13 @@ const MODE_NAMES = { mpw18: 'Gear Farming', mpw4: 'Gold Farming', soul: 'Soul Fa
 const TONES = { ok: '#ffffff', hold: '#409cff', error: '#ff4040', setup: '#ffa31a' };
 const TIMER_COLOUR = '#4be04b';
 const INPUT_PAUSE_MS = 5000;
+const CHECKS = [
+  ['configuration', 'Configuration applicable'], ['game', 'Jeu disponible'], ['stage', 'Stage cible'],
+  ['preset', 'Préréglage de combat'], ['soul_weapon_equipped', 'Soul Weapon équipée'],
+  ['engraving', 'Gravure et meilleures pièces'], ['locks', 'Pièces reverrouillées'],
+  ['park', 'Écran d’attente'], ['mine_floor', 'Étage de la mine'], ['mine_area', 'Zone de la mine'],
+  ['observation', 'Observation du jeu'], ['final', 'Vérification finale'],
+];
 
 // Seconds as the game's timers write them: mm:ss, or h:mm:ss from an hour.
 const clock = (seconds) => {
@@ -59,6 +67,11 @@ export default function modeFeature(api, { known, watchdog, stage }) {
     'Application non confirmée · vérification en cours': 'Application unconfirmed · checking status',
     'Cause du blocage': 'Blocking reason',
     'Pause après ton dernier geste': 'Paused after your last input',
+    'Statut du mode': 'Mode status', 'Cible': 'Target', 'Vérifié': 'Verified',
+    'Configuration applicable': 'Applicable configuration', 'Jeu disponible': 'Game available',
+    'Stage cible': 'Target stage', 'Gravure et meilleures pièces': 'Engraving and highest-level pieces',
+    'Pièces reverrouillées': 'Pieces relocked', 'Écran d’attente': 'Idle screen',
+    'Vérification finale': 'Final verification',
   });
   // chosen: when the mode was last chosen here; sending: a POST under way.
   // at: when answer came (Date.now()), for the hold's countdown.
@@ -187,6 +200,14 @@ export default function modeFeature(api, { known, watchdog, stage }) {
   loadStages();
 
   const activeIntention = () => farm.answer?.intention ?? watchdog?.intention?.(farm.answer?.mode ?? mode()) ?? null;
+  const checklist = () => farm.answer?.setup_checklist;
+  const check = (id) => checklist()?.items?.find((row) => row.id === id);
+  const statusSummary = (answer) => {
+    const list = checklist();
+    const row = list?.items?.find((item) => item.id === list.current);
+    return [api.tr(answer.status_t), list?.total ? `${list.done}/${list.total}` : '',
+      row ? api.tr(row.label_t) : ''].filter(Boolean).join(' · ');
+  };
   const destinationName = (intent) => intent.destination_t ?? ({
     battle: 'Combat', game: 'Slayer Legend', equipment_weapon: 'Equipment: Weapon',
     equipment_accessories: 'Equipment: Accessories', weapon_detail: 'Détail de l’arme',
@@ -208,6 +229,8 @@ export default function modeFeature(api, { known, watchdog, stage }) {
   ] }));
 
   return {
+    runtime: () => ({ state: farm.error ? 'error' : farm.sending || !farm.answer ? 'waiting' : 'selected',
+      at: farm.at ? farm.at / 1000 : null }),
     // The selected mode, under the player's level (top left), and below it
     // Only the mode and its timer (or "défaut") on the game.
     overlay: () => {
@@ -263,7 +286,7 @@ export default function modeFeature(api, { known, watchdog, stage }) {
         })),
       },
       {
-        type: 'status', label: 'État',
+        type: 'status', label: 'Statut du mode',
         // While a switch is on hold: « Jeu libre », « Reprendre »; else
         // « Réessayer » inline while a repair backs off.
         button: () => {
@@ -287,7 +310,7 @@ export default function modeFeature(api, { known, watchdog, stage }) {
             return api.tr('{mode} · en attente : tu joues · nouvel essai dans {seconds} s',
               { mode: api.tr(MODE_NAMES[answer.hold.mode] ?? answer.hold.mode), seconds: holdLeft() });
           }
-          if (answer.status_t) return api.tr(answer.status_t);
+          if (answer.status_t) return statusSummary(answer);
           if (answer.setup_result?.result === 'failed' && answer.setup_result.mode === answer.mode
               && Number.isFinite(answer.setup_result.at) && Date.now() / 1000 - answer.setup_result.at >= 0
               && Date.now() / 1000 - answer.setup_result.at <= 120 && answer.setup_result.message_t) return api.tr(answer.setup_result.message_t);
@@ -310,7 +333,19 @@ export default function modeFeature(api, { known, watchdog, stage }) {
             destination: api.tr(destinationName(intent)), purpose: api.tr(intent.purpose_t),
           }) : '';
         } },
-      ...(stage ? [stage] : []),
+      ...CHECKS.map(([id, label]) => ({ type: 'status', key: `setup-check-${id}`, label,
+        visible: () => Boolean(check(id)),
+        value: () => {
+          const row = check(id);
+          if (!row) return '...';
+          const mark = ({ done: '✓', running: '▶', blocked: '✗', pending: '○', skipped: '—' })[row.state] ?? '○';
+          const value = row.observed ?? (row.state === 'done' ? api.tr('Vérifié') : '...');
+          return `${mark} ${value}${row.expected != null ? ` · ${api.tr('Cible')} ${row.expected}` : ''}`;
+        },
+        title: () => check(id)?.reason_t ? api.tr(check(id).reason_t) : '',
+        timestamp: () => observationTimestamp(check(id)?.checked_at),
+      })),
+      ...(stage ? [{ ...stage, visible: () => !check('stage') && (stage.visible?.() ?? true) }] : []),
     ],
     onSetting: (key, value) => {
       loadouts.onSetting(key, value);

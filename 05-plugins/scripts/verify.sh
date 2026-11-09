@@ -7,6 +7,28 @@ python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend/review_app" -p
 # Real manual-edge:<capture> graph IDs retain history and consume only their exact integration marker.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend/review_app" -p test_review_server.py -q
 base=${1:?Usage: verify.sh http://LISTEN_ADDRESS:WEB_PORT}
+# Module telemetry and setup progress are deterministic; no gameplay actions.
+python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_runtime_status.py -q
+python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_progression.py -q
+python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_setup_checklist.py -q
+python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_rate_history.py -q
+node "$(dirname "$0")/../slayer-legend/test_page_runtime.mjs"
+curl -fsS "${base%/}/api/v1/plugins/slayer-legend/runtime" | python3 -c '
+import json, sys
+state = json.load(sys.stdin)
+modules = {row["id"]: row for row in state["modules"]}
+assert {"overlay", "navigation", "mode_selector", "mode_battle_settings", "progression", "resources"} <= modules.keys()
+assert all(isinstance(row["depends_on"], list) and isinstance(row["refreshable"], bool) for row in modules.values())
+assert all("at" in row and "stale" in row for row in modules.values())
+print("Six functional modules and technical status: OK")
+'
+curl -fsS "${base%/}/api/v1/plugins/slayer-legend/progression" | python3 -c '
+import json,sys
+state=json.load(sys.stdin)
+assert {"items", "due_count", "unsupported_count", "refresh_needed", "refreshable"} <= state.keys()
+assert all(not row.get("historical") or row["state"] == "unsupported" for row in state["items"])
+print("Progression freshness and historical evidence boundaries: OK")
+'
 python3 "$(dirname "$0")/../slayer-legend/test_cube_native.py" NativeCubes.test_native_shorter_counts_use_measured_baselines
 python3 "$(dirname "$0")/../slayer-legend/test_screen_model.py" Registry.test_battle_settings_parent_is_independent_of_selected_preset Registry.test_complete_battle_settings_identifies_its_dimmed_parent
 # The configured preset alone is allowed, with fresh identity and target geometry.
@@ -502,6 +524,15 @@ if state["until"] is not None:
     assert math.isfinite(state["until"])
 assert {"setup_blocker_t", "setup_result", "setup_request"} <= state.keys()
 assert {"status_t", "reason_t"} <= state.keys()
+checklist = state["setup_checklist"]
+assert {"items", "done", "total", "current", "at"} <= checklist.keys()
+required = [row for row in checklist["items"] if row["state"] != "skipped"]
+assert checklist["total"] == len(required)
+assert checklist["done"] == sum(row["state"] == "done" for row in required)
+assert all({"id", "label_t", "state", "expected", "observed", "checked_at"} <= row.keys() for row in checklist["items"])
+assert checklist["current"] is None or checklist["current"] in {row["id"] for row in required}
+if any(row["state"] == "blocked" for row in required):
+    assert next(row for row in required if row["id"] == checklist["current"])["state"] == "blocked"
 assert isinstance(state["status_t"], dict) and "template" in state["status_t"]
 assert state["tone"] == "error" or state["reason_t"] is None
 assert state["tone"] != "error" or state["reason_t"] is not None

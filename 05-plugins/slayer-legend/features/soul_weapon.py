@@ -586,4 +586,5 @@ def soul_weapon(ports, screens, reader, rules, table, helpers, engraving=None):
             "state": lambda: {"switch": status["switch"], "engraving": status["engraving"],
                               "direction": status["direction"], "last": status["last"],
                               "cached": (status["cache"] or {}).get("id"),
+                              "verified_at": (status["cache"] or {}).get("at"),
                               "recovery": setup.state() if setup and hasattr(setup, "state") else None}}

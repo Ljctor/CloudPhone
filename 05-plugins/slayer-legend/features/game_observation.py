@@ -236,7 +236,10 @@ class ObservationPipeline:
                 # FactStore includes unread observations in its watermarks:
                 # delayed old OCR cannot reverify a newer unread result.
                 metric["discarded"] += self.fact_store.publish(values, frame["at"])
-                metric["at"] = frame["at"]
+                metric["at"] = max(metric.get("at", float('-inf')), frame["at"])
+                if frame["at"] >= metric.get("outcome_at", float('-inf')):
+                    metric["outcome"] = "read" if any(value is not None for value in values.values()) else "unread"
+                    metric["outcome_at"] = frame["at"]
                 metric["runs"] += 1
                 self.completed(frame, reader, values)
                 return values
@@ -245,6 +248,9 @@ class ObservationPipeline:
             except Exception as exc:
                 metric["errors"] += 1
                 metric["error"] = str(exc)
+                if frame["at"] >= metric.get("outcome_at", float('-inf')):
+                    metric["outcome"] = "error"
+                    metric["outcome_at"] = frame["at"]
                 self.runtime["errors"] += 1
                 self.ports.log("warning", f"Game reader {reader} failed: {exc!r}")
                 return {}
