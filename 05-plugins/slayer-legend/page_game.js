@@ -25,6 +25,7 @@ export default function gameFeature(api, { resourceOptions = [], displayOptions 
       hour: '2-digit', minute: '2-digit' });
   };
   const shown = (row) => {
+    if (row.verified === false) return '...';
     const value = row.value;
     if (row.shown === 'lower_bound') return Number.isInteger(Number(value)) ? `> ${Number(value) - 1}` : `≥ ${value}`;
     if (row.shown === 'percent') return `${Math.round(value * 100)} %`;
@@ -37,13 +38,13 @@ export default function gameFeature(api, { resourceOptions = [], displayOptions 
     return shown(row);
   };
   const resourceText = (row) => {
-    if (row.value == null) return '...';
+    if (row.value == null || row.verified === false) return '...';
     if (row.field === 'cubes') return String(typeof row.value === 'object' ? row.value.text ?? row.value.value : row.value);
     return shortNumber(row.value) ?? '...';
   };
   const observed = (current) => ({
     timestamp: () => current().seen ? time(current().seen) : '',
-    color: () => current().value == null ? '#8a919c' :
+    color: () => current().value == null || current().verified === false ? '#8a919c' :
       freshnessColour(current().seen ? Date.now() / 1000 - current().seen : 600),
   });
   const ask = () => {

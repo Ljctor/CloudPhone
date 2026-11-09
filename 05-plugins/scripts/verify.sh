@@ -353,6 +353,8 @@ curl -fsS "${base%/}/plugins/slayer-legend/page_game.js" | python3 -c '
 import sys
 script = sys.stdin.read()
 assert "timestamp: ()" in script and "freshnessColour(" in script
+assert "row.verified === false" in script
+assert "current().verified === false" in script
 print("Resource timestamps and freshness: OK")
 '
 curl -fsS "${base%/}/plugins/slayer-legend/page_cube_font.js" | python3 -c '
