@@ -42,7 +42,7 @@ for (const dialog of modeDialogs) {
     assert.equal(rates.length, 6);
     assert.ok(rates.every((row) => row.type === 'status' && row.icon() && row.timestamp));
     assert.ok(!dialog.tabs.find((tab) => tab.id === farming).options.some((option) =>
-      ['Temps restant', 'Minuteur actif', 'Ajuster (minutes)'].includes(option.label)),
+      ['État', 'Cause du blocage', 'Temps restant', 'Minuteur actif', 'Ajuster (minutes)'].includes(option.label)),
     'configuration tabs contain target settings and rates, never mode status or timer controls');
   }
 }
@@ -105,9 +105,10 @@ setupResponse = new Promise((resolve) => { resolveSetup = resolve; });
 const beforeSetup = posts.length;
 ui.onSetting('stage18', '970'); // Restore the accepted draft before retrying it.
 const loadoutStatus = ui.options.find((option) => option.label === 'Gear Farming').tabs.find((tab) => tab.id === 'mpw18').options
-  .find((option) => option.label === 'État');
-assert.equal(loadoutStatus.button().label, 'Réessayer cette configuration');
-const applying = loadoutStatus.button().run();
+  .find((option) => option.label === 'Enregistrement');
+assert.equal(loadoutStatus.button(), null, 'configuration only reports saving; execution stays in the main status');
+assert.equal(loadoutStatus.value(), 'Cible enregistrée');
+const applying = apply.run();
 assert.equal(apply.disabled(), true);
 assert.equal(statusRow.value(), 'Application demandée…');
 await apply.run();

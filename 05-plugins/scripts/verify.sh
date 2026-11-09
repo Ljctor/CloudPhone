@@ -429,6 +429,8 @@ script = sys.stdin.read()
 for token in ("ok: '\''#ffffff'\''", "hold: '\''#409cff'\''", "setup: '\''#ffa31a'\''", "error: '\''#ff4040'\''", "INPUT_PAUSE_MS = 5000", "tone === '\''ok'\'' ? TIMER_COLOUR : colour"):
     assert token in script, token
 print("Mode overlay colours and user pause: OK")
+assert "configurationOnly: true" in script
+assert "Cause du blocage" in script and "answer.status_t" in script
 '
 
 curl -fsS "${base%/}/plugins/slayer-legend/page_navigation_tracking.js" | python3 -c '

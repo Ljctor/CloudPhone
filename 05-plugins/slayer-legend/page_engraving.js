@@ -16,6 +16,8 @@ const TURN = ['#e0453a', '#3b82f6', '#9b5de5', '#3fb950', '#f2c230', '#f08c2e', 
 const DOTS = { green: '🟢', blue: '🔵', red: '🔴' };
 
 const ENGLISH = {
+  'Enregistrement': 'Saving',
+  'Cible enregistrée': 'Target saved',
   'Historique de cette configuration': 'History for this configuration',
   'À remesurer': 'Needs remeasurement',
   'Avec parchemin doré · taux divisé par 2': 'With Gold Scroll · rate divided by 2',
@@ -496,7 +498,7 @@ export default function loadoutFeature(api, { onApplied = () => {}, execution = 
     rateOptions: historyBriefOptions,
     historyBriefOptions,
     // The options of a mode's dialog, in page_mode.js.
-    options: (mode, stageChoices = () => []) => [
+    options: (mode, stageChoices = () => [], { configurationOnly = false } = {}) => [
       { type: 'choice', key: keyOf(mode, 'Stage'), label: { mpw18: 'Stage Gear Farming', mpw4: 'Stage Gold Farming', soul: 'Stage Soul Farming' }[mode],
         value: () => String(value(mode, 'Stage')), choices: stageChoices },
       {
@@ -521,7 +523,7 @@ export default function loadoutFeature(api, { onApplied = () => {}, execution = 
         visible: () => Boolean(state[mode].busy || state[mode].error || state[mode].conflict || state[mode].uncertain
           || !same(data.saved?.[mode], target(mode))),
         value: () => `${api.tr('Acceptée')} : ${accepted(mode)}` },
-      { type: 'status', label: 'État', value: () => {
+      { type: 'status', label: configurationOnly ? 'Enregistrement' : 'État', value: () => {
         if (state[mode].busy) return api.tr('Enregistrement de la cible…');
         if (state[mode].executing) return api.tr('Application demandée…');
         if (state[mode].error) return `${api.tr('Application non confirmée')} : ${api.tr(state[mode].error)}`;
@@ -531,13 +533,14 @@ export default function loadoutFeature(api, { onApplied = () => {}, execution = 
           const support = applicability(mode);
           return `${api.tr('Enregistrement automatique en attente')}${support && !support.supported ? ` · ${applicabilityText(mode)}` : ''}`;
         }
+        if (configurationOnly) return api.tr('Cible enregistrée');
         if (data.saved?.[mode]?.automation?.supported === false && data.saved?.[mode]?.soul_weapon) return acceptedState(mode);
         return evidence(mode);
       }, button: () => !data.saved || !data.list || data.failed.size ? { label: 'Réessayer', run: retry }
         : state[mode].conflict ? { label: 'Recharger et réessayer', run: () => reloadTarget(mode) }
           : state[mode].uncertain ? { label: 'Vérifier', run: loadSaved }
             : state[mode].error ? { label: 'Réessayer l’enregistrement', run: () => retrySave(mode) }
-              : setupRequest(mode) ? { label: 'Réessayer cette configuration', run: () => execute(mode) } : null },
+              : !configurationOnly && setupRequest(mode) ? { label: 'Réessayer cette configuration', run: () => execute(mode) } : null },
     ],
     stage: (mode) => data.saved?.[mode]?.stage ?? null,
     onSetting: changed,

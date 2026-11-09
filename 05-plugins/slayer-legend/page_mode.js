@@ -203,7 +203,7 @@ export default function modeFeature(api, { known, watchdog, stage }) {
         { value: '', label: api.tr('— choisir —') },
         ...[1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: String(n) })),
       ] },
-    ] : name === 'free' ? [] : loadouts.options(name, () => stageChoices(name))),
+    ] : name === 'free' ? [] : loadouts.options(name, () => stageChoices(name), { configurationOnly: true })),
     ...loadouts.rateOptions(name),
   ] }));
 

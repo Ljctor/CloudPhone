@@ -270,7 +270,8 @@ settings.mpw18Preset = accepted.mpw18.preset;
 settings.mpw18Weapon = String(accepted.mpw18.soul_weapon.id);
 settings.mpw18Variant = accepted.mpw18.soul_weapon.variant;
 rateHistory = { configs: { mpw18: { revision: accepted.mpw18.revision, fields: [
-  { field: 'gold', rate_per_hour: 1234567, measured_at: 1700000000, source: 'observed_window' },
+  { field: 'gold', rate_per_hour: 1234567, measured_at: 1700000000, source: 'observed_window',
+    normalization: 'gold_scroll_half_v1', scroll_active: false },
   { field: 'cubes', rate_per_hour: 2345678, measured_at: 1700000000, source: 'observed_window' },
   { field: 'weapon_l3', rate_per_hour: 0, measured_at: 1700000000, source: 'observed_window' },
 ] } } };
@@ -304,9 +305,10 @@ const targetB = { ...structuredClone(targetA), stage: targetA.stage + 1 };
 rateHistory.history = {
   stableA: { mode: 'mpw18', target: { soul_weapon: targetA.soul_weapon, preset: targetA.preset, stage: targetA.stage },
     revision: 'old-acceptance', fields: [{ field: 'gold', rate_per_hour: 7000,
-      measured_at: 1700000000, source: 'observed_window' }] },
+      measured_at: 1700000000, source: 'observed_window', normalization: 'gold_scroll_half_v1', scroll_active: false }] },
   stableB: { mode: 'mpw18', target: targetB, revision: 'another-acceptance', fields: [
-    { field: 'gold', rate_per_hour: 8000, measured_at: 1700000001, source: 'observed_window' }] },
+    { field: 'gold', rate_per_hour: 8000, measured_at: 1700000001, source: 'observed_window',
+      normalization: 'gold_scroll_half_v1', scroll_active: false }] },
   wrongMode: { mode: 'mpw4', target: targetA, fields: [{ field: 'cubes', rate_per_hour: 9999,
     measured_at: 1700000000, source: 'observed_window' }] },
 };
