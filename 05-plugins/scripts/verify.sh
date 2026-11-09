@@ -505,6 +505,8 @@ assert {"status_t", "reason_t"} <= state.keys()
 assert isinstance(state["status_t"], dict) and "template" in state["status_t"]
 assert state["tone"] == "error" or state["reason_t"] is None
 assert state["tone"] != "error" or state["reason_t"] is not None
+if state["mode"] in ("mpw18", "mpw4", "soul") and state["state"] == "idle":
+    assert state["tone"] != "ok", "Idle startup cannot prove the configured target"
 request = state["setup_request"]
 assert request is None or (request["mode"] == state["mode"]
                            and len(request["if_revision"]) == 24 and not state["setup"])

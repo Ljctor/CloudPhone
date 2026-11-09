@@ -147,10 +147,15 @@ def mode(ports, rules, timer, values, mines, screens, scroll, loadouts, farming,
         answer["tone"] = tone(answer["mine"], look)
         if answer["tone"] == "ok" and answer["intention"]:
             answer["tone"] = "setup"
+        checking = answer["mode"] in ("mpw18", "mpw4", "soul") and answer["state"] == "idle"
+        if checking and answer["tone"] == "ok":
+            answer["tone"] = "setup"
         answer["status_t"] = t({"ok": "Consigne atteinte", "hold": "Pause après ton dernier geste",
                                  "setup": "Retour en cours", "error": "Bloqué"}[answer["tone"]])
         if answer["tone"] == "ok" and answer["mode"] in ("free", "agent"):
             answer["status_t"] = t("Observation du jeu")
+        if checking and answer["tone"] == "setup" and not answer["intention"] and not (look or {}).get("repairing"):
+            answer["status_t"] = t("Vérification de la consigne")
         answer["reason_t"] = None
         if answer["tone"] == "error":
             result = answer["setup_result"] or {}

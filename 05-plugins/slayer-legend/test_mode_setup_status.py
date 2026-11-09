@@ -558,6 +558,14 @@ class SetupStatus(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(self.part['api']['state']()['setup_result'])
         self.assertEqual(len(receipts), 1)
 
+    async def test_idle_startup_does_not_claim_verified_instruction(self):
+        self.engraving = 'real'
+        state = self.part['api']['state']()
+        self.assertEqual(state['state'], 'idle')
+        self.assertEqual(state['tone'], 'setup')
+        self.assertEqual(state['status_t']['template'], 'Vérification de la consigne')
+        self.assertIsNone(state['reason_t'])
+
     async def test_off_gate_is_visible_without_an_attempt_and_idle_is_red(self):
         state = self.part['api']['state']()
         self.assertEqual(state['state'], 'idle')
