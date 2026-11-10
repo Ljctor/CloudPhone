@@ -20,7 +20,6 @@ const ENGLISH = {
   'Enregistrement': 'Saving',
   'Cible enregistrée': 'Target saved',
   'Historique de cette configuration': 'History for this configuration',
-  'À remesurer': 'Needs remeasurement',
   'Avec parchemin doré · taux divisé par 2': 'With Gold Scroll · rate divided by 2',
   'Sans parchemin doré': 'Without Gold Scroll',
   'Taux observé': 'Observed rate',
@@ -472,8 +471,7 @@ export default function loadoutFeature(api, { onApplied = () => {}, execution = 
           ? api.tr('Ancienne mesure sans état du parchemin · à remesurer') : '...';
       return { key: field, label: labels[field],
         icon: RESOURCE_ICONS[field] ?? EQUIPMENT_L3_ICONS[field === 'accessory_l3' ? 'accessory' : 'weapon'],
-        value: measured ? shortNumber(row.rate_per_hour)
-          : previouslyMeasured && field === 'gold' ? api.tr('À remesurer') : '...',
+        value: measured ? shortNumber(row.rate_per_hour) : '...',
         detail,
         measuredAt: previouslyMeasured ? row.measured_at : null,
       };

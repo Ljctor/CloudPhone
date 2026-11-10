@@ -592,3 +592,12 @@ assert "date.getMonth() + 1" in source and "date.getMinutes()" in source
 assert "toLocaleString" not in source
 print("Shared inline MM-DD hh:mm timestamps: OK")
 '
+
+# A missing comparable measurement uses the shared unknown placeholder.
+curl -fsS "${base%/}/plugins/slayer-legend/page_engraving.js" | python3 -c '
+import sys
+source = sys.stdin.read()
+assert "value: measured ? shortNumber(row.rate_per_hour) :" in source
+assert "api.tr("À remesurer")" not in source
+print("Unknown measurement placeholder: OK")
+'
