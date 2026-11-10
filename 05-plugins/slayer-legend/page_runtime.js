@@ -116,7 +116,7 @@ export default function runtime(api, {clientSources = {}} = {}) {
   let refreshing = null, refreshFailed = false;
   const requests = {progression: ['/progression/refresh', 'Actualiser les relevés visibles'],
     resources: ['/resource-refresh/request', 'Planifier une collecte']};
-  function value(id) {
+  function summary(id) {
     poll();
     if (failed) return api.tr('Statut indisponible');
     const row = rowFor(id);
@@ -142,10 +142,32 @@ export default function runtime(api, {clientSources = {}} = {}) {
     if (id === 'progression' && refreshFailed) parts.push(api.tr('Statut indisponible'));
     return [...new Set(parts.filter(Boolean))].join(' · ');
   }
+  function value(id) {
+    poll();
+    if (failed) return api.tr('Statut indisponible');
+    const row = rowFor(id);
+    if (!row) return '...';
+    if (refreshing === id) return api.tr('Actualisation en cours');
+    return text(row.status_t) || stateText(row.state || row.result || (row.active ? 'active' : 'waiting'));
+  }
+  function colour(id) {
+    if (failed) return '#ff6b6b';
+    const row = rowFor(id);
+    if (!row) return '#8a919c';
+    const state = row.state || row.result;
+    if (state === 'idle') return '#fff';
+    if (row.tone === 'error' || ['error', 'failed', 'blocked'].includes(state)) return '#ff6b6b';
+    if (['done', 'checked', 'rendered', 'read', 'selected', 'observed'].includes(state)) return '#71d18a';
+    if (refreshing === id || ['active', 'running', 'observing', 'tracking', 'farming', 'held',
+      'verifying', 'launching', 'starting', 'relaunching'].includes(state)) return '#7dcfff';
+    if (['waiting', 'queued', 'pending', 'due', 'stale', 'partial', 'deferred',
+      'interrupted', 'pending_supervision', 'unread'].includes(state)) return '#f6ad55';
+    return '#8a919c';
+  }
   function title(id) {
     const row = rowFor(id);
     if (!row) return '';
-    const parts = [text(row.reason_t || row.message_t) || (row.reason ? detail(row.reason) : '')];
+    const parts = [summary(id), text(row.reason_t || row.message_t) || (row.reason ? detail(row.reason) : '')];
     if (row.activity) parts.push(detail(row.activity));
     if (row.checks?.length) parts.push(`${api.tr('Contrôles')}: ${row.checks.map(detail).join(', ')}`);
     if (row.depends_on?.length) parts.push(`${api.tr('Interactions')}: ${row.depends_on.map(key =>
@@ -167,7 +189,7 @@ export default function runtime(api, {clientSources = {}} = {}) {
     finally { refreshing = null; requested = 0; poll(); api.refresh(); }
   }
   function option([id, label]) {
-    return {type: 'status', label, value: () => value(id),
+    return {type: 'status', label, singleLine: true, color: () => colour(id), value: () => value(id),
       timestamp: () => timestamp(id), title: () => title(id)};
   }
   return {options: [

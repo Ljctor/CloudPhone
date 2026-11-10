@@ -241,9 +241,12 @@ function pluginOption(context, plugin, option, index) {
     if ((option.compact || option.timestamp) && !buttons.length) return (
       <div key={key} title={resolved(option.title) ?? ''}
         style={{ ...styles.infoRow, display: 'grid', alignItems: 'center', minWidth: 0,
-          gridTemplateColumns: 'minmax(0, 1fr) 14px 9ch 11ch',
+          gridTemplateColumns: option.singleLine
+            ? 'minmax(0, 1fr) 14px minmax(0, 1fr) 11ch'
+            : 'minmax(0, 1fr) 14px 9ch 11ch',
           columnGap: 4 }}>
-        <span style={{ ...styles.infoLabel, minWidth: 0, overflowWrap: 'anywhere' }}>
+        <span style={{ ...styles.infoLabel, minWidth: 0, overflowWrap: 'anywhere',
+          ...(option.singleLine ? { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } : {}) }}>
           {tr(option.label)}
         </span>
         <span data-status-icon="true" style={{ width: 14, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -251,7 +254,8 @@ function pluginOption(context, plugin, option, index) {
             objectFit: 'contain', imageRendering: 'pixelated' }} />}
         </span>
         <span style={{ minWidth: 0, textAlign: 'right', overflowWrap: 'anywhere',
-          color: color ?? '#fff', fontVariantNumeric: 'tabular-nums' }}>{shown}</span>
+          color: color ?? '#fff', fontVariantNumeric: 'tabular-nums',
+          ...(option.singleLine ? { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } : {}) }}>{shown}</span>
         <span data-timestamp="true" style={{ color: styles.infoNote.color, textAlign: 'right',
           minWidth: 0, whiteSpace: 'nowrap',
           fontVariantNumeric: 'tabular-nums', fontSize: '0.85em', lineHeight: 1.2 }}>{timestamp}</span>

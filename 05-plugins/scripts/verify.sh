@@ -601,3 +601,11 @@ assert "value: measured ? shortNumber(row.rate_per_hour) :" in source
 assert "api.tr("À remesurer")" not in source
 print("Unknown measurement placeholder: OK")
 '
+
+# Module rows expose concise coloured statuses, with details in their titles.
+curl -fsS "${base%/}/plugins/slayer-legend/page_runtime.js" | python3 -c '
+import sys
+source = sys.stdin.read()
+assert "singleLine: true" in source and "color: () => colour(id)" in source
+print("Single-line coloured module statuses: OK")
+'

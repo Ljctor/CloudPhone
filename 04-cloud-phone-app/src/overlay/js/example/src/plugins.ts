@@ -19,6 +19,7 @@
 //                                                  color() gives a value colour; timestamp()
 //                                                  stays grey in the rightmost column; compact
 //                                                  aligns icons and values in fixed columns;
+//                                                  singleLine keeps label and status on one line;
 //                                                  button() => { label, run() }, a list of them,
 //                                                  or null: small buttons after the value, while
 //                                                  it gives some; value() gives a text or a list
