@@ -6,6 +6,7 @@ python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend/review_app" -p
 # Review scrolls stay in measured lists; visible-tab variants retain calibrated returns.
 # Real manual-edge:<capture> graph IDs retain history and consume only their exact integration marker.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend/review_app" -p test_review_server.py -q
+python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_memory_tree.py -q
 base=${1:?Usage: verify.sh http://LISTEN_ADDRESS:WEB_PORT}
 # Module telemetry and setup progress are deterministic; no gameplay actions.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_runtime_status.py -q

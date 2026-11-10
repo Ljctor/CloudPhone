@@ -94,6 +94,10 @@ Rules:
   - Stage change and preset (mode changes, a change of the running
     mode's loadout, and the watchdog's repairs,
     each only while its switch is real):
+    - Closing Memory Tree with its bottom-left X only when a fresh capture
+      matches the fixed title, Lv. label and X from reviewed real crops.
+      One close then recognise the exposed screen before any further gesture;
+      an unknown destination stops recovery. Never Obtain or spending controls.
     - Closing Latent Power with its bottom-left red X: only when a fresh
       capture matches its fixed title, dragon-power instruction and X.
       One close only, then identify the exposed screen; an unknown return

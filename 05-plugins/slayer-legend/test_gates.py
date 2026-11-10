@@ -26,6 +26,7 @@ def load(name):
 # (module, flag, the fixtures of every state its reading tells apart, the
 # test reading them).
 GATES = [
+    ("screens", "MEMORY_TREE_CALIBRATED", ["memory_tree_title_480", "memory_tree_level_label_480", "memory_tree_close_480", "latent_power_title_480"], "test_memory_tree"),
     ("battle_controls", "BADGE_CONTEXT_CALIBRATED", ["controls_iii_auto_on", "controls_iv",
         "controls_iv_live_480", "controls_android_volume_480"], "test_fixtures"),
     ("screens", "CHARACTER_GROWTH_CALIBRATED", ["character_growth_header", "character_enhance_header",

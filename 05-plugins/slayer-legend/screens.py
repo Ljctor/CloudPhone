@@ -494,6 +494,22 @@ def latent_power(shot):
     return all(patch.margin(shot) >= MARGIN for patch in _latent_power_patches)
 
 
+MEMORY_TREE_CALIBRATED = True
+MEMORY_TREE_CLOSE = (59 / 480, 969 / 1040)
+_memory_tree_patches = None
+
+
+def memory_tree(shot):
+    """Fixed title, Lv. label and close X; never the animated tree or balance."""
+    global _memory_tree_patches
+    if not MEMORY_TREE_CALIBRATED:
+        return False
+    if _memory_tree_patches is None:
+        _memory_tree_patches = [Patch("memory_tree_" + name + "_480", limit=.45)
+                                for name in ("title", "level_label", "close")]
+    return all(patch.margin(shot) >= MARGIN for patch in _memory_tree_patches)
+
+
 CHARACTER_PROMOTION_CALIBRATED = True
 
 

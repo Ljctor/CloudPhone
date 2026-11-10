@@ -237,6 +237,8 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None):
     def battle_or_panel(shot):
         """"plain", the open panel's tab, "saver", "parked" (the Soul
         Weapon screen), or None (another screen)."""
+        if getattr(screens, "memory_tree", lambda image: False)(shot):
+            return "memory_tree"
         if getattr(screens, "latent_power", lambda image: False)(shot):
             return "latent_power"
         if screens.quest_panel(shot):
@@ -272,23 +274,23 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None):
             raise Stop("fermeture de {panel} non confirmée", panel=label)
         return fresh
 
-    async def close_latent_power(shot):
+    async def close_opaque_panel(shot, panel):
         """One X under this lease; never assume what screen it exposes."""
         seen = await ports.analyse(screens.look, shot)
-        if (seen.get("screen") != "latent_power"
-                or not await ports.analyse(getattr(screens, "latent_power", lambda image: False), shot)):
-            raise Stop("Latent Power non reconnu : panneau laissé ouvert")
-        await tap(shot, "latent_power", "close", screens.LATENT_POWER_CLOSE,
+        if (seen.get("screen") != panel
+                or not await ports.analyse(getattr(screens, panel, lambda image: False), shot)):
+            raise Stop("{panel} non reconnu : panneau laissé ouvert", panel=panel)
+        await tap(shot, panel, "close", getattr(screens, panel.upper() + "_CLOSE"),
                   verified=True, seen={"look": seen})
         fresh, exposed = await settle(battle_or_panel, timeout=10.0,
-                                     accept=lambda value: value not in (None, "latent_power"))
+                                     accept=lambda value: value not in (None, panel))
         identified = await ports.analyse(screens.look, fresh)
         # A merely lit tab on an unknown screen cannot authorise cleanup.
-        if (exposed in (None, "latent_power") or identified.get("screen") != "battle"
+        if (exposed in (None, panel) or identified.get("screen") != "battle"
                 or not (identified.get("plain") or any(name in identified.get("overlays", ())
                         for name in ("character_promotion", "character_growth", "character_enhance", "equipment_weapon",
                                      "equipment_accessories", "soul_weapon")))):
-            raise Stop("Écran après Latent Power non reconnu : navigation arrêtée")
+            raise Stop("Écran après {panel} non reconnu : navigation arrêtée", panel=panel)
         return fresh, exposed
 
     async def to_battle(may_tap=True, recovery_target=None):
@@ -300,10 +302,10 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None):
         parking) by its red X first. The game's « Better Soul Weapon »
         toast is no obstacle (screens.better_weapon_toast)."""
         shot, seen = await settle(battle_or_panel)
-        if seen == "latent_power":
+        if seen in ("latent_power", "memory_tree"):
             if not may_tap:
-                raise Plan("fermer Latent Power")
-            shot, seen = await close_latent_power(shot)
+                raise Plan("fermer {panel}", panel=seen)
+            shot, seen = await close_opaque_panel(shot, seen)
         if seen == "settings":
             if not may_tap:
                 raise Plan("fermer Battle settings")
@@ -679,8 +681,9 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None):
     def menu_recovery_key(shot):
         """Read-only route identity; never an action permission."""
         seen = screens.look(shot)
-        if seen.get("screen") == "latent_power":
-            return "latent_power" if getattr(screens, "latent_power", lambda image: False)(shot) else None
+        if seen.get("screen") in ("latent_power", "memory_tree"):
+            panel = seen["screen"]
+            return panel if getattr(screens, panel, lambda image: False)(shot) else None
         panel = character_panel(shot)
         overlays = set(seen.get("overlays", ()))
         if seen.get("screen") != "battle":
