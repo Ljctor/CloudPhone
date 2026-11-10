@@ -1,3 +1,4 @@
+import { observationTimestamp } from './page_freshness.js';
 // Inventory layout uses observations only. A catalogue crop is a historical
 // example, never evidence of current possession, rarity or awakening.
 import { INVENTORY_SPRITES } from './page_inventory_sprites.js';
@@ -64,7 +65,7 @@ export function inventoryTables(screen, current = () => screen) {
       if (!historical) return UNKNOWN;
       const dates = [...new Set(examples().map((entry) => entry.captured).filter(Boolean))];
       return ['Relevé historique · possession actuelle non confirmée',
-        ...dates.map((stamp) => new Date(stamp * 1000).toLocaleString())].join(' · ');
+        ...dates.map((stamp) => observationTimestamp(stamp))].join(' · ');
     },
   });
   const totals = table('totals', 'Bonus cumulés', () => [{ label: 'Total', cells: [empty('Bonus')] }]);

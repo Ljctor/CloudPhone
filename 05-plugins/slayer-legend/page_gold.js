@@ -1,3 +1,4 @@
+import { observationTimestamp } from './page_freshness.js';
 // Hourly gains at the right edge, below the top bar. Gold and souls are
 // measured by the gateway per second, then converted here. Legacy gateways
 // fall back to two verified resource snapshots. Gold changes from blue to
@@ -343,7 +344,7 @@ export default function goldFeature(api, { overlay, enabled = () => true, screen
         type: 'status', key: `hourly-${field}`, label: RATE_LABELS[field], icon, compact: true,
         value: () => rateValue(field),
         timestamp: () => rateSource(field)?.read
-          ? new Date(rateSource(field).read * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '',
+          ? observationTimestamp(rateSource(field).read) : '',
         color: () => hourlyRate(gold.answer, field, gold.rates[field]) === null
           ? '#8a919c' : rateColour(rateSource(field)),
       })),

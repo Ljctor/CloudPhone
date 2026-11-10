@@ -100,7 +100,7 @@ export default function modeFeature(api, { known, watchdog, stage }) {
     if (seconds <= 0) return clock(0);
     const minutes = Math.ceil(seconds / 60);
     const text = minutes >= 60 ? `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}` : `${minutes} min`;
-    const end = new Date(farm.answer.until * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const end = observationTimestamp(farm.answer.until);
     return `${api.tr('reste {time}', { time: text })} (${end})`;
   };
   // asked: when the answer was asked (Date.now()).

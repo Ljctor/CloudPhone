@@ -5,14 +5,12 @@ export function freshnessColour(age = 0) {
   return `rgb(${Math.round(255 - 80 * share)}, ${Math.round(255 - 34 * share)}, 255)`;
 }
 
-export function observationTimestamp(seen, { seconds = false } = {}) {
+export function observationTimestamp(seen) {
   if (!Number.isFinite(seen) || seen <= 0) return '...';
-  const date = new Date(seen * 1000), today = new Date(Date.now());
-  return date.toLocaleString([], {
-    ...(date.toDateString() !== today.toDateString() ? { day: '2-digit', month: '2-digit',
-      ...(date.getFullYear() !== today.getFullYear() ? { year: '2-digit' } : {}) } : {}),
-    hour: '2-digit', minute: '2-digit', ...(seconds ? { second: '2-digit' } : {}),
-  });
+  const date = new Date(seen * 1000);
+  if (!Number.isFinite(date.getTime())) return '...';
+  const pad = (value) => String(value).padStart(2, '0');
+  return `${pad(date.getMonth() + 1)}-${pad(date.getDate())}\n${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 // Reading timestamps belong to the gateway's wall clock. Keep that origin

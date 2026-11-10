@@ -1,3 +1,4 @@
+import { observationTimestamp } from './page_freshness.js';
 // Persist each complete field change; the gateway applies an active mode’s target.
 // Accepted configuration and observed in-game equipment are separate facts.
 
@@ -288,7 +289,7 @@ export default function loadoutFeature(api, { onApplied = () => {}, execution = 
       : 'Réparation d’une autre configuration en attente · cette cible reste à vérifier');
     else if (recovery && recovery.weapon_id === target.id && recovery.variant === target.variant
         && Number.isFinite(recovery.at) && recovery.at > 0) {
-      const time = new Date(recovery.at * 1000).toLocaleString();
+      const time = observationTimestamp(recovery.at);
       if (recovery.verified && recovery.completion_verified && recovery.locks_verified
           && ['verified', 'recovered'].includes(recovery.phase)) {
         proof = api.tr('Gravure et verrouillage des huit cartes vérifiés le {time} · contrôle actuel à refaire', { time });
@@ -464,7 +465,7 @@ export default function loadoutFeature(api, { onApplied = () => {}, execution = 
         && row.rate_per_hour >= 0 && Number.isFinite(row.measured_at) && row.measured_at > 0;
       const previouslyMeasured = row?.source === 'observed_window'
         && Number.isFinite(row.measured_at) && row.measured_at > 0;
-      const detail = measured ? `${new Date(row.measured_at * 1000).toLocaleString()} · ${field === 'gold'
+      const detail = measured ? `${observationTimestamp(row.measured_at)} · ${field === 'gold'
         ? row.scroll_active ? api.tr('Avec parchemin doré · taux divisé par 2')
           : api.tr('Sans parchemin doré') : api.tr('Taux observé')}`
         : previouslyMeasured && field === 'gold'
@@ -489,7 +490,7 @@ export default function loadoutFeature(api, { onApplied = () => {}, execution = 
           value: () => { const row = historyItems(mode)[index];
             return row.value; },
           timestamp: () => { const row = historyItems(mode)[index];
-            return row.measuredAt ? new Date(row.measuredAt * 1000).toLocaleString() : ''; },
+            return row.measuredAt ? observationTimestamp(row.measuredAt) : ''; },
           title: () => historyItems(mode)[index].detail,
         }))] : [];
 

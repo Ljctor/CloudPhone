@@ -8,7 +8,7 @@ import { inventoryTables } from './page_inventory.js';
 import { RESOURCE_ICONS } from './page_resources.js';
 import { PROGRESSION_ICONS } from './page_progression_icons.js';
 import { shortNumber } from './page_numbers.js';
-import { freshnessColour } from './page_freshness.js';
+import { freshnessColour, observationTimestamp } from './page_freshness.js';
 const PIECE = '#d9a441';
 const EVERY = 10000;
 
@@ -17,13 +17,7 @@ export default function gameFeature(api, { resourceOptions = [], displayOptions 
     'Forest of Circulation · étage le plus haut atteint': 'Highest Forest of Circulation',
     'Training Cave · étage le plus haut atteint': 'Highest Training Cave' });
   const game = { answer: null, at: 0, busy: false, list: null, start: 0, count: 0 };
-  const time = (seen) => {
-    const date = new Date(seen * 1000), today = new Date(Date.now());
-    const old = date.toDateString() !== today.toDateString();
-    return date.toLocaleString([], { ...(old ? { day: '2-digit', month: '2-digit',
-      ...(date.getFullYear() !== today.getFullYear() ? { year: '2-digit' } : {}) } : {}),
-      hour: '2-digit', minute: '2-digit' });
-  };
+  const time = observationTimestamp;
   const shown = (row) => {
     if (row.verified === false) return '...';
     const value = row.value;
@@ -122,7 +116,7 @@ export default function gameFeature(api, { resourceOptions = [], displayOptions 
         ...observed(() => ({ value: detail.value, seen: capturedAt() })),
         value: () => screenOf(screen.screen)?.details?.[index]?.value ?? detail.value,
         title: () => [api.tr('Capture d’exemple · relevé historique'), subject(),
-          capturedAt() ? new Date(capturedAt() * 1000).toLocaleString() : api.tr('Date de capture inconnue')].filter(Boolean).join(' · '),
+          capturedAt() ? observationTimestamp(capturedAt()) : api.tr('Date de capture inconnue')].filter(Boolean).join(' · '),
       }];
     });
     return details;

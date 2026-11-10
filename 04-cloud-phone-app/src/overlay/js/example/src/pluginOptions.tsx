@@ -3,6 +3,7 @@
 // dialog, status, grid, log) and the dialog an option opens. What is stored and
 // folded is worked out in pluginSettings.ts.
 import React, { useEffect, useState } from 'react';
+import { dateTime } from './dateTime';
 import { InventoryTable } from './InventoryTable';
 import { tr } from './i18n';
 import { infoRow } from './infoRows';
@@ -76,8 +77,8 @@ function CapturePreview({ option }) {
               imageRendering: 'pixelated', borderRadius: 4 }} />
           {tr('Ouvrir capture')}
         </a>
-        {example.captured && <div style={styles.infoNote}>
-          {new Date(example.captured * 1000).toLocaleString()}
+        {example.captured && <div style={{ ...styles.infoNote, whiteSpace: 'pre-line' }}>
+          {dateTime(example.captured)}
         </div>}
       </div>}
     </div>
@@ -254,7 +255,7 @@ function pluginOption(context, plugin, option, index) {
         <span style={{ minWidth: 0, textAlign: 'right', overflowWrap: 'anywhere',
           color: color ?? '#fff', fontVariantNumeric: 'tabular-nums' }}>{shown}</span>
         <span data-timestamp="true" style={{ color: styles.infoNote.color, textAlign: 'right',
-          minWidth: 0, maxWidth: '9ch', whiteSpace: 'normal', overflowWrap: 'anywhere',
+          minWidth: 0, maxWidth: '5ch', whiteSpace: 'pre-line', overflowWrap: 'anywhere',
           fontVariantNumeric: 'tabular-nums', fontSize: '0.85em', lineHeight: 1.2 }}>{timestamp}</span>
       </div>
     );

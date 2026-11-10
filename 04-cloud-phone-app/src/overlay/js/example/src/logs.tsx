@@ -6,7 +6,8 @@
 // logRecords.ts for the records.
 import { useEffect, useState } from 'react';
 import { onStreamDiagnostic } from '../../src/components/emulator/net/stream_diagnostics';
-import { language, tr } from './i18n';
+import { tr } from './i18n';
+import { dateTime } from './dateTime';
 import { styles } from './styles';
 import {
   LOG_COLORS, LOG_FILTERS, keepRecord, shownRecords,
@@ -85,13 +86,12 @@ export function useLog(enabled) {
 }
 
 export function LogList({ entries, filter, rowStyle, labelStyle }) {
-  const locale = language() === 'en' ? 'en-GB' : 'fr-FR';
   const shown = shownRecords(entries, filter);
   if (shown.length === 0) return <div style={rowStyle}>{tr('Rien pour l’instant')}</div>;
   return shown.slice(0, 100).map((entry, index) => (
     <div key={`${entry.time}-${index}`} style={{ ...rowStyle, alignItems: 'flex-start' }} data-level={entry.level}>
-      <span style={{ ...labelStyle, whiteSpace: 'nowrap' }}>
-        {new Date(entry.time * 1000).toLocaleTimeString(locale)}
+      <span style={{ ...labelStyle, whiteSpace: 'pre-line' }}>
+        {dateTime(entry.time)}
         {entry.source !== 'page' && <><br /><span style={{ fontSize: '0.85em' }}>{entry.source}</span></>}
       </span>
       <span style={{ textAlign: 'right', overflowWrap: 'anywhere', color: LOG_COLORS[entry.level] ?? LOG_COLORS.normal }}>
