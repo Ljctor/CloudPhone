@@ -584,11 +584,11 @@ for mode in ("mpw18", "mpw4", "soul", "free", "mine"):
             assert row["window_start"] < row["window_end"] == row["measured_at"]
 '
 
-# All plugin observation datetimes use the same fixed two-line layout.
+# All plugin observation datetimes use the same fixed inline layout.
 curl -fsS "${base%/}/plugins/slayer-legend/page_freshness.js" | python3 -c '
 import sys
 source = sys.stdin.read()
 assert "date.getMonth() + 1" in source and "date.getMinutes()" in source
 assert "toLocaleString" not in source
-print("Shared MM-DD / hh:mm timestamps: OK")
+print("Shared inline MM-DD hh:mm timestamps: OK")
 '

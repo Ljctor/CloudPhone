@@ -284,7 +284,7 @@ assert.deepEqual(metrics().map((row) => row.key), ['gold', 'cubes', 'weapon_l3',
 assert.equal(metrics()[0].value, '1.23B');
 assert.equal(metrics()[1].value, '2.35B', 'cube hourly rate is abbreviated');
 assert.equal(metrics()[2].value, '0', 'a measured zero is different from no measurement');
-assert.match(metrics()[0].detail, /^\d{2}-\d{2}\n\d{2}:\d{2}/);
+assert.match(metrics()[0].detail, /^\d{2}-\d{2} \d{2}:\d{2}/);
 assert.equal(metrics()[3].value, '...');
 assert.equal(metrics()[3].detail, '...');
 for (const mode of ['free', 'mine', 'mpw4']) {
@@ -325,7 +325,7 @@ const brief = historicalUi.historyBriefOptions('mpw18');
 assert.equal(brief[0].label, 'Derniers taux mesurés');
 assert.equal(brief.filter(row => row.compact).length, 6);
 assert.equal(brief[1].value(), '7.00A');
-assert.match(brief[1].timestamp(), /^\d{2}-\d{2}\n\d{2}:\d{2}$/);
+assert.match(brief[1].timestamp(), /^\d{2}-\d{2} \d{2}:\d{2}$/);
 assert.equal(brief[2].value(), '...');
 assert.equal(posts.length, postsBeforeBrowsing, 'reading summaries never writes settings or starts gameplay');
 assert.deepEqual(historicalUi.historyBriefOptions('free'), []);

@@ -10,7 +10,7 @@ export function observationTimestamp(seen) {
   const date = new Date(seen * 1000);
   if (!Number.isFinite(date.getTime())) return '...';
   const pad = (value) => String(value).padStart(2, '0');
-  return `${pad(date.getMonth() + 1)}-${pad(date.getDate())}\n${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 // Reading timestamps belong to the gateway's wall clock. Keep that origin

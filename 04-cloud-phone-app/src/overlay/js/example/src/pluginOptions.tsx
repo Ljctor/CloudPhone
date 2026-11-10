@@ -241,21 +241,19 @@ function pluginOption(context, plugin, option, index) {
     if ((option.compact || option.timestamp) && !buttons.length) return (
       <div key={key} title={resolved(option.title) ?? ''}
         style={{ ...styles.infoRow, display: 'grid', alignItems: 'center', minWidth: 0,
-          gridTemplateColumns: option.compact
-            ? 'minmax(0, 1fr) 14px minmax(0, 9ch) minmax(0, max-content)'
-            : 'minmax(0, 1fr) 14px minmax(0, 1fr) minmax(0, max-content)',
+          gridTemplateColumns: 'minmax(0, 1fr) 14px 9ch 11ch',
           columnGap: 4 }}>
         <span style={{ ...styles.infoLabel, minWidth: 0, overflowWrap: 'anywhere' }}>
           {tr(option.label)}
         </span>
-        <span style={{ width: 14, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+        <span data-status-icon="true" style={{ width: 14, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
           {option.icon && <img src={resolved(option.icon)} alt="" style={{ width: 14, height: 14,
             objectFit: 'contain', imageRendering: 'pixelated' }} />}
         </span>
         <span style={{ minWidth: 0, textAlign: 'right', overflowWrap: 'anywhere',
           color: color ?? '#fff', fontVariantNumeric: 'tabular-nums' }}>{shown}</span>
         <span data-timestamp="true" style={{ color: styles.infoNote.color, textAlign: 'right',
-          minWidth: 0, maxWidth: '5ch', whiteSpace: 'pre-line', overflowWrap: 'anywhere',
+          minWidth: 0, whiteSpace: 'nowrap',
           fontVariantNumeric: 'tabular-nums', fontSize: '0.85em', lineHeight: 1.2 }}>{timestamp}</span>
       </div>
     );

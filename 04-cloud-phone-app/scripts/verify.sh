@@ -97,7 +97,7 @@ for marker in ("inventory-table", "display_text", "inheritance", "#00ffff", "tab
                "clamp(1px, calc(1vw - 2px), 4px)",
                "max(3px, env(safe-area-inset-left))", "max(3px, env(safe-area-inset-right))",
                "calc(100dvh - max(8px, env(safe-area-inset-top)) - max(8px, env(safe-area-inset-bottom)))",
-               "aspectRatio", "data-timestamp", "pre-line"):
+               "aspectRatio", "data-timestamp", "data-status-icon", "minmax(0, 1fr) 14px 9ch 11ch"):
     assert marker in bundle, "Missing inventory/dialog renderer: " + marker
 assert all(marker in bundle for marker in ("data-inventory-sprite", "data-inventory-stars", "data-inventory-element")), "Missing independent inventory sprite/badge layers"
 PYCODE
