@@ -609,3 +609,6 @@ source = sys.stdin.read()
 assert "singleLine: true" in source and "color: () => colour(id)" in source
 print("Single-line coloured module statuses: OK")
 '
+
+# Native map raster phases must identify the region and exact stage row.
+python3 "$(dirname "$0")/../slayer-legend/test_fixtures.py" Readings.test_native_frozen_fog_region_and_navigation_row

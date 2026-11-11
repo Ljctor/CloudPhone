@@ -237,6 +237,8 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None):
     def battle_or_panel(shot):
         """"plain", the open panel's tab, "saver", "parked" (the Soul
         Weapon screen), or None (another screen)."""
+        if getattr(select, "view", lambda image, regions: {})(shot, names).get("popup"):
+            return "stage_select"
         if getattr(screens, "memory_tree", lambda image: False)(shot):
             return "memory_tree"
         if getattr(screens, "latent_power", lambda image: False)(shot):
@@ -302,6 +304,14 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None):
         parking) by its red X first. The game's « Better Soul Weapon »
         toast is no obstacle (screens.better_weapon_toast)."""
         shot, seen = await settle(battle_or_panel)
+        if seen == "stage_select":
+            if not may_tap:
+                raise Plan("fermer Select Region")
+            await tap(shot, "stage_select", "close", (.5, .951), verified=True)
+            shot, plain = await settle(screens.plain_battle, timeout=10.0)
+            if not plain:
+                raise Stop("fermeture de Select Region non confirmée")
+            seen = "plain"
         if seen in ("latent_power", "memory_tree"):
             if not may_tap:
                 raise Plan("fermer {panel}", panel=seen)
@@ -681,6 +691,8 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None):
     def menu_recovery_key(shot):
         """Read-only route identity; never an action permission."""
         seen = screens.look(shot)
+        if getattr(select, "view", lambda image, regions: {})(shot, names).get("popup"):
+            return "stage_select"
         if seen.get("screen") in ("latent_power", "memory_tree"):
             panel = seen["screen"]
             return panel if getattr(screens, panel, lambda image: False)(shot) else None

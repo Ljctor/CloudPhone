@@ -159,6 +159,7 @@ class SetupEvidence:
             required = [row for row in items if row["state"] != "skipped"]
             if tone == "error":
                 failed = next((row for row in required if row["state"] == "blocked"), None)
+                failed = failed or next((row for row in required if row["id"] == "final"), None)
                 failed = failed or next((row for row in required if row["state"] != "done"), None)
                 if failed:
                     failed.update(state="blocked", reason_t=reason)

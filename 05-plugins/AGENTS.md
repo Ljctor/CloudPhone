@@ -94,6 +94,9 @@ Rules:
   - Stage change and preset (mode changes, a change of the running
     mode's loadout, and the watchdog's repairs,
     each only while its switch is real):
+    - Closing an interrupted Select Region popup with its calibrated red X,
+      only after its Select Region title is freshly recognised; verify plain
+      Battle before continuing preset or Soul Weapon checks.
     - Closing Memory Tree with its bottom-left X only when a fresh capture
       matches the fixed title, Lv. label and X from reviewed real crops.
       One close then recognise the exposed screen before any further gesture;

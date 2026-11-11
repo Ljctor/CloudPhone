@@ -89,6 +89,15 @@ def glyphs(name):
 
 
 class Readings(unittest.TestCase):
+    def test_native_frozen_fog_region_and_navigation_row(self):
+        shot = screen("title_select_region", "region_frozen_fog_banner_480",
+                      "region_frozen_fog_row_1021_480", "region_frozen_fog_move_1021_480")
+        view = select.view(shot, NAMES)
+        self.assertEqual(view['region'], 51)
+        self.assertEqual([row['stage'] for row in view['rows']], [1021])
+        self.assertIsNotNone(view['rows'][0]['move'])
+        self.assertFalse(select.popup(screen('region_frozen_fog_banner_480')))
+
     def test_title_and_banner(self):
         shot = screen("title_select_region", "banner_giants_glass")
         self.assertTrue(select.popup(shot))

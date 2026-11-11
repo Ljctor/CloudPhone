@@ -38,6 +38,13 @@ class Checklist(unittest.TestCase):
                          'result': 'done' if done else 'running', 'verified_setup': done,
                          'steps': {'stage': 'done', 'preset': 'done', 'soul_weapon': 'done', 'park': 'done'}}
 
+    def test_unbound_failure_never_blames_first_unchecked_stage(self):
+        result = self.s.checklist('soul', state='failed', tone='error', reason=self.ports.t('Previous weapon read failed'))
+        rows = {row['id']: row for row in result['items']}
+        self.assertEqual(rows['stage']['state'], 'pending')
+        self.assertEqual(rows['final']['state'], 'blocked')
+        self.assertEqual(result['current'], 'final')
+
     def test_configuration_alone_checks_only_configuration(self):
         result = self.result()
         self.assertEqual(result['done'], 1)

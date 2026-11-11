@@ -43,6 +43,10 @@ BANNER_FONT = dict(font.FONT, **{
     "P~banner": ['99993', '94248', '92029', '95459', '98774', '92000', '92000', '20000', '00000'],
     "y~banner": ['00000', '20002', '92029', '95259', '27484', '03741', '01910', '77500', '44200'],
 })
+# Native Frozen Fog Forest raster phases from reviewed region/row crops.
+# Keep these local to map names; matching thresholds and margins stay unchanged.
+BANNER_FONT.update({'F~banner0': ['99999', '94222', '92000', '99999', '94222', '92000', '92000', '20000', '00000'], 'z~banner3': ['00000', '22222', '99999', '00059', '01774', '04600', '99999', '22222', '00000'], 'e~banner4': ['00000', '01221', '07993', '95459', '98777', '92000', '58999', '01222', '00000']})
+STAGE_NAME_FONT = dict(font.FONT, **{'F~row0': ['7999', '8444', '8444', '9999', '8000', '8000', '8000', '0000', '0000'], 'z~row3': ['0000', '0000', '7999', '0039', '0140', '3810', '7999', '0000', '0000'], 'e~row4': ['0000', '0000', '3995', '8469', '8444', '8000', '7999', '0000', '0000']})
 LIST = (0.10, 0.405, 0.68, 0.815)
 # The stage names' cap height (14 px at 1040): smaller lines (drop rates,
 # "STAGE NNN") and the frame are not names.
@@ -163,7 +167,7 @@ def rows(shot, names):
         _, cap = font.metrics(marks, top, bottom)
         if not NAME_CAP[0] <= cap / height <= NAME_CAP[1]:
             continue
-        named = _name(font.read_line(marks, top, bottom), names)
+        named = _name(font.read_line(marks, top, bottom, font=STAGE_NAME_FONT), names)
         if not named:
             continue
         y = (first + top) / height

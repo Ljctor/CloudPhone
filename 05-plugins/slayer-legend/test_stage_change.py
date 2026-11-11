@@ -123,6 +123,8 @@ class Game:
         s = self.state
         if move == "close" and screen != "stage_select" and screen != "battle_settings":
             s["panel"] = None
+        elif move == "close" and screen == "stage_select":
+            s.update(screen="battle", panel=None)
         elif move == "stage_select":
             s.update(screen="popup", region=(s["stage"] - 1) // 20, offset=max(0, min(17, (s["stage"] - 1) % 20 - 2)))
         elif move in ("next_region", "previous_region"):
@@ -338,6 +340,13 @@ class Sequence(unittest.TestCase):
                     asyncio.run(part["api"]["farm"](915, preset, "mpw18"))
                 self.assertEqual(stopped.exception.t["template"], "l’utilisateur joue")
                 self.assertEqual(game.moves, [])
+
+    def test_interrupted_region_popup_closes_before_preset_preflight(self):
+        game = Game(screen='popup', region=51, stage=1031, preset='III')
+        answer = run(game, lambda api: api['set_preset']('III', 'soul'))
+        self.assertEqual(answer['result'], 'done')
+        self.assertEqual(game.moves[0], ('stage_select', 'close'))
+        self.assertEqual(game.state['stage'], 1031)
 
     def test_recognized_settings_closes_without_changing_preset(self):
         game = Game(screen="settings", selected="II", preset="II")
