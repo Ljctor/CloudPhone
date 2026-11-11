@@ -239,6 +239,9 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None):
         Weapon screen), or None (another screen)."""
         if getattr(select, "view", lambda image, regions: {})(shot, names).get("popup"):
             return "stage_select"
+        model = screens.look(shot)
+        if model.get('screen') == 'battle' and 'equipment_accessories' in model.get('overlays', ()):
+            return 'equipment_accessories'
         if getattr(screens, "memory_tree", lambda image: False)(shot):
             return "memory_tree"
         if getattr(screens, "latent_power", lambda image: False)(shot):
@@ -316,6 +319,12 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None):
             if not may_tap:
                 raise Plan("fermer {panel}", panel=seen)
             shot, seen = await close_opaque_panel(shot, seen)
+        if seen == 'equipment_accessories':
+            if not may_tap:
+                raise Plan("revenir à Weapon avant de fermer Equipment")
+            await tap(shot, 'equipment_accessories', 'weapon', (.12, .414), verified=True)
+            shot, seen = await settle(battle_or_panel, timeout=10.0,
+                                      accept=lambda value: value not in (None, 'equipment_accessories'))
         if seen == "settings":
             if not may_tap:
                 raise Plan("fermer Battle settings")
@@ -707,6 +716,10 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None):
             return None
         if panel and panel in overlays:
             return panel
+        if ('equipment_accessories' in overlays
+                and not overlays.difference({'panel', 'equipment_accessories', 'better_weapon_toast'})
+                and screens.open_tab(shot) == (.41, 'equipment_weapon')):
+            return 'equipment_accessories'
         # Equipment has its own guarded close-tab route. A lit label alone
         # is insufficient: require the recognised Weapon overlay as well.
         if ("equipment_weapon" in overlays

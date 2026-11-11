@@ -336,6 +336,25 @@ class EquipmentRecovery(unittest.TestCase):
         with patch.object(soul, 'fake_screens', return_value=original):
             return soul.build(game)
 
+    def test_accessories_returns_via_weapon_before_guarded_equipment_close(self):
+        game = soul.Game(screen='accessories')
+        apply = game.apply
+        def changed(screen, move, point):
+            apply(screen, move, point)
+            if screen == 'equipment_accessories' and move == 'weapon':
+                game.state['screen'] = 'equipment'
+        game.apply = changed
+        original = soul.fake_screens()
+        old_look = original.look
+        original.look = lambda shot: ({'screen':'battle', 'plain':False, 'overlays':['panel','equipment_accessories']}
+            if shot[2]['screen']=='accessories' else dict(old_look(shot), overlays=['panel','equipment_weapon'])
+            if shot[2]['screen']=='equipment' else old_look(shot))
+        original.open_tab = lambda shot: (.41,'equipment_weapon') if shot[2]['screen'] in ('accessories','equipment') else None
+        with patch.object(soul, 'fake_screens', return_value=original):
+            _, api = soul.build(game)
+        self.assertEqual(asyncio.run(api['back_to_battle']('mpw4'))['result'], 'done')
+        self.assertEqual(game.moves[:2], [('equipment_accessories','weapon'), ('equipment_weapon','close_tab')])
+
     def test_real_equipment_landmarks_route_as_equipment_not_character(self):
         shot = model.screen(*screens.REGISTRY['equipment_weapon']['fixtures'], 'equipment_close_tab_lit_live_480')
         game = soul.Game()

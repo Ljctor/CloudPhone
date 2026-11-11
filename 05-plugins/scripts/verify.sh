@@ -631,3 +631,6 @@ PYCODE
 
 # Frozen game labels must not become independent zero-gain soul samples.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_soul_rate_snapshots.py -q
+
+# Re-entry from Accessories follows its known Weapon tab before the guarded close.
+python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_menu_recovery.py -q
