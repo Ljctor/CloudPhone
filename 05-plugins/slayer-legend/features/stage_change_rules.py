@@ -10,9 +10,10 @@ soon as a move changed nothing (progressed).
 
 PER_REGION = 20
 MOST_MOVES = 10
-# The list's scroll swipe: down the list (rows go up) and back up.
-SWIPE_DOWN = ((0.5, 0.75), (0.5, 0.45))
-SWIPE_UP = ((0.5, 0.45), (0.5, 0.75))
+# Three-stage list step: the former .30-height stroke overshot slightly.
+# Keep the observed lane/duration and shorten the stroke symmetrically.
+SWIPE_DOWN = ((0.5, 0.75), (0.5, 0.46))
+SWIPE_UP = ((0.5, 0.46), (0.5, 0.75))
 SWIPE_MS = 600
 
 

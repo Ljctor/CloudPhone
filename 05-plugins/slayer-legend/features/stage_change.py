@@ -420,6 +420,11 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None):
             moved_from = view
             shot, after = await settle(select.view, names, accept=lambda v: rules.progressed(moved_from, v),
                                        stable=True)
+            if step[0] == "scroll" and view.get("rows") and after.get("rows"):
+                before_row, after_row = view["rows"][0], after["rows"][0]
+                displacement = after_row["stage"] - before_row["stage"]
+                ports.log("normal", f"Stage list scroll {step[1]}: {before_row['stage']} → "
+                          f"{after_row['stage']} ({abs(displacement)} stage rows; target 3)")
             if step[0] == "arrow" and after["region"] != view["region"] + (1 if step[1] == "next_region" else -1):
                 raise Stop("Select Region : la bannière ne lit pas la région suivante")
             if not rules.progressed(view, after):

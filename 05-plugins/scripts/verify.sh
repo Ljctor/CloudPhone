@@ -618,3 +618,13 @@ python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_resou
 
 # Full verified setup acknowledges its completed return-to-idle operation.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_watchdog.py -q
+
+# Stage-list drags use the same shorter, reversible stroke in both directions.
+python3 - "$(dirname "$0")/../slayer-legend/features/stage_change_rules.py" <<'PYCODE'
+import runpy,sys
+r = runpy.run_path(sys.argv[1])
+assert r["SWIPE_DOWN"] == tuple(reversed(r["SWIPE_UP"]))
+assert abs(r["SWIPE_DOWN"][0][1] - r["SWIPE_DOWN"][1][1]) < .30
+assert r["SWIPE_MS"] == 600
+print("Three-stage scroll stroke: OK")
+PYCODE

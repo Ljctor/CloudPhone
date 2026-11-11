@@ -2622,7 +2622,7 @@
       0.502,
       0.472
      ],
-     "label": "scroll the stage rows from 961–963 down to 971–973, without touching Move"
+     "label": "scroll three stage rows at a time along the empty centre lane, without touching Move"
     },
     {
      "id": "move",
