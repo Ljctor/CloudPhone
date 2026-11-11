@@ -303,13 +303,14 @@ def resource_refresh(ports, screens, navigation, equipment, weapon, scrolling, m
                                              'active_tab': 'equipment_weapon'})
         await arrived('battle')
         await equipment_weapon()
+        await return_to_park()
         await ports.clock.sleep(rules.FRAME_POLL)
-        shot, _ = await look('equipment_weapon')
+        shot, _ = await look('soul_weapon')
         observed = await sample(shot, None)
         check()
         gold['observe_souls_snapshot'](shot, observed, ports.capture_time(shot))
         # This stock has been reacquired, including unchanged colours.
-        await visible_resources(shot, 'equipment_weapon', rules.SOUL_FIELDS)
+        await visible_resources(shot, 'soul_weapon', rules.SOUL_FIELDS)
 
     async def circuit():
         shot, source = await look()

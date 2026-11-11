@@ -217,7 +217,7 @@ class ResourceRefresh(unittest.IsolatedAsyncioTestCase):
         result = await api['tick']()
         self.assertEqual(inputs[:3], [('soul_weapon', 'close'), ('equipment_weapon', 'close_tab'), ('battle', 'menu_equipment')])
         self.assertEqual(len(snapshots), 1)
-        self.assertEqual(snapshots[0][0], 'equipment_weapon')
+        self.assertEqual(snapshots[0][0], 'soul_weapon')
         self.assertEqual(model['screen'], 'soul_weapon')
         self.assertFalse(result['active'])
 
