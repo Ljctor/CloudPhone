@@ -10,10 +10,10 @@ soon as a move changed nothing (progressed).
 
 PER_REGION = 20
 MOST_MOVES = 10
-# Three-stage list step: the former .30-height stroke overshot slightly.
-# Keep the observed lane/duration and shorten the stroke symmetrically.
-SWIPE_DOWN = ((0.5, 0.75), (0.5, 0.46))
-SWIPE_UP = ((0.5, 0.46), (0.5, 0.75))
+# The .29-height stroke moved four stage rows in the observed list.
+# Scale that stroke by 3/4 for the requested three-row step, symmetrically.
+SWIPE_DOWN = ((0.5, 0.75), (0.5, 0.5325))
+SWIPE_UP = ((0.5, 0.5325), (0.5, 0.75))
 SWIPE_MS = 600
 
 

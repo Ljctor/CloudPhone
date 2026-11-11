@@ -624,7 +624,7 @@ python3 - "$(dirname "$0")/../slayer-legend/features/stage_change_rules.py" <<'P
 import runpy,sys
 r = runpy.run_path(sys.argv[1])
 assert r["SWIPE_DOWN"] == tuple(reversed(r["SWIPE_UP"]))
-assert abs(r["SWIPE_DOWN"][0][1] - r["SWIPE_DOWN"][1][1]) < .30
+assert abs(abs(r["SWIPE_DOWN"][0][1] - r["SWIPE_DOWN"][1][1]) - .29 * 3 / 4) < 1e-9
 assert r["SWIPE_MS"] == 600
 print("Three-stage scroll stroke: OK")
 PYCODE
