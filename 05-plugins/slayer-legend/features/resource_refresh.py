@@ -64,7 +64,7 @@ def resource_refresh(ports, screens, navigation, equipment, weapon, scrolling, m
         current = modes["state"]()
         if (running["cancelled"] or current.get("mode") != running["mode"]
                 or loadout is not None and loadout(running["mode"]) != running["loadout"]
-                or not rules.eligible(current, ports.enabled(), recovery(), supervised=running["supervised"])
+                or not rules.eligible(current, ports.enabled(), recovery(), supervised=running["supervised"], in_visit=True)
                 or farming["soul_weapon_switch"]() != "real" or ports.pause_left() > 0):
             raise Interrupted("refresh no longer authorized")
         if ports.clock.monotonic() >= running["deadline"]:

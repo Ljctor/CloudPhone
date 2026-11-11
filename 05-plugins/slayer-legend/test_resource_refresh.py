@@ -29,6 +29,21 @@ REGISTRY = json.loads((HERE / "screen_registry.json").read_text())
 
 
 class AccessoryRoute(unittest.TestCase):
+    def test_authorized_visit_can_leave_parking_without_invalidating_itself(self):
+        mode = {'mode': 'soul', 'state': 'farming', 'configured': True,
+                'setup_checklist': {'done': 7, 'total': 9, 'items': [
+                    {'id': 'stage', 'state': 'done'}, {'id': 'preset', 'state': 'done'},
+                    {'id': 'engraving', 'state': 'done'}, {'id': 'locks', 'state': 'done'},
+                    {'id': 'park', 'state': 'pending'}, {'id': 'final', 'state': 'pending'}]}}
+        self.assertFalse(rules.eligible(mode, True))
+        self.assertTrue(rules.eligible(mode, True, in_visit=True))
+        for state in ('pending', 'blocked'):
+            mode['setup_checklist']['items'][0]['state'] = state
+            self.assertFalse(rules.eligible(mode, True, in_visit=True))
+        mode['setup_checklist']['items'][0]['state'] = 'done'
+        mode['setup_checklist']['items'][-2]['state'] = 'blocked'
+        self.assertFalse(rules.eligible(mode, True, in_visit=True))
+
     def test_real_selected_singular_accessory_is_a_refresh_destination(self):
         screens = load("screens")
         fixtures = load("test_fixtures")

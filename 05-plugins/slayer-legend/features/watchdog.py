@@ -318,7 +318,11 @@ def watchdog(ports, screens, stage, rules, numeral_of, modes, mines, launches, l
             return
         status["setup_failure"] = None
         status["verification_since"] = None
-        setup_kinds = (*FARMING, "loadout")
+        # Full setup includes a freshly verified return to the idle screen.
+        # A historical failure of that same return must not remain a live
+        # blocker after this stronger, target-bound success proof.
+        setup_kinds = (*FARMING, "loadout", "back_to_battle")
+        memory['menu_failure'] = None
         block = status["policy_block"]
         if block and block["context"]["mode"] == name and block["context"]["target"] == receipt["target"]:
             release_policy_block()

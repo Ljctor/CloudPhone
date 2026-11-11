@@ -612,3 +612,9 @@ print("Single-line coloured module statuses: OK")
 
 # Native map raster phases must identify the region and exact stage row.
 python3 "$(dirname "$0")/../slayer-legend/test_fixtures.py" Readings.test_native_frozen_fog_region_and_navigation_row
+
+# Resource visits retain all setup guards while temporarily leaving parking.
+python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_resource_refresh.py -q
+
+# Full verified setup acknowledges its completed return-to-idle operation.
+python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_watchdog.py -q

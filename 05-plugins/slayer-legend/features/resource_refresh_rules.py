@@ -22,14 +22,24 @@ MOVES = {"battle": ("menu_equipment",),
          "equipment_accessories": ("weapon", "scroll"), "weapon_detail": ("close",), "soul_weapon": ("close",)}
 
 
-def eligible(mode, enabled, recovery=None, *, supervised=False):
+def eligible(mode, enabled, recovery=None, *, supervised=False, in_visit=False):
     # Optional information gathering must not take the shared lease ahead of
     # a failed/incomplete farming setup. Old engraving history is insufficient
     # after relaunch; only the active farming state permits an automatic tour.
     stable = mode.get("mode") in MODES and mode.get("state") == "farming"
     checklist = mode.get('setup_checklist') or {}
     if checklist.get('total') and checklist.get('done', 0) < checklist['total']:
-        stable = False
+        # A visit starts only from a fully verified setup. Its own route
+        # deliberately leaves the idle screen, invalidating parking/final
+        # presentation evidence. Keep checking every other setup requirement;
+        # neither a blocked row nor absent detailed evidence grants a visit.
+        items = checklist.get('items') or []
+        route_only = (in_visit and bool(items)
+                      and all(row.get('state') in ('done', 'skipped')
+                              or row.get('id') in ('park', 'final') and row.get('state') == 'pending'
+                              for row in items))
+        if not route_only:
+            stable = False
     supervised_agent = (supervised and mode.get("mode") == "agent"
                         and mode.get("state") in ("free", "farming"))
     return bool(enabled and mode.get("configured") is True and (stable or supervised_agent)
