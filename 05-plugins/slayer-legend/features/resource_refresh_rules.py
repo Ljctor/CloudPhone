@@ -18,7 +18,7 @@ CUBE_READ_POLL = .75
 RETURN_RESERVE = 15
 REQUIRED_SCREENS = ("battle", "equipment_weapon", "equipment_accessories", "weapon_detail", "soul_weapon")
 MOVES = {"battle": ("menu_equipment",),
-         "equipment_weapon": ("inspect_weapon", "scroll", "accessories", "soul_weapon"),
+         "equipment_weapon": ("inspect_weapon", "scroll", "accessories", "soul_weapon", "close_tab"),
          "equipment_accessories": ("weapon", "scroll"), "weapon_detail": ("close",), "soul_weapon": ("close",)}
 
 

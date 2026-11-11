@@ -126,6 +126,7 @@ def gold(ports, screens, stage, counter, rules, souls=None, table=None, scroll=N
         "accept_after": None,
         "observed": {},
         "souls": {colour: rules.empty() for colour in colours},
+        "soul_values": {},
         "resources": {field: rules.empty() for field in RESOURCE_FIELDS},
         "resource_read": {},
         "frame": None,
@@ -302,10 +303,29 @@ def gold(ports, screens, stage, counter, rules, souls=None, table=None, scroll=N
                 window, counts = rules.where(status["souls"][colour], kind, here)
                 count = (row or {}).get(colour)
                 if counts and count:
-                    window = rules.counted(window, count, captured_at, rules.SOULS_WINDOW, "skip", short=rules.SOULS_WINDOW)
+                    prior = status['soul_values'].get(colour)
+                    # A panel already open at startup may contain an old game
+                    # label. It cannot establish the acquisition-time baseline.
+                    if window['samples'] or prior is not None and prior != count['value']:
+                        window = rules.soul_counted(window, count, captured_at)
+                    status['soul_values'][colour] = count['value']
                 status["souls"][colour] = window
         if reader in ("gold", "cubes", "equipment_l3"):
             observe_resources(shot, readings, captured_at)
+
+    def observe_souls_snapshot(shot, readings, captured_at):
+        """An actor verified a full Equipment close/reopen before this scan."""
+        if (type(captured_at) not in (int, float) or not math.isfinite(captured_at)
+                or captured_at > ports.clock.wall() or captured_at < 0):
+            return
+        kind, here = readings.get('gold_place') or (None, None)
+        for colour in colours:
+            count = (readings.get('souls_reading') or {}).get(colour)
+            window, counts = rules.where(status['souls'][colour], kind, here)
+            if counts and count:
+                window = rules.soul_counted(window, count, captured_at, refreshed=True)
+                status['soul_values'][colour] = count['value']
+            status['souls'][colour] = window
 
     def completed(event):
         if (not status["watching"] or status["foreground"] is False
@@ -527,6 +547,8 @@ def gold(ports, screens, stage, counter, rules, souls=None, table=None, scroll=N
         "api": {
             "current": current,
             "observe_resources": observe_resources,
+            "observe_souls_snapshot": observe_souls_snapshot,
+            "soul_rates": souls_now,
             "resources": resources_now,
             "observe_spend": observe_spend,
         },

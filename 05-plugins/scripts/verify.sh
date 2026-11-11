@@ -628,3 +628,6 @@ assert abs(r["SWIPE_DOWN"][0][1] - r["SWIPE_DOWN"][1][1]) < .30
 assert r["SWIPE_MS"] == 600
 print("Three-stage scroll stroke: OK")
 PYCODE
+
+# Frozen game labels must not become independent zero-gain soul samples.
+python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_soul_rate_snapshots.py -q

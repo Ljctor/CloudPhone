@@ -286,11 +286,46 @@ def resource_refresh(ports, screens, navigation, equipment, weapon, scrolling, m
         elif source != "equipment_weapon":
             raise Stopped("no calibrated resource route from the current screen")
 
+    async def refresh_souls():
+        """The game caches its souls labels until Equipment itself reopens."""
+        if not callable(gold.get('observe_souls_snapshot')):
+            return  # Legacy integration cannot certify a refreshed snapshot.
+        await equipment_weapon()
+        shot, _ = await look('equipment_weapon')
+        seen = await ports.analyse(screens.look, shot)
+        tab = await ports.analyse(screens.open_tab, shot)
+        if tab != (.41, 'equipment_weapon') or seen.get('screen') != 'battle':
+            raise Stopped('Equipment active tab unread; souls refresh not performed')
+        intention('battle', 'navigation')
+        check()
+        await ports.tap(shot, 'equipment_weapon', 'close_tab', (.41, screens.TAB_TAP_Y),
+                        verified=True, seen={'look': seen, 'combat_visible': True,
+                                             'active_tab': 'equipment_weapon'})
+        await arrived('battle')
+        await equipment_weapon()
+        await ports.clock.sleep(rules.FRAME_POLL)
+        shot, _ = await look('equipment_weapon')
+        observed = await sample(shot, None)
+        check()
+        gold['observe_souls_snapshot'](shot, observed, ports.capture_time(shot))
+        # This stock has been reacquired, including unchanged colours.
+        await visible_resources(shot, 'equipment_weapon', rules.SOUL_FIELDS)
+
     async def circuit():
         shot, source = await look()
         if source is None:
             raise Stopped("no calibrated resource route from the current screen")
-        await visible_resources(shot, source, rules.TOP_FIELDS + (rules.SOUL_FIELDS if source == "soul_weapon" else ()))
+        await visible_resources(shot, source, rules.TOP_FIELDS)
+        await refresh_souls()
+        soul_rates = gold.get('soul_rates')
+        if (callable(soul_rates) and any(soul_rates().get(colour, {}).get('rate') is None
+                                        for colour in ('green', 'blue', 'red'))
+                and ports.clock.monotonic() + rules.BOOTSTRAP_GAP + rules.RETURN_RESERVE + 5 < running['deadline']):
+            # Two independently reopened stocks establish the initial slope;
+            # waiting on the same cached label would only fabricate a zero.
+            await ports.clock.sleep(rules.BOOTSTRAP_GAP)
+            check()
+            await refresh_souls()
         groups = {"cubes": ("cubes",), "weapon_l3": ("weapon_l3",), "accessory_l3": ("accessory_l3",)}
         # A group omitted for the return reserve goes first next time.
         # Otherwise repeatedly unverified counters can starve an old balance.

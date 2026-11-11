@@ -198,6 +198,8 @@ class ResourceRefresh(unittest.IsolatedAsyncioTestCase):
         gold = {"observe_resources": observe_resources, "current": lambda: None,
                 "resources": lambda: {"cubes": {"rate": hooks["rate"]},
                                       **{field: {"rate": rate} for field, rate in hooks["rates"].items()}}}
+        hooks["gold"] = gold
+        hooks["screens"] = screens
         farming = {"soul_weapon_switch": lambda: "real", "soul_weapon_state": lambda: {"recovery": model["recovery"]}}
         part = feature.resource_refresh(ports, screens, nav, equipment, weapon, scrolling,
                                        {"state": lambda: model["mode"]}, farming, gold, rules,
@@ -205,6 +207,19 @@ class ResourceRefresh(unittest.IsolatedAsyncioTestCase):
         refresh_ref.update(part)
         hooks["supervised_handler"] = next(handler for method, path, handler in part["routes"] if method == "POST")
         return model, inputs, captures, observed, intents, hooks, ports, part["api"]
+
+    async def test_soul_snapshot_requires_real_equipment_close_and_reopen(self):
+        model, inputs, captures, observed, intents, hooks, ports, api = self.build()
+        snapshots = []
+        hooks['gold']['observe_souls_snapshot'] = lambda shot, readings, at: snapshots.append((shot[2]['screen'], at))
+        hooks['screens'].open_tab = lambda shot: (.41, 'equipment_weapon') if shot[2]['screen'] == 'equipment_weapon' else None
+        hooks['screens'].TAB_TAP_Y = .966
+        result = await api['tick']()
+        self.assertEqual(inputs[:3], [('soul_weapon', 'close'), ('equipment_weapon', 'close_tab'), ('battle', 'menu_equipment')])
+        self.assertEqual(len(snapshots), 1)
+        self.assertEqual(snapshots[0][0], 'equipment_weapon')
+        self.assertEqual(model['screen'], 'soul_weapon')
+        self.assertFalse(result['active'])
 
     async def test_failed_setup_never_gives_resource_visits_priority_over_repair(self):
         for state in ('failed', 'idle', 'plan'):

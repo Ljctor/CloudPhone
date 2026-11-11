@@ -150,3 +150,17 @@ def counted(window, reading, now, long=WINDOW, spent="restart", short=SHORT):
         window = {**window, "samples": trimmed(samples, now, window_for(step, long, short)), "text": reading["text"],
                   "step": step, "offset": offset}
     return {**window, "pending": reading["value"], "pending_at": now}
+
+
+def soul_counted(window, reading, now, *, refreshed=False):
+    """One unchanged UI raster is not another independent balance update.
+
+    A verified Equipment reopen can confirm an unchanged balance (real zero
+    gain). Otherwise retain the last synchronized sample/time until a value
+    changes, instead of manufacturing a flat slope from a cached game label.
+    """
+    samples = window['samples']
+    if (not refreshed and samples and window.get('pending') == reading['value']
+            and samples[-1][1] - window.get('offset', 0) == reading['value']):
+        return window
+    return counted(window, reading, now, SOULS_WINDOW, 'skip', short=SOULS_WINDOW)

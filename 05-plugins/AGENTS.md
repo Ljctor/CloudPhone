@@ -249,6 +249,10 @@ Rules:
     - Scroll only along a calibrated empty gap, at most four gestures per
       search, to inspect the complete first weapon card and read cubes.
       Never Enhance or Equip on the ordinary weapon card; close with its X.
+    - Refresh souls stock by closing the freshly recognised Weapon panel with
+      its uniquely lit Equipment bottom tab, verify plain Battle, then reopen
+      Equipment. Only this complete reopen certifies an unchanged souls stock
+      as a fresh snapshot; repeated labels on a parked panel are cached UI.
     - Read the Legendary Grade 3 weapon count, then Accessories and its
       Legendary Grade 3 count; missing values remain unknown independently.
     - Return through Weapon to Soul Weapon. Every destination is freshly
