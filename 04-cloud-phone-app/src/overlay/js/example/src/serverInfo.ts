@@ -54,6 +54,8 @@ export function serverSections({ server, configured, display, stats }) {
       ['Fréquence', host?.mhz ? `${host.mhz} MHz${host.governor ? ` (${host.governor})` : ''}` : '–'],
       ['Émulateur', emulator?.cpu === null || emulator?.cpu === undefined ? '–'
         : tr('{cores} cœurs · {memory}', { cores: (emulator.cpu / 100).toFixed(1), memory: mib(emulator.memory) })],
+      ['Descripteurs Android', emulator?.descriptors
+        ? `${emulator.descriptors.open} / ${emulator.descriptors.soft ?? '∞'}` : '–'],
     ]],
     ['Android', [
       ['Écran Android', configured?.width ? `${configured.width}×${configured.height} px` : `${display.width}×${display.height} px`],

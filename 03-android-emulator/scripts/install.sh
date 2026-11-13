@@ -297,6 +297,7 @@ install_unit() {
   systemctl daemon-reload
   systemctl enable cloudphone-emulator.service >/dev/null
   systemctl enable --now cloudphone-display.path cloudphone-settings.path >/dev/null
+  "$PART/scripts/set-process-limits.sh"
 }
 
 start_emulator() {

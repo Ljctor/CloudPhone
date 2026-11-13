@@ -37,6 +37,13 @@ loopback_only() {
   ! grep -Ev '^(127\.0\.0\.1|\[::1\]|\[::ffff:127\.0\.0\.1\]):' <<<"$addresses" | grep -q .
 }
 prop() { [ "$(adb_cmd shell "$1" 2>/dev/null | tr -d '\r')" = "$2" ]; }
+descriptor_headroom() {
+  local pid soft
+  pid=$(systemctl show cloudphone-emulator.service -p MainPID --value)
+  [ "$(systemctl show cloudphone-emulator.service -p LimitNOFILESoft --value)" -ge 2048 ] || return 1
+  soft=$(awk '$1 == "Max" && $2 == "open" && $3 == "files" { print $4 }' "/proc/$pid/limits")
+  [ "$soft" = unlimited ] || [ "$soft" -ge 2048 ]
+}
 
 check "host is x86-64 with /dev/kvm" test "$(uname -m)" = x86_64 -a -c /dev/kvm
 check "account $SERVICE_USER is in group kvm" in_kvm_group
@@ -54,6 +61,7 @@ check "adb key is private" test "$(stat -c %a "$STATE/.android/adbkey")" = 600
 check "gRPC access policy is root-owned" test "$(stat -c %U:%a "$CONF_DIR/emulator_access.json")" = root:644
 check "cloudphone-emulator is enabled" systemctl is-enabled --quiet cloudphone-emulator.service
 check "cloudphone-emulator is active" systemctl is-active --quiet cloudphone-emulator.service
+check "emulator has persistent and live descriptor headroom" descriptor_headroom
 check "screen size requests from the page are watched" systemctl is-active --quiet cloudphone-display.path
 check "emulator settings requests from the page are watched" systemctl is-active --quiet cloudphone-settings.path
 check "service does not skip adb authentication" bash -c '! systemctl cat cloudphone-emulator.service | grep -q -- -skip-adb-auth'

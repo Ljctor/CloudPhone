@@ -28,7 +28,7 @@ host=$LISTEN_ADDRESS
 answers() { curl -fsS --max-time 5 "$1" >/dev/null; }
 live_metrics() {
   curl -fsS --max-time 5 "http://$host:$WEB_PORT/api/v1/state?details=1" |
-    python3 -c 'import json,sys; host=(json.load(sys.stdin).get("metrics") or {}).get("host") or {}; assert host.get("cpu") is not None and (host.get("memory") or {}).get("total")'
+    python3 -c 'import json,sys; m=json.load(sys.stdin).get("metrics") or {}; host=m.get("host") or {}; assert host.get("cpu") is not None and (host.get("memory") or {}).get("total"); fd=(m.get("emulator") or {}).get("descriptors") or {}; assert type(fd.get("open")) is int and fd.get("soft",0)>=2048'
 }
 stream_diagnostics() {
   curl -fsS --max-time 5 "http://$host:$WEB_PORT/api/v1/stream-diagnostics" |

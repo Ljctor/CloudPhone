@@ -10,6 +10,7 @@ adapters/videobridge.py for the emulator's side).
 """
 
 import asyncio
+from contextlib import aclosing
 import json
 import logging
 import os
@@ -127,15 +128,16 @@ def signalling(channel, sessions, bridge_factory=None):
             async def stream_to_client():
                 STREAMS.event(sid, "bridge_subscribed")
                 try:
-                    async for msg_text in bridge.messages(guid):
-                        if not msg_text:
-                            STREAMS.event(sid, "bridge_empty_message")
-                            break
-                        parsed_jsep = json.loads(msg_text)
-                        STREAMS.message(sid, "to_browser", parsed_jsep)
-                        if isinstance(parsed_jsep, dict):
-                            parsed_jsep = {**parsed_jsep, "diagnostics": {"sessionId": sid}}
-                        await ws.send_json(parsed_jsep)
+                    async with aclosing(bridge.messages(guid)) as messages:
+                        async for msg_text in messages:
+                            if not msg_text:
+                                STREAMS.event(sid, "bridge_empty_message")
+                                break
+                            parsed_jsep = json.loads(msg_text)
+                            STREAMS.message(sid, "to_browser", parsed_jsep)
+                            if isinstance(parsed_jsep, dict):
+                                parsed_jsep = {**parsed_jsep, "diagnostics": {"sessionId": sid}}
+                            await ws.send_json(parsed_jsep)
                     STREAMS.event(sid, "bridge_stream_ended")
                     await ws.close()
                 except asyncio.CancelledError:
@@ -188,16 +190,26 @@ def signalling(channel, sessions, bridge_factory=None):
                     # adapter's bounded send rather than falsely returning 0.
                     async def send_bye():
                         try:
-                            await bridge.send(guid, session.BYE)
+                            if not bye_forwarded:
+                                await bridge.send(guid, session.BYE)
+                                STREAMS.event(sid, "teardown_sent")
+                            # An acknowledged bye is not native owner removal.
+                            # Unanswered streams need a short local negotiation
+                            # to trigger the emulator's actual close callback.
+                            recover = getattr(bridge, "close_unnegotiated", None)
+                            if recover is not None:
+                                STREAMS.event(sid, "native_cleanup_started")
+                                removed = await recover(guid)
+                                STREAMS.event(sid, "native_participant_removed" if removed
+                                              else "native_peer_close_pending")
                             connection.failed = False
-                            STREAMS.event(sid, "teardown_sent")
                         except Exception as error:
                             connection.failed = True
                             STREAMS.event(sid, "teardown_error", error_type=type(error).__name__)
-                    if guid and not bye_forwarded:
+                    await ws.close()
+                    if guid:
                         connection.retry = send_bye
                         await send_bye()
-                    await ws.close()
                 finally:
                     STREAMS.close(sid)
                     viewers.left(ws, viewer)

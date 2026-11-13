@@ -240,6 +240,15 @@ def read_emulator_settings(cgroup):
     return None
 
 
+def read_emulator_descriptors(cgroup):
+    procs = read_file(f"{cgroup}/cgroup.procs") if cgroup else None
+    for pid in (procs or "").split():
+        args = host_files.command_line(pid)
+        if args and settings_rules.from_command_line(args) is not None:
+            return host_files.descriptor_usage(pid)
+    return None
+
+
 async def sample_metrics():
     """Host CPU and memory, the emulator unit's CPU and memory (its cgroup),
     and Android's figures while a page wants them."""
@@ -265,6 +274,7 @@ async def sample_metrics():
                 }
                 METRICS["emulator"] = {
                     "settings": read_emulator_settings(cgroup),
+                    "descriptors": read_emulator_descriptors(cgroup),
                     "cpu": host_metrics.core_percent(usage, p_usage, now - p_now),
                     "memory": host_metrics.cgroup_memory_mb(read_file(f"{cgroup}/memory.current") if cgroup else None),
                 }

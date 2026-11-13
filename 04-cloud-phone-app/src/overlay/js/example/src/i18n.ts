@@ -112,6 +112,7 @@ const EN = {
   'Fréquence': 'Frequency',
   'Mémoire': 'Memory',
   'Émulateur': 'Emulator',
+  'Descripteurs Android': 'Android descriptors',
   '{cores} cœurs · {memory}': '{cores} cores · {memory}',
   'Android': 'Android',
   'Images/s du jeu': 'Game frames/s',

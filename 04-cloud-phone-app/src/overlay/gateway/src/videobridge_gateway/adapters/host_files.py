@@ -36,6 +36,24 @@ def command_line(pid):
         return None
 
 
+def descriptor_usage(pid):
+    """Only counts and limits, never descriptor targets or signaling data."""
+    if not str(pid).isdigit() or int(pid) <= 1:
+        return None
+    try:
+        with os.scandir(f"/proc/{pid}/fd") as entries:
+            opened = sum(1 for _ in entries)
+        text = read_file(f"/proc/{pid}/limits") or ""
+        for line in text.splitlines():
+            if line.startswith("Max open files"):
+                soft, hard = line.split()[3:5]
+                return {"open": opened, "soft": int(soft) if soft.isdigit() else None,
+                        "hard": int(hard) if hard.isdigit() else None}
+    except (OSError, ValueError):
+        pass
+    return None
+
+
 def exists(path):
     """True when path is set and the file is there (a request not yet taken)."""
     return bool(path) and os.path.exists(path)

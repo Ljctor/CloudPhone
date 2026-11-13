@@ -166,3 +166,12 @@ To give the other workload priority:
 `sudo systemctl edit cloudphone-emulator` → `[Service]` `CPUWeight=20`.
 
 Settings, upgrade, backup and uninstall: [`../docs/INSTALL.md`](../docs/INSTALL.md).
+
+## Descriptor limits
+
+`sudo scripts/set-process-limits.sh` installs the service limit drop-in and
+applies a soft limit of 2048 descriptors to the current emulator process without
+restarting Android. It verifies the executable and reads the limits back. The
+installer calls this script too. The hard ceiling stays at least 524288; it does
+not preallocate descriptors or memory. `scripts/verify.sh` checks both the
+configured and running soft limit.

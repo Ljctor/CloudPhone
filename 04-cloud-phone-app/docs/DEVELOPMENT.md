@@ -586,3 +586,22 @@ ping, and returning to a connected page without replacing its stream.
 The browser smoke test opens `CLOUDPHONE_URL` (default `http://127.0.0.1:8000/`; set it to the
 gateway's `LISTEN_ADDRESS` and `WEB_PORT`) and checks decoded video, spinner/status transitions, clean
 refresh, a rapid double refresh and console errors.
+
+### Abandoned native WebRTC participants
+
+The emulator's RTC v2 service can acknowledge an incoming `bye` without removing
+its participant. Cancelling its signaling reader is not native owner removal.
+An unanswered offer can therefore retain sockets, pipes and event-poll objects.
+
+`adapters/rtc_reaper.py` recovers only the existing, known GUID of an abandoned
+pre-answer connection. It replays bounded in-memory signaling into a short local
+aiortc peer, completes negotiation, closes that peer, then waits for the native
+`bye: disconnected` or terminal stream. It never allocates another participant,
+restarts Android or sends game inputs. An SDP RPC attempt forbids takeover;
+uncertain cleanup remains failed and owned for a later reset. Temporary peers
+are limited to two per event loop. HTTP reset may time out while shielded cleanup
+continues; the timeout must not report successful removal.
+
+Normal negotiated peers follow their existing ICE closure lifecycle. Gateway
+metrics expose emulator descriptor counts and limits in server information.
+Signaling payloads, credentials and participant identifiers are not diagnostics.
