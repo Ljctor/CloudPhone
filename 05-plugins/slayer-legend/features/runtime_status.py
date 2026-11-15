@@ -97,12 +97,14 @@ def runtime_status(ports, sources):
 def observation_sources(pipeline, producer):
     def capture():
         data = producer.telemetry()
-        return {'state': 'observing' if data.get('foreground') else 'waiting',
+        blind = data.get('blind_seconds') or 0
+        return {'state': 'error' if blind >= 10 or data.get('health') == 'error' else 'observing' if data.get('foreground') else 'waiting',
                 'activity': 'foreground capture' if data.get('foreground') else 'game not confirmed in foreground',
-                'at': data.get('at'), 'fresh_for': 10}
+                'at': data.get('at'), 'fresh_for': 10, 'health': data}
 
     def detector():
         scan = pipeline.scan_summary() or {}
+        metrics = pipeline.telemetry()
         overlays = set(scan.get('overlays') or ())
         unknown = scan.get('screen') in ('unknown', 'other') or 'panel' in overlays and not overlays - {'panel', 'better_weapon_toast'}
         tree = getattr(getattr(pipeline.registry, 'screens', None), 'TREE', {})
@@ -111,7 +113,10 @@ def observation_sources(pipeline, producer):
         return {'state': 'unknown' if unknown else 'observed' if scan else 'waiting', 'at': scan.get('at'),
                 'reason_t': {'template': 'Écran non reconnu', 'params': {}} if unknown else None,
                 'activity': ' + '.join(name(key) for key in [scan.get('screen', 'unknown'), *scan.get('overlays', [])]),
-                'fresh_for': 10}
+                'fresh_for': 10,
+                'health': {key: metrics.get(key) for key in
+                           ('detected', 'discarded', 'errors', 'detection_seconds',
+                            'detection_queued', 'age_seconds')}}
 
     def readers():
         metrics = pipeline.telemetry()
@@ -138,7 +143,8 @@ def feature_source(getter):
             'setup_checklist', 'supervised_verified', 'steps', 'verified_setup', 'activity',
             'reason', 'status', 'level', 'pending', 'stale', 'due', 'refresh_needed',
             'controls', 'checks', 'depends_on', 'refreshable', 'refresh_path', 'items', 'summary',
-            'due_count', 'unsupported_count', 'fresh_for', 'audit_at', 'last_checked', 'next_at') if key in data}
+            'due_count', 'unsupported_count', 'fresh_for', 'audit_at', 'last_checked', 'next_at',
+            'observation') if key in data}
         for key in ('target', 'target_revision'):
             if key in data:
                 answer[key] = data[key]

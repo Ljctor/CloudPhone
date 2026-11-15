@@ -637,3 +637,9 @@ python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_menu_
 
 # Entry observations wait for the Soul Weapon list to finish rendering.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_soul_weapon.py -q
+
+# Capture health retains provenance and exposes failures and in-flight work safely.
+python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_capture_health.py -q
+
+# Blind farming keeps independent read-only probes without granting gestures.
+python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_watchdog_blind_health.py -q

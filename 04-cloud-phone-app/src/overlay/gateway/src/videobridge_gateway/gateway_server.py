@@ -33,7 +33,7 @@ proto_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "proto")
 sys.path.insert(0, proto_dir)
 from .proto import emulator_controller_pb2 as ec
 from .proto import emulator_controller_pb2_grpc as ec_grpc
-from .plugins import load_plugins, plugin_stats
+from .plugins import CaptureError, load_plugins, plugin_stats
 from . import logs
 from .logs import log
 from .http import activity
@@ -496,9 +496,9 @@ def read_release(directory):
 
 
 async def read_screenshot():
-    """Android's screen as (width, height, RGB888 bytes), or None."""
+    """Android RGB pixels, or an address-free classified capture failure."""
     if not EMULATOR_CHANNEL:
-        return None
+        raise CaptureError("unavailable")
     stub = ec_grpc.EmulatorControllerStub(EMULATOR_CHANNEL)
     try:
         image = await stub.getScreenshot(
@@ -506,12 +506,13 @@ async def read_screenshot():
             metadata=get_emulator_metadata(),
             timeout=3,
         )
-    except grpc.RpcError as e:
-        logging.debug(f"No screenshot: {e!r}")
-        return None
+    except grpc.RpcError as error:
+        # Neither details() nor repr(error): both may reveal transport endpoints.
+        code = getattr(error.code(), "name", "UNKNOWN").lower()
+        raise CaptureError(code) from None
     width, height = image.format.width, image.format.height
     if not width or not height or len(image.image) < width * height * 3:
-        return None
+        raise CaptureError("invalid_frame")
     return width, height, image.image
 
 

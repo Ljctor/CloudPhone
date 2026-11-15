@@ -143,6 +143,18 @@ class Analysis:
         return {"detector": self.detector.stats(), "resources": self.resources.stats()}
 
 
+class CaptureError(RuntimeError):
+    """Transport failure with an allowlisted, address-free diagnostic code."""
+
+    CODES = frozenset({"deadline_exceeded", "unavailable", "resource_exhausted",
+                       "cancelled", "permission_denied", "unauthenticated",
+                       "invalid_argument", "internal", "unknown", "invalid_frame"})
+
+    def __init__(self, code):
+        self.code = code if code in self.CODES else "unknown"
+        super().__init__(self.code)
+
+
 class Screenshots:
     """One physical capture at a time, shared by all plugins.
 
@@ -155,8 +167,9 @@ class Screenshots:
     start, conservatively, rather than completion or analysis time.
     """
 
-    def __init__(self, capture, last_input=None):
+    def __init__(self, capture, last_input=None, timeout_seconds=5):
         self._capture = capture
+        self.timeout_seconds = timeout_seconds
         self._last_input = last_input
         self._input_mark = None
         self._generation = 0
@@ -167,6 +180,10 @@ class Screenshots:
         self._times = deque(maxlen=4)
         self.requests = self.cache_hits = self.joins = self.errors = self.completed = 0
         self.last_latency_seconds = None
+        self.attempts = self.succeeded = self.timeouts = 0
+        self.last_attempt_at = self.last_success_at = self.last_failure_at = None
+        self.last_error = self.last_failure_latency_seconds = None
+        self.current_error = self._outage_started = None
 
     def captured_at(self, shot):
         """Acquisition start (Unix seconds), never analysis completion time."""
@@ -185,6 +202,18 @@ class Screenshots:
     def _young(self, entry, now, max_age):
         return entry is not None and entry[1] == self._generation and now - entry[0] < max_age
 
+    async def _produce(self):
+        # Bound alternate producers too; drain cancellation before replacement.
+        return await asyncio.wait_for(self._capture(), timeout=self.timeout_seconds)
+
+    async def _result(self, task):
+        try:
+            return await asyncio.shield(task)
+        except (CaptureError, asyncio.TimeoutError):
+            # Preserve the screenshot API's unavailable-frame result. The done
+            # callback retains the producer's classified failure diagnostics.
+            return None
+
     async def get(self, plugin_id, max_age=0):
         self.requests += 1
         loop = asyncio.get_running_loop()
@@ -198,7 +227,7 @@ class Screenshots:
             if flight is not None:
                 usable = flight[1] == self._generation and (max_age == 0 or self._young(flight, now, max_age))
                 self.joins += 1
-                value = await asyncio.shield(flight[2])
+                value = await self._result(flight[2])
                 self._refresh_input()
                 if usable and flight[1] == self._generation:
                     return value
@@ -208,7 +237,9 @@ class Screenshots:
                 await asyncio.sleep(0)
                 continue
             started = time.time()
-            entry = (now, self._generation, loop.create_task(self._capture()))
+            self.attempts += 1
+            self.last_attempt_at = started
+            entry = (now, self._generation, loop.create_task(self._produce()))
             self._flight = entry
             self.counts[plugin_id] = self.counts.get(plugin_id, 0) + 1
 
@@ -219,15 +250,36 @@ class Screenshots:
                 self.completed += 1
                 if task.cancelled():
                     return
-                if task.exception() is not None or not task.result():
+                error = task.exception()
+                if error is not None or not task.result():
                     self.errors += 1
+                    self.last_failure_at = time.time()
+                    self.last_failure_latency_seconds = self.last_latency_seconds
+                    # Fixed categories: exception strings can contain credentials.
+                    self.last_error = ("timeout" if isinstance(error, asyncio.TimeoutError)
+                                       else error.code if isinstance(error, CaptureError)
+                                       else "capture_error" if error is not None else "empty_frame")
+                    if self.last_error in ("timeout", "deadline_exceeded"):
+                        self.timeouts += 1
+                    if self._outage_started is None:
+                        self._outage_started = loop.time()
+                    if self.current_error != self.last_error:
+                        logs.log("warning", "gateway", "Screenshot capture unavailable: {code}",
+                                 code=self.last_error)
+                    self.current_error = self.last_error
                     return
+                if self.current_error is not None:
+                    logs.log("normal", "gateway", "Screenshot capture recovered after {seconds} seconds",
+                             seconds=round(loop.time() - self._outage_started, 3))
+                    self.current_error = self._outage_started = None
+                self.succeeded += 1
+                self.last_success_at = time.time()
                 self._times.append((task.result(), started))
                 if self._last is None or self._last[0] <= entry[0]:
                     self._last = (entry[0], entry[1], task.result())
 
             entry[2].add_done_callback(done)
-            value = await asyncio.shield(entry[2])
+            value = await self._result(entry[2])
             self._refresh_input()
             if entry[1] == self._generation:
                 return value
@@ -236,6 +288,14 @@ class Screenshots:
     def stats(self):
         now = time.monotonic()
         return {"requests": self.requests, "completed": self.completed, "errors": self.errors,
+                "attempts": self.attempts, "succeeded": self.succeeded, "timeouts": self.timeouts,
+                "timeout_seconds": self.timeout_seconds, "last_error": self.last_error,
+                "current_error": self.current_error,
+                "outage_age_seconds": now - self._outage_started if self._outage_started is not None else None,
+                "last_attempt_at": self.last_attempt_at, "last_success_at": self.last_success_at,
+                "last_failure_at": self.last_failure_at,
+                "last_failure_latency_seconds": self.last_failure_latency_seconds,
+                "in_flight_age_seconds": now - self._flight[0] if self._flight else None,
                 "cache_hits": self.cache_hits, "joins": self.joins, "in_flight": self._flight is not None,
                 "last_latency_seconds": self.last_latency_seconds,
                 "last_age_seconds": now - self._last[0] if self._last else None,

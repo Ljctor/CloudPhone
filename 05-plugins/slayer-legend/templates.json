@@ -1,4 +1,5 @@
 {
+  "Sans observation fiable depuis {minutes} min ; {observation}": "No reliable observation for {minutes} min; {observation}",
   "Dernier échec du retour au combat : {why}": "Last return-to-battle failure: {why}",
   "Déclarer un bouton d’action interdit": "Mark a forbidden action button",
   "Pièces nécessaires": "Required pieces",

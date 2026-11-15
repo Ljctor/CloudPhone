@@ -10,6 +10,18 @@ spec.loader.exec_module(runtime)
 
 
 class RuntimeTests(unittest.TestCase):
+    def test_capture_success_timestamp_is_not_refreshed_by_failed_attempts(self):
+        health = {'foreground': True, 'at': 10, 'last_attempt_at': 100,
+                  'blind_seconds': 90, 'reason': 'capture_empty', 'consecutive_failures': 4}
+        producer = SimpleNamespace(telemetry=lambda: dict(health))
+        source = dict(runtime.observation_sources(None, producer))['capture']
+        row = source()
+        self.assertEqual(row['state'], 'error')
+        self.assertEqual(row['at'], 10)
+        self.assertEqual(row['health']['blind_seconds'], 90)
+        health.update(at=101, blind_seconds=0, reason=None, consecutive_failures=0)
+        self.assertEqual(source()['state'], 'observing')
+
     def test_navigation_reports_current_owner_failure(self):
         reason = {'template': 'panneau non reconnu', 'params': {}}
         row = runtime.navigation_source(lambda: {'mode': 'soul', 'target_revision': 'A', 'tone': 'error'},

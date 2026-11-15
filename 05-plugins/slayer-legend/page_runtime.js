@@ -16,7 +16,7 @@ const MODULES = [...PRIMARY, ...TECHNICAL];
 const MODES = {soul: 'Soul Farming', mpw18: 'Gear Farming', mpw4: 'Gold Farming',
   free: 'Jeu libre', agent: 'Agent mode', mine: 'Mine fermée'};
 const STATES = {
-  active: 'Actif', waiting: 'En attente', idle: 'Au repos', unknown: 'Non vérifié',
+  active: 'Actif', healthy: 'Observé', waiting: 'En attente', idle: 'Au repos', unknown: 'Non vérifié',
   error: 'Erreur', failed: 'Échec', blocked: 'Bloqué', selected: 'Mode sélectionné',
   rendered: 'Affiché', hidden: 'Masqué', observing: 'Observation', observed: 'Observé',
   running: 'En cours', queued: 'En file', pending: 'À vérifier', off: 'Désactivé',
@@ -30,6 +30,11 @@ const STATES = {
 const DESTINATIONS = {battle: 'Combat', soul_weapon: 'Soul Weapon', select_region: 'Select Region', stage_select: 'Select Region',
   battle_settings: 'Paramètres de combat', equipment_weapon: 'Armes',
   equipment_accessories: 'Accessoires', weapon_detail: 'Détail de l’arme', engraving: 'Gravure'};
+const HEALTH_REASONS = {capture_empty: 'Capture vide', capture_error: 'Erreur de capture',
+  probe_error: 'Sonde processus en erreur', publish_error: 'Publication en erreur',
+  process_probe_error: 'Sonde processus en erreur', focus_probe_error: 'Sonde premier plan en erreur',
+  capture: 'Capture', process_probe: 'Sonde processus', focus_probe: 'Sonde premier plan'};
+const duration = seconds => seconds < 60 ? `${Math.floor(seconds)} s` : `${Math.floor(seconds / 60)} min`;
 
 const DETAILS = {
   'overlay rendering': 'Rendu overlay', 'visible values': 'Valeurs affichées', 'mode annotation': 'Annotation du mode',
@@ -84,6 +89,11 @@ export default function runtime(api, {clientSources = {}} = {}) {
     ['Incomplet', 'Incomplete'], ['Vérification en cours', 'Checking'], ['Lancement en cours', 'Launching'],
     ['Démarrage', 'Starting'], ['Arrêt en cours', 'Stopping'], ['Arrêté', 'Stopped'], ['Relance en cours', 'Relaunching'],
     ['Accessoires', 'Accessories'], ['Détail de l’arme', 'Weapon details'],
+    ['Sans image depuis', 'No image for'], ['Dernière capture', 'Last capture'],
+    ['Tentatives', 'Attempts'], ['Réussites', 'Successes'], ['Échecs consécutifs', 'Consecutive failures'],
+    ['Historique observation', 'Observation history'], ['En attente depuis', 'In flight for'],
+    ['Sonde du processus', 'Process probe'], ['Présent', 'Running'], ['Absent', 'Absent'],
+    ...Object.entries(HEALTH_REASONS).map(([key, fr]) => [fr, key.replaceAll('_', ' ')]),
     ['{count} en cours', '{count} running'], ['{count} en file', '{count} queued'],
     ['{count} à actualiser', '{count} due'], ['{count} manquants', '{count} missing'],
     ...Object.entries(DETAILS).map(([en, fr]) => [fr, en]),
@@ -148,7 +158,10 @@ export default function runtime(api, {clientSources = {}} = {}) {
     const row = rowFor(id);
     if (!row) return '...';
     if (refreshing === id) return api.tr('Actualisation en cours');
-    return text(row.status_t) || stateText(row.state || row.result || (row.active ? 'active' : 'waiting'));
+    const parts = [text(row.status_t) || stateText(row.state || row.result || (row.active ? 'active' : 'waiting'))];
+    if (id === 'capture' && row.health?.blind_seconds >= 10)
+      parts.push(`${api.tr('Sans image depuis')} ${duration(row.health.blind_seconds)}`);
+    return parts.join(' · ');
   }
   function colour(id) {
     if (failed) return '#ff6b6b';
@@ -169,6 +182,21 @@ export default function runtime(api, {clientSources = {}} = {}) {
     if (!row) return '';
     const parts = [summary(id), text(row.reason_t || row.message_t) || (row.reason ? detail(row.reason) : '')];
     if (row.activity) parts.push(detail(row.activity));
+    if (row.health) {
+      const health = row.health;
+      if (health.reason && HEALTH_REASONS[health.reason]) parts.push(api.tr(HEALTH_REASONS[health.reason]));
+      if (health.transport_code) parts.push(`gRPC: ${health.transport_code}`);
+      if (health.last_success_at) parts.push(`${api.tr('Dernière capture')}: ${observationTimestamp(health.last_success_at, {seconds: true})}`);
+      if (health.attempts != null) parts.push(`${api.tr('Tentatives')}: ${health.attempts} · ${api.tr('Réussites')}: ${health.successes ?? health.captures ?? 0} · ${api.tr('Échecs consécutifs')}: ${health.consecutive_failures ?? 0}`);
+      if (health.in_flight) parts.push(`${api.tr(HEALTH_REASONS[health.in_flight.stage] || 'Capture')}: ${api.tr('En attente depuis')} ${duration(health.in_flight.age_seconds)}`);
+      if (health.health_transitions?.length) parts.push(`${api.tr('Historique observation')}:\n${health.health_transitions.map(event =>
+        `${observationTimestamp(event.at, {seconds: true})} · ${stateText(event.state)}${HEALTH_REASONS[event.reason] ? ` · ${api.tr(HEALTH_REASONS[event.reason])}` : ''}`).join('\n')}`);
+    }
+    if (row.observation) {
+      const observation = row.observation;
+      if (observation.blind_seconds >= 10) parts.push(`${api.tr('Sans image depuis')} ${duration(observation.blind_seconds)}`);
+      if (observation.process_probe_at) parts.push(`${api.tr('Sonde du processus')}: ${observationTimestamp(observation.process_probe_at, {seconds: true})} · ${api.tr(observation.process_running === true ? 'Présent' : observation.process_running === false ? 'Absent' : 'Non vérifié')}`);
+    }
     if (row.checks?.length) parts.push(`${api.tr('Contrôles')}: ${row.checks.map(detail).join(', ')}`);
     if (row.depends_on?.length) parts.push(`${api.tr('Interactions')}: ${row.depends_on.map(key =>
       api.tr(MODULES.find(([id]) => id === key)?.[1] || key)).join(', ')}`);

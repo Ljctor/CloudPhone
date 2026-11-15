@@ -203,3 +203,31 @@ sera à injecter directement lors de leur prochaine extraction.
 Les champs sans lecteur restent sans lecteur ; cette réorganisation ne remplace
 pas leur calibration. La validation de chaque demande reste suivie dans
 `SESSION-REQUESTS-AUDIT.md` et `TODO.md`.
+
+## Diagnostic des interruptions d'observation
+
+Les captures du serveur et le flux vidéo du navigateur sont distincts : une
+connexion WebRTC active ne prouve pas que les lecteurs reçoivent des images.
+`GET /api/v1/state?details=1` expose les compteurs de capture partagée : tentatives,
+succès, délais dépassés, catégorie d'erreur sans détail privé, dates du dernier
+succès et échec, durée de l'acquisition en cours. Une acquisition partagée a un
+délai de cinq secondes ; son annulation est drainée avant son remplacement pour
+préserver la sérialisation. Un transport qui ignore l'annulation reste identifiable
+par l'âge de son acquisition ; il ne déclenche pas une acquisition concurrente.
+
+`GET /api/v1/plugins/slayer-legend/runtime` expose séparément capture, détection,
+lecteurs et surveillance. La capture garde la durée sans image, les échecs
+consécutifs et ses seize dernières transitions de santé. Ses journaux ne décrivent
+que les transitions échec/reprise, avec des catégories fixes, sans exception brute.
+Les horodatages de succès ne sont jamais rafraîchis par une tentative échouée.
+Les options « État des modules → Modules techniques » montrent la durée sans
+image ; les détails de « Capture serveur » contiennent les dates, compteurs,
+étape en cours et transitions. La surveillance garde une sonde du processus
+indépendante des captures et des gestes, même pendant un blocage.
+
+Ces données distinguent absence d'image, détection périmée, erreur de lecture et
+configuration non vérifiée. Un processus présent ne prouve ni le farming ni la
+réussite du setup. Une perte d'observation n'autorise aucun geste supplémentaire,
+aucune relance aveugle ni redémarrage Android. Les journaux du service conservent
+les transitions après un redémarrage ; l'historique détaillé en mémoire repart
+avec le service.

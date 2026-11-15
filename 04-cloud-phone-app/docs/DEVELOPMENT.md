@@ -510,8 +510,22 @@ occupied until the function exits. These threads share Python's GIL; separation
 prevents executor queue contention and does not promise CPU parallelism.
 `GET /api/v1/state?details=1` includes shared `capture` counters (requests,
 completed, errors, cache hits, joins, in-flight state, last acquisition latency,
-age and validity) and `analysis` lane counters (running, waiting, completed,
-errors and last wait/run durations) under each plugin. Pools are joined and
+age and validity, attempts/successes/timeouts, last attempt/success/failure Unix
+timestamps, current in-flight age, failure duration and fixed failure categories
+without exception details). Transport failures retain safe gRPC status categories
+(such as `deadline_exceeded`, `unavailable` and `resource_exhausted`), with
+`invalid_frame` for malformed pixel data; gRPC deadline failures also increment
+the timeout count. Classified transport errors and producer timeouts still
+return `None` to screenshot callers, preserving unavailable-frame handling;
+unexpected producer errors propagate. `current_error` and `outage_age_seconds`
+clear after recovery; the last failure remains available separately. Error
+category changes and recovery with outage duration enter the existing gateway
+logs, without repeating a record for every failed frame. Shared capture producers have a five-second deadline
+(the gRPC transport also has its three-second deadline); cancellation drains
+before another producer starts. Counters distinguish a failed observation from
+a fresh successful capture. The response also includes `analysis` lane counters
+(running, waiting, completed, errors and last wait/run durations) under each
+plugin. Pools are joined and
 the capture producer cancelled during application cleanup. The plugin ports
 track background and reader tasks, cancelling and draining them on application
 shutdown before those pools close.

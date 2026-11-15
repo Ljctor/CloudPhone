@@ -6,10 +6,79 @@ import threading
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src/overlay/gateway/src"))
-from videobridge_gateway.plugins import Analysis, Screenshots
+from videobridge_gateway.plugins import Analysis, CaptureError, Screenshots
+from unittest.mock import patch
 
 
 class Runtime(unittest.IsolatedAsyncioTestCase):
+    async def test_failure_transition_logs_only_changes_and_recovery(self):
+        values = iter(["unavailable", "unavailable", "deadline_exceeded", None])
+        async def capture():
+            code = next(values)
+            if code:
+                raise CaptureError(code)
+            return (1, 1, b"rgb")
+        screenshots = Screenshots(capture)
+        with patch("videobridge_gateway.plugins.logs.log") as log:
+            for _ in range(3):
+                self.assertIsNone(await screenshots.get("one"))
+            self.assertEqual(screenshots.stats()["current_error"], "deadline_exceeded")
+            self.assertGreaterEqual(screenshots.stats()["outage_age_seconds"], 0)
+            self.assertEqual(log.call_count, 2)
+            self.assertIsNotNone(await screenshots.get("one"))
+            self.assertEqual(log.call_count, 3)
+            self.assertIn("recovered", log.call_args.args[2])
+        self.assertIsNone(screenshots.stats()["current_error"])
+        self.assertIsNone(screenshots.stats()["outage_age_seconds"])
+        self.assertEqual(screenshots.stats()["last_error"], "deadline_exceeded")
+
+    async def test_capture_timeout_is_shared_drained_and_recovers(self):
+        entered, drained = asyncio.Event(), asyncio.Event()
+        calls = 0
+        async def capture():
+            nonlocal calls
+            calls += 1
+            if calls > 1:
+                return (1, 1, b"rgb")
+            entered.set()
+            try:
+                await asyncio.Event().wait()
+            finally:
+                drained.set()
+        screenshots = Screenshots(capture, timeout_seconds=0.03)
+        first = asyncio.create_task(screenshots.get("one"))
+        await entered.wait()
+        second = asyncio.create_task(screenshots.get("two"))
+        await asyncio.sleep(0)
+        self.assertGreaterEqual(screenshots.stats()["in_flight_age_seconds"], 0)
+        results = await asyncio.gather(first, second, return_exceptions=True)
+        self.assertEqual(results, [None, None])
+        self.assertTrue(drained.is_set())
+        stats = screenshots.stats()
+        self.assertEqual((stats["attempts"], stats["errors"], stats["timeouts"]), (1, 1, 1))
+        self.assertEqual(stats["last_error"], "timeout")
+        self.assertIsNone(stats["in_flight_age_seconds"])
+        self.assertIsNotNone(stats["last_failure_at"])
+        self.assertGreater(stats["last_failure_latency_seconds"], 0)
+        self.assertEqual(await screenshots.get("one"), (1, 1, b"rgb"))
+        self.assertEqual(screenshots.stats()["succeeded"], 1)
+        self.assertIsNotNone(screenshots.stats()["last_success_at"])
+        await screenshots.close()
+
+    async def test_failure_diagnostics_never_include_exception_details(self):
+        async def capture():
+            raise ValueError("secret-value")
+        screenshots = Screenshots(capture)
+        with self.assertRaises(ValueError):
+            await screenshots.get("one")
+        self.assertEqual(screenshots.stats()["last_error"], "capture_error")
+        self.assertNotIn("secret-value", repr(screenshots.stats()))
+        async def empty():
+            return None
+        screenshots = Screenshots(empty)
+        self.assertIsNone(await screenshots.get("one"))
+        self.assertEqual(screenshots.stats()["last_error"], "empty_frame")
+
     async def test_zero_age_joins_and_cancelled_waiter_does_not_cancel_capture(self):
         entered, finish = asyncio.Event(), asyncio.Event()
         calls = 0

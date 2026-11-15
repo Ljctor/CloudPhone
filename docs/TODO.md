@@ -994,3 +994,13 @@ injected presentation failure, not the user's exact mobile background incident.
 - [ ] Verify interrupted launch followed by a changed farming target in live
   use: `4b67656` retains unfinished launch intent and checks startup screens on
   retry, but its cancellation/retry regression is not a new live launch trial.
+
+## Observation outage and emulator descriptors
+
+- [ ] Soak-test continuous server capture and mode verification across a long
+  idle session. Correlate capture attempts/errors, observation age, independent
+  process probes and emulator descriptor growth. A successful mode setup does
+  not establish that long-running observation or every descriptor leak is fixed.
+- [ ] Identify remaining native emulator WebRTC descriptor accumulation paths,
+  including interrupted SDP/ICE negotiation; preserve the 2048 soft limit and
+  never use blind Android restarts as capture recovery.

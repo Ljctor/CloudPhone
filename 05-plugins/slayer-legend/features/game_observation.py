@@ -495,10 +495,53 @@ class CaptureProducer:
         self.rules = pipeline.rules
         self.playing = False
         self.watcher = None
-        self.runtime = {"captures": 0, "foreground": False, "interval_seconds": None}
+        self.runtime = {
+            "captures": 0, "foreground": False, "interval_seconds": None,
+            "attempts": 0, "completed": 0, "successes": 0, "errors": 0, "empty": 0,
+            "consecutive_failures": 0, "health": "waiting", "reason": "not_started",
+            "started_at": self.clock.wall(), "last_attempt_at": None,
+            "last_completed_at": None, "last_success_at": None,
+            "last_error_at": None, "last_empty_at": None,
+            "transport_code": None,
+        }
+        self.in_flight = None
+        self.success_monotonic = None
+        self.blind_since = None
+        self.transitions = []
 
     def telemetry(self):
-        return dict(self.runtime)
+        now = self.clock.monotonic()
+        flight = self.in_flight
+        return {
+            **self.runtime,
+            "last_success_age_seconds": (
+                max(0, now - self.success_monotonic)
+                if self.success_monotonic is not None else None
+            ),
+            "blind_since_monotonic": self.blind_since,
+            "blind_seconds": max(0, now - self.blind_since) if self.blind_since is not None else 0,
+            "in_flight": ({**flight, "age_seconds": max(0, now - flight["since_monotonic"])}
+                          if flight else None),
+            "health_transitions": [dict(row) for row in self.transitions],
+        }
+
+    def stage(self, name):
+        self.in_flight = {"stage": name, "since_monotonic": self.clock.monotonic()}
+
+    def health(self, state, reason):
+        previous = self.runtime["health"]
+        changed = previous != state or self.runtime["reason"] != reason
+        self.runtime.update(health=state, reason=reason)
+        if changed:
+            self.transitions.append({"at": self.clock.wall(), "state": state, "reason": reason,
+                                     "transport_code": self.runtime.get("transport_code")})
+            del self.transitions[:-16]
+            # Fixed categories only: transport exceptions may contain private endpoints.
+            if state == "error" and previous != "error":
+                code = self.runtime.get("transport_code") or "none"
+                self.ports.log("warning", f"capture_health state=error reason={reason} transport={code}")
+            elif previous == "error" and state == "healthy":
+                self.ports.log("normal", "capture_health state=recovered reason=capture_success")
 
     async def watch(self):
         """One serial server capture producer, independent of browser activity."""
@@ -506,14 +549,21 @@ class CaptureProducer:
         probe_at = float("-inf")
         while True:
             interval = self.rules.PROCESS_EVERY
+            stage = None
             try:
                 enabled = getattr(self.ports, "enabled", lambda: True)()
                 if not enabled:
                     foreground = False
                     probe_at = float("-inf")
                 elif self.clock.monotonic() >= probe_at:
+                    stage = "process_probe"
+                    self.stage(stage)
                     running = await self.ports.running()
+                    if running:
+                        stage = "focus_probe"
+                        self.stage(stage)
                     foreground = bool(running and await self.ports.focused())
+                    self.in_flight = None
                     probe_at = self.clock.monotonic() + (
                         OBSERVE_PROBE if foreground else self.rules.PROCESS_EVERY
                     )
@@ -525,23 +575,61 @@ class CaptureProducer:
                 )
                 self.runtime["foreground"] = foreground
                 if enabled and foreground:
+                    if self.blind_since is None:
+                        self.blind_since = self.clock.monotonic()
                     interval = OBSERVE_ACTIVE if self.playing else OBSERVE_STABLE
+                    stage = "capture"
+                    self.stage(stage)
+                    self.runtime["attempts"] += 1
+                    self.runtime["transport_code"] = None
+                    self.runtime["last_attempt_at"] = self.clock.wall()
                     began = time.perf_counter()
-                    shot = await self.ports.capture(max_age=0)
-                    self.runtime["capture_seconds"] = time.perf_counter() - began
+                    try:
+                        shot = await self.ports.capture(max_age=0)
+                    finally:
+                        self.runtime["capture_seconds"] = time.perf_counter() - began
+                    self.runtime["completed"] += 1
+                    self.runtime["last_completed_at"] = self.clock.wall()
+                    self.in_flight = None
+                    stage = "publish"
                     if shot:
                         self.runtime["captures"] += 1
+                        self.runtime["successes"] += 1
+                        self.runtime["consecutive_failures"] = 0
+                        self.runtime["last_success_at"] = self.clock.wall()
+                        self.success_monotonic = self.clock.monotonic()
+                        self.blind_since = self.success_monotonic
+                        self.health("healthy", "capture_success")
                         stamp = self.pipeline.observed(shot)
                         self.runtime["at"] = stamp[0] if stamp is not None else None
-                        # New ports already publish through the capture hook.
-                        # Older ports enter the same coalescing path here.
                         if not hasattr(self.ports, "on_capture"):
                             self.pipeline.saw(shot)
+                    else:
+                        self.runtime["empty"] += 1
+                        self.runtime["last_empty_at"] = self.clock.wall()
+                        self.runtime["consecutive_failures"] += 1
+                        self.health("error", "capture_empty")
+                else:
+                    self.blind_since = None
+                    self.health("waiting", "disabled" if not enabled else "not_foreground")
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
                 self.pipeline.runtime["errors"] += 1
-                self.ports.log("warning", f"Game observer failed: {exc!r}")
+                self.runtime["errors"] += 1
+                self.runtime["last_error_at"] = self.clock.wall()
+                self.runtime["consecutive_failures"] += 1
+                if stage == "capture":
+                    self.runtime["completed"] += 1
+                    self.runtime["last_completed_at"] = self.clock.wall()
+                    code = getattr(exc, "code", None)
+                    self.runtime["transport_code"] = code if isinstance(code, str) and code in (
+                        "deadline_exceeded", "unavailable", "resource_exhausted", "cancelled",
+                        "permission_denied", "unauthenticated", "invalid_argument", "internal",
+                        "unknown", "invalid_frame") else "timeout" if isinstance(exc, asyncio.TimeoutError) else "unknown"
+                self.health("error", {"capture": "capture_error", "publish": "publish_error"}.get(stage, "probe_error"))
+            finally:
+                self.in_flight = None
             self.runtime["interval_seconds"] = interval
             await self.clock.sleep(interval)
 

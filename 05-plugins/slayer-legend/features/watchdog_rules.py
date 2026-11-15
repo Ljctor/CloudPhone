@@ -483,6 +483,8 @@ def judge(seen, profile, numeral_of, last_input, resumed, memory, now, after_mod
     if seen["adb"] and seen.get("running") and seen.get("focused") and not seen.get("crash") \
             and not seen.get("anr") \
             and seen.get("screen") is None:
+        if seen.get("setup_failure"):
+            return "setup_check_failed", SYMPTOMS["setup_check_failed"], {"what": seen["setup_failure"]}, memory
         return "unknown", "pas de vérification (pas de capture d’écran)", {}, memory
     menu_since, memory["menu_since"] = memory["menu_since"], None
     if not seen["adb"]:

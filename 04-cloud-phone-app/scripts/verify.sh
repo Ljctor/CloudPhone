@@ -128,7 +128,7 @@ gateway_command_lifecycle() {
 import asyncio
 from unittest.mock import patch
 from videobridge_gateway.adapters import adb
-from videobridge_gateway.plugins import Analysis, PluginContext, Screenshots
+from videobridge_gateway.plugins import Analysis, CaptureError, PluginContext, Screenshots
 
 assert callable(PluginContext.screenshot_time)
 assert callable(PluginContext.invalidate_screenshots)
@@ -138,6 +138,24 @@ assert callable(Analysis.close)
 assert callable(Screenshots.stats)
 
 async def check():
+    async def stalled():
+        await asyncio.Event().wait()
+    bounded = Screenshots(stalled, timeout_seconds=0.01)
+    assert await bounded.get("verify") is None
+    stats = bounded.stats()
+    assert stats["attempts"] == stats["errors"] == stats["timeouts"] == 1
+    assert stats["last_error"] == "timeout" and stats["last_failure_at"] is not None
+    assert stats["in_flight_age_seconds"] is None
+    await bounded.close()
+    async def unavailable():
+        raise CaptureError("unavailable")
+    failed = Screenshots(unavailable)
+    assert await failed.get("verify") is None
+    assert failed.stats()["last_error"] == "unavailable"
+    assert failed.stats()["current_error"] == "unavailable"
+    assert failed.stats()["outage_age_seconds"] >= 0
+    assert str(CaptureError("unrecognized private details")) == "unknown"
+    await failed.close()
     capture_started, capture_finish = asyncio.Event(), asyncio.Event()
     async def capture():
         capture_started.set()

@@ -70,3 +70,19 @@ assert.equal(refreshResources.disabled(), false);
 await refreshResources.run();
 assert.deepEqual(requests[1], {path: '/resource-refresh/request', body: {}}, 'resource refresh only queues the existing guarded actor');
 concise.dispose();
+
+const captureHealth = runtime({...api, get: async () => ({modules: [{id: 'capture', state: 'error',
+  at: 100, health: {blind_seconds: 16920, reason: 'capture_empty', attempts: 99, successes: 2,
+    consecutive_failures: 97, last_success_at: 100,
+    in_flight: {stage: 'capture', age_seconds: 4},
+    health_transitions: [{at: 101, state: 'error', reason: 'capture_empty'}]}}]})});
+const capture = captureHealth.options.find(x => x.label === 'Capture serveur');
+capture.value();
+await new Promise(resolve => setImmediate(resolve));
+assert.equal(capture.value(), 'Erreur · Sans image depuis 282 min');
+assert.equal(capture.color(), '#ff6b6b');
+assert.match(capture.title(), /Capture vide/);
+assert.match(capture.title(), /Tentatives: 99/);
+assert.match(capture.title(), /Historique observation/);
+assert.match(capture.title(), /En attente depuis 4 s/);
+captureHealth.dispose();

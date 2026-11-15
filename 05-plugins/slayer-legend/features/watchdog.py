@@ -110,7 +110,9 @@ def watchdog(ports, screens, stage, rules, numeral_of, modes, mines, launches, l
               "observed_input": None, "menu_confirm_at": None,
               "notice_wall": None, "notice_attempt": None, "notice_mode": None, "observed": None,
               "critical_observation": None, "entry_mode": None, "entry_since": None,
-              "setup_failure": None, "verification_since": None}
+              "setup_failure": None, "verification_since": None,
+              "process_probe_at": None, "process_running": None,
+              "blind_since": None, "last_reliable_at": None, "last_reliable_mono": None}
     notice_lock = asyncio.Lock()
     setup_listeners = []
 
@@ -166,6 +168,8 @@ def watchdog(ports, screens, stage, rules, numeral_of, modes, mines, launches, l
             return None
         if status["entry_mode"] != name or status["entry_since"] is None:
             status["entry_mode"], status["entry_since"] = name, ports.clock.monotonic()
+            if status["blind_since"] is None:
+                status["blind_since"] = ports.clock.monotonic()
         return ports.clock.monotonic() - status["entry_since"]
 
     def reminder_wanted():
@@ -199,18 +203,31 @@ def watchdog(ports, screens, stage, rules, numeral_of, modes, mines, launches, l
                 # Entry can itself wait for a long operation. Read-only
                 # process checks remain independent of its lease and gestures.
                 if (name in FARMED and name == status["mode"] and ports.enabled()
-                        and modes["state"]().get("state") == "moving"
-                        and not status["critical_observation"]):
+                        and (modes["state"]().get("state") == "moving" or status["repairing"]
+                             or status["blind_since"] is not None or status["critical_observation"])
+                        and not modes["state"]().get("hold")
+                        and not rules.paused(name, (ports.last_input() or {}).get("monotonic"),
+                                             ports.clock.monotonic(), False)):
                     running = await ports.running()
+                    status["process_probe_at"] = ports.clock.wall()
+                    status["process_running"] = running
                     if running is not True:
                         symptom = "not_running" if running is False else "adb_missing"
                         status["critical_observation"] = ports.t(rules.SYMPTOMS[symptom])
+                    elif status["critical_observation"] in (ports.t(rules.SYMPTOMS["not_running"]),
+                                                              ports.t(rules.SYMPTOMS["adb_missing"])):
+                        # A live process does not verify the game or setup.
+                        status["critical_observation"] = None
                 if reminder_wanted():
                     observation = ((active_policy_block() or {}).get("text_t") or status["critical_observation"]
                                    or status["observed"] or status["text"])
                     elapsed = entry_elapsed()
                     if elapsed is not None and elapsed >= rules.REMIND_EVERY and not status["critical_observation"]:
                         observation = ports.t("Configuration du mode non vérifiée après {seconds} s", seconds=int(elapsed))
+                    if status["blind_since"] is not None:
+                        observation = ports.t("Sans observation fiable depuis {minutes} min ; {observation}",
+                                              observation=observation,
+                                              minutes=int(max(0, ports.clock.monotonic() - status["blind_since"]) // 60))
                     reason = ports.t("Dernière observation : {observation} ; reprise non vérifiée", observation=observation)
                     await send_notice(ports.english(rules.blocked_notice(mode_now(), reason)), periodic=True)
             except asyncio.CancelledError:
@@ -648,6 +665,11 @@ def watchdog(ports, screens, stage, rules, numeral_of, modes, mines, launches, l
                 memory = {**memory, "streak": 0, "since_repair": 0, "menu_since": None}
             status["last_input"] = copy.deepcopy(last)
         if name != status["mode"]:
+            status["blind_since"] = None
+            status["last_reliable_mono"] = None
+            status["last_reliable_at"] = None
+            status["process_probe_at"] = None
+            status["process_running"] = None
             status["critical_observation"] = None
             status["setup_failure"] = None
             status["verification_since"] = None
@@ -689,7 +711,19 @@ def watchdog(ports, screens, stage, rules, numeral_of, modes, mines, launches, l
             return False
         stamp = last["monotonic"] if last else None
         fresh_input = stamp is not None and stamp != status["observed_input"]
+        # Start timing before capture: a blocked capture is itself blindness.
+        if status["blind_since"] is None:
+            status["blind_since"] = status["last_reliable_mono"] if status["last_reliable_mono"] is not None else now
         seen = await look(max_age=0 if fresh_input or confirming_menu else rules.MAX_AGE)
+        status["process_probe_at"] = ports.clock.wall()
+        status["process_running"] = seen["running"] if seen["adb"] else None
+        if seen.get("screen") is None:
+            if status["blind_since"] is None:
+                status["blind_since"] = now
+        else:
+            status["blind_since"] = None
+            status["last_reliable_at"] = ports.clock.wall()
+            status["last_reliable_mono"] = now
         if seen.get("screen") is not None:
             status["observed_input"] = stamp
         if seen["screen"] == "menu" and name in FARMED:
@@ -745,6 +779,9 @@ def watchdog(ports, screens, stage, rules, numeral_of, modes, mines, launches, l
                    "act": {kind: farming["switches"]()[switch] == "real" for kind, switch in FARMING.items()}
                    if farming else {}, "available": available, "jitter": random.uniform(-1.0, 1.0),
                    "mode": name}
+        if seen["screen"] is None and symptom == "setup_check_failed":
+            # Missing frames expose the failure, but grant no new repair.
+            context["available"] = tuple(kind for kind in available if kind != "loadout")
         if farming:
             context["act"]["loadout"] = (farming.get("soul_weapon_switch", lambda: "off")() == "real"
                                              and farming.get("engraving_switch", lambda: "off")() == "real")
@@ -935,6 +972,11 @@ def watchdog(ports, screens, stage, rules, numeral_of, modes, mines, launches, l
                 "repairing": status["repairing"], "intention": status["intention"],
                 "counters": rules.counters(memory, wall), "lease": held,
                 "profile": profile(),
+                "observation": {"blind_seconds": (max(0, ports.clock.monotonic() - status["blind_since"])
+                                                    if status["blind_since"] is not None else 0),
+                                "last_reliable_at": status["last_reliable_at"],
+                                "process_probe_at": status["process_probe_at"],
+                                "process_running": status["process_running"]},
                 "execution_blocker_t": copy.deepcopy((active_policy_block() or {}).get("text_t")),
                 "execution_blocker_kind": (active_policy_block() or {}).get("kind")}
 
