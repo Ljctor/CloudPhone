@@ -405,6 +405,20 @@ def soul_weapon(ports, screens, reader, rules, table, helpers, engraving=None):
         shot = await open_screen(recovered, {"id": target_id, "variant": variant})
         memory = rules.fresh_memory(status["direction"])
         view = await ports.analyse(view_of, shot)
+        def readable_entry(image):
+            candidate = view_of(image)
+            ready = (candidate.get('selected') and (candidate.get('rows')
+                     or candidate['selected'] == target and
+                     (candidate.get('tag') == 'Unequip' or candidate.get('badge') is True)))
+            return candidate if candidate.get('open') and ready else None
+        if (not view.get('selected') or not view.get('rows')) and not (
+                view.get('selected') == target and (view.get('tag') == 'Unequip' or view.get('badge') is True)):
+            # The title appears before the list/card finishes painting.
+            # Observe bounded fresh frames before declaring it unreadable.
+            shot, settled_entry = await wait_for(readable_entry, most=rules.LIST_WAIT_MOST)
+            require_current_observation()
+            if settled_entry:
+                view = settled_entry
         def equipment_proof_current(seen):
             # Five-minute engraving refreshes do not invalidate equipment
             # proof. When its selected cell is outside the list viewport,

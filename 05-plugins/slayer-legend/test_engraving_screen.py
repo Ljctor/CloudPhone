@@ -59,6 +59,24 @@ def resized(shot, width, height):
 
 
 class NativeSizes(unittest.TestCase):
+    def test_reviewed_purple_j_preserves_shape_level_and_lock(self):
+        original = fixtures.screen("eg_purple_locked_j_56")
+        for width, height in [(480, 1040), (720, 1560)]:
+            native = resized(original, width, height)
+            card = es.cards(native, TABLE["shapes"])[1]
+            self.assertEqual(card, {"index": 1, "shape": "J", "rotation": 0,
+                "cells": [(0, 1), (1, 1), (2, 0), (2, 1)], "level": 56,
+                "locked": True, "placed": False, "kind": "atk", "bright": False})
+        unread = es.cards(resized(original, 360, 780), TABLE["shapes"])[1]
+        self.assertIsNone(unread["shape"])
+        self.assertIsNone(unread["level"])
+        self.assertIsNone(unread["locked"])
+        damaged = blank(original, (215, 632, 231, 646))
+        self.assertIsNone(es.locked(damaged, 1))
+        damaged = blank(original, (196, 688, 216, 696))
+        self.assertIsNone(es.level(damaged, 1))
+
+
     def test_real_level_fifty_with_wide_zero(self):
         original = fixtures.screen("eg_level_50")
         ink = es._digits_ink(original, 1)

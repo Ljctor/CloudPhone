@@ -125,6 +125,10 @@ DIGIT_VARIANTS[7].append(tuple(tuple(ch == "#" for ch in row) for row in
 DIGIT_VARIANTS[0].append(tuple(tuple(ch == "#" for ch in row) for row in
     [".####", "##..#", "##..#", "##..#", "##..#", "##..#", "##..#", ".####"]))
 
+# Reviewed purple Lv.56 card: the neutral-text six has a wide bowl.
+DIGIT_VARIANTS[6].append(tuple(tuple(ch == "#" for ch in row) for row in
+    ["..###", ".##..", ".#...", "#####", "##..#", "##...", "##..#", ".####"]))
+
 # The padlock, locked, as each card's place renders it (white pixels, x 52
 # to 67 and y 1 to 13 from the card's top left; the places differ by a
 # pixel's phase: one leg can look short). Open padlocks have their own
@@ -305,7 +309,12 @@ def crystals(shot, index):
             seen.add((x, y))
             group.append((x, y))
             todo.extend((x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if (x + dx, y + dy) in bright)
-        if len(group) >= 4:
+        # Purple locked facets have only three pixels above the same
+        # brightness floor. Require their reviewed purple colour, so the
+        # separate three-pixel blue J fragment remains excluded.
+        purple = all(r > g + 5 and b > g + 5 and abs(r - b) <= 3
+                     for r, g, b in (_pixel(shot, x, y) for x, y in group))
+        if len(group) >= 4 or (len(group) == 3 and purple):
             groups.append((sum(x for x, _ in group) / len(group), sum(y for _, y in group) / len(group)))
     merged = []
     for cx, cy in groups:
@@ -409,10 +418,11 @@ def _scaled(glyph, cols=5):
 def level(shot, index):
     """The card's level, None when a digit does not read."""
     # Crystals behind the dim Lv text can add coloured pixels to a digit.
-    # Read the original mask first, then isolate the neutral text if it fails;
+    # Read neutral text first: coloured purple pixels can turn a six
+    # into a plausible zero. Fall back to the original mask if it fails;
     # both paths retain the same digit distance and ambiguity thresholds.
-    original = _level_from_ink(_digits_ink(shot, index))
-    return original if original is not None else _level_from_ink(_digits_ink(shot, index, neutral=True))
+    neutral = _level_from_ink(_digits_ink(shot, index, neutral=True))
+    return neutral if neutral is not None else _level_from_ink(_digits_ink(shot, index))
 
 
 def _level_from_ink(ink):

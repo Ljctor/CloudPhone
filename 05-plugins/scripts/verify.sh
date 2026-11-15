@@ -634,3 +634,6 @@ python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_soul_
 
 # Re-entry from Accessories follows its known Weapon tab before the guarded close.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_menu_recovery.py -q
+
+# Entry observations wait for the Soul Weapon list to finish rendering.
+python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_soul_weapon.py -q
