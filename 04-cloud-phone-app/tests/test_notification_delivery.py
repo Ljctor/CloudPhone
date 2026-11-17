@@ -51,7 +51,7 @@ class DeliveryTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_quota_is_shared_and_survives_restart(self):
         self.result = {'status': 429, 'retry_after': 3600}
-        self.assertFalse(await self.submit())
+        self.assertTrue(await self.submit(), 'a queued alert is accepted, not a failed delivery')
         deadline = self.delivery.next_at
         self.assertGreaterEqual(deadline, self.now + 3600)
         await asyncio.gather(*(self.submit('other ' + str(i)) for i in range(50)))
@@ -74,7 +74,7 @@ class DeliveryTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_dedup_and_permanent_errors(self):
         self.assertTrue(await self.submit())
-        self.assertFalse(await self.submit())
+        self.assertTrue(await self.submit(), 'already on the phone: accepted, never resubmitted')
         self.assertEqual(len(self.calls), 1)
         await self.submit('next')
         self.now += 60
@@ -106,6 +106,23 @@ class DeliveryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.calls[-1][1]['Title'], 'plugin')
         self.assertEqual(len(self.delivery.pending), 1)
         self.assertNotIn('Actions', self.calls[-1][1])
+
+
+    async def test_a_caller_that_resubmits_cannot_defeat_the_dedup(self):
+        """The watchdog used to read queued or deduplicated as a transport
+        failure and resubmit every 30 s; the growing coalescing count then
+        changed the delivered text and the phone heard one incident again
+        and again. Accepting the resubmit keeps the delivered text stable."""
+        self.assertTrue(await self.submit())
+        for _ in range(5):
+            self.now += 30
+            self.assertTrue(await self.submit(), 'accepted: the worker owns the delivery')
+        self.assertEqual(len(self.calls), 1, 'no repeated phone alert for one identical text')
+        self.now += 1800
+        self.assertTrue(await self.submit(), 'past the dedup window: the incident is said again')
+        self.assertEqual(len(self.calls), 2)
+        self.assertNotIn('notifications regroupées', self.calls[-1][0],
+                         'no resubmit, no artificial grouping count')
 
 
 if __name__ == '__main__':

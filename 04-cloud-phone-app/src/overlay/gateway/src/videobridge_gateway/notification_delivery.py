@@ -52,26 +52,35 @@ class NotificationDelivery:
         return max(self.next_at, self.day_started + 86400 if self.sent_today >= self.DAILY_LIMIT else 0)
 
     async def submit(self, url, text, headers):
+        """Accepts the alert for the user's phone and answers True: delivered
+        now, queued (the worker owns its retries and its quota backoff), or
+        already delivered within the dedup window. Callers must not resubmit
+        on False-looking outcomes: a queued or repeated message is in this
+        queue's hands, and a caller that re-accepts it every few seconds
+        inflates the coalescing count, which changes the delivered text and
+        defeats the dedup, so the phone hears the same incident again and
+        again."""
         # Group messages by destination, title and text; changing action tokens
         # must not turn a repeated incident into a new phone notification.
         key = hashlib.sha256((url + '\0' + headers.get('Title', '') + '\0' + text).encode()).hexdigest()
         async with self.lock:
             now = self.clock()
             if key in self.recent and now - self.recent[key] < self.DEDUP_SECONDS:
-                return False
+                return True
             if key in self.pending:
                 self.pending[key]['repeats'] += 1
-                return False
+                return True
             if len(self.pending) >= self.MAX_PENDING:
                 # Retain the newest representative, not an unbounded backlog.
                 self.pending.popitem(last=False)
             self.pending[key] = {'url': url, 'text': text, 'headers': dict(headers), 'repeats': 1}
             if now < self.due():
                 self.pending[key]['headers'].pop('Actions', None)
-            sent = await self.flush() if now >= self.due() else False
+            else:
+                await self.flush()
             if self.pending and (self.worker is None or self.worker.done()):
                 self.worker = asyncio.create_task(self.run())
-            return sent
+            return True
 
     async def flush(self):
         """Called under lock; send at most one request for the current batch."""

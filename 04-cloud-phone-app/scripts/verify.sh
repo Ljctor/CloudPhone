@@ -223,8 +223,10 @@ async def check():
     delivery = NotificationDelivery(transport, clock=lambda: 100000,
                                     save=lambda state: saved.update(state))
     try:
-        await delivery.submit("https://example.invalid/verify", "offline", {"Title": "verify"})
-        await delivery.submit("https://example.invalid/verify", "offline", {"Title": "verify"})
+        assert await delivery.submit("https://example.invalid/verify", "offline", {"Title": "verify"}), \
+            "a queued alert is accepted, never a failed delivery"
+        assert await delivery.submit("https://example.invalid/verify", "offline", {"Title": "verify"}), \
+            "a caller that resubmits cannot turn the queue into a retry loop"
         assert len(calls) == 1 and len(delivery.pending) == 1
         assert saved["next_at"] >= 103600
         assert NotificationDelivery(transport, clock=lambda: 100000, restored=saved).due() >= 103600
