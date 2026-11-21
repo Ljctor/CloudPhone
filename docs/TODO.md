@@ -12,6 +12,20 @@
 
 ## Active acceptance checklist
 
+### Waiting on the user (2026-11-21)
+
+- [ ] Bond of Friendship in Battle settings (new in game 700.0.6): needs a
+  real capture of Battle settings showing it and the wanted value per mode.
+  Nothing is tapped there until then (no gesture on a screen never seen).
+
+### Robustness batch (2026-11-21, `3215403`)
+
+- [x] Close an ordinary weapon card left open (Enhance with a cube cost) by
+  its red X; verified in production (back to battle, complete setup).
+- [x] Held touches count as input for their whole length; 8 s pause.
+- [ ] Observe the stuck-farming restart (10 min, at most every 30 min) in
+  production; it has not triggered yet.
+
 This list tracks requested outcomes, not the number of patches or captures.
 An unchecked item stays open until its whole user-visible path is verified.
 Implementation, automated tests, deployment and in-game verification are
