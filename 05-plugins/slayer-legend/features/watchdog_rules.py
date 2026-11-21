@@ -133,7 +133,7 @@ def t(template, **params):
 EVERY = 15
 MAX_AGE = 10
 # A user input (touch, key) pauses the watchdog this long (seconds).
-PAUSE_AFTER_INPUT = 5
+PAUSE_AFTER_INPUT = 8
 
 
 def input_wake_delay(now, regular_at, resume_at=None):
@@ -869,6 +869,38 @@ def bar_look(kept, value, now):
         kept = {**kept, "still": kept["still"] + 1, "unreadable_since": None}
     stalled = now - kept["since"] if kept["still"] >= STALL_LOOKS else None
     return kept, stalled
+
+
+# The stuck-farming fallback (the user's order, 2026-11-21): a farming mode
+# not healthy for STUCK_RESTART seconds of the plugin's own looks (no user
+# input, no repair under way counted against it) is restarted: the game
+# stopped and launched again, then the mode set up by its own path. At most
+# once per STUCK_RESTART_EVERY seconds, so a game that cannot farm after a
+# restart is not restarted in a loop.
+STUCK_RESTART = 10 * 60
+STUCK_RESTART_EVERY = 30 * 60
+
+
+def stuck_fresh():
+    return {"since": None, "restarted_at": None}
+
+
+def stuck_look(kept, healthy, now, playing=False):
+    """(kept, restart): one farming look. healthy: the look found the
+    mode's battle or parking (symptom None or a pause/uncertain look that
+    says nothing); playing: the user played since the last look (the
+    count starts over: the user may be the one in a menu). restart: the
+    mode has not been healthy for STUCK_RESTART seconds and no restart
+    happened in the last STUCK_RESTART_EVERY seconds."""
+    if healthy or playing:
+        return {**kept, "since": None}, False
+    since = now if kept["since"] is None else kept["since"]
+    kept = {**kept, "since": since}
+    last = kept["restarted_at"]
+    due = now - since >= STUCK_RESTART and (last is None or now - last >= STUCK_RESTART_EVERY)
+    if due:
+        kept = {**kept, "since": None, "restarted_at": now}
+    return kept, due
 
 
 def bar_unverified(kept, now):

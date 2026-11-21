@@ -6,7 +6,7 @@
 // overlay applies: overlay(), only the mode and timer (or "défaut")
 // on the game, top left; explanations stay in notifications and options. In the
 // colour of the gateway's tone: white when reached, blue during input
-// and the rolling 5 s pause, orange while returning, red when blocked.
+// and the rolling 8 s pause after it, orange while returning, red when blocked.
 // The timer or "défaut" is green only when stable. A touch on the game asks the tone
 // again at once, and every 2 s while it holds. While a
 // switch is on hold, the État row says so with « Jeu libre » and
@@ -29,7 +29,7 @@ const MODE_NAMES = { mpw18: 'Gear Farming', mpw4: 'Gold Farming', soul: 'Soul Fa
 // The overlay's colour per tone (GET /mode).
 const TONES = { ok: '#ffffff', hold: '#409cff', error: '#ff4040', setup: '#ffa31a' };
 const TIMER_COLOUR = '#4be04b';
-const INPUT_PAUSE_MS = 5000;
+const INPUT_PAUSE_MS = 8000;
 const CHECKS = [
   ['configuration', 'Configuration applicable'], ['game', 'Jeu disponible'], ['stage', 'Stage cible'],
   ['preset', 'Préréglage de combat'], ['soul_weapon_equipped', 'Soul Weapon équipée'],
@@ -129,11 +129,21 @@ export default function modeFeature(api, { known, watchdog, stage }) {
     farm.timer = window.setTimeout(askMode, farm.answer?.intention || farm.answer?.tone !== 'ok' || farm.inputUntil > Date.now() ? 1000 : 10000);
   };
   // A touch on the game: the gateway holds its taps from now, ask its tone.
-  const untap = api.onTap?.(() => {
-    farm.inputUntil = Date.now() + INPUT_PAUSE_MS;
+  // Blue from the finger going down, for as long as it is held (a long press
+  // on a game button is input too), then INPUT_PAUSE_MS after it lifts.
+  const touched = () => {
+    farm.inputUntil = farm.pressing ? Infinity : Date.now() + INPUT_PAUSE_MS;
     api.refresh();
     window.clearTimeout(farm.timer);
     farm.timer = window.setTimeout(askMode, 300);
+  };
+  const unpress = api.onPress?.((down) => {
+    farm.pressing = Boolean(down);
+    touched();
+  });
+  const untap = api.onTap?.(() => {
+    farm.pressing = false;
+    touched();
   });
   const sendMode = async () => {
     farm.sending += 1;
@@ -361,6 +371,7 @@ export default function modeFeature(api, { known, watchdog, stage }) {
     dispose: () => {
       loadouts.dispose();
       untap?.();
+      unpress?.();
       window.clearTimeout(farm.timer);
     },
   };

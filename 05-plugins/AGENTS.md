@@ -28,10 +28,18 @@ Rules:
   user: Slayer Legend's watchdog relaunches the game while the selected
   mode is mpw18 or mpw4 farming or the Closed Mine (backing off after each
   failure: 1, 2, 4, 8, 16, then 30 minutes between attempts; never in free
-  play or during a mode's entry, 5 s after a user input at the
+  play or during a mode's entry, 8 s after a user input at the
   earliest, under the shared lease). In the mine the relaunch is followed
   by the mine's own way back in (below). No launch
-  ever kills the app (`am start` without `-S`, no force-stop). On Android's
+  ever kills the app (`am start` without `-S`, no force-stop), with one
+  exception, asked by the user (2026-11-21): the stuck-farming fallback.
+  When a farming mode (mpw18, mpw4, Soul Farming) has not been healthy
+  (its battle or Soul Weapon parking) for 10 minutes of the watchdog's own
+  looks, with no user input in that time, the watchdog stops the game
+  (`am force-stop`, under its lease, deferred while the user plays or
+  another holder has the lease), launches it again by the normal launch,
+  and the mode sets itself up again; at most once per 30 minutes, one
+  alert each time. On Android's
   "isn't responding" dialog the watchdog taps only "Wait", once, then
   alerts: never its "Close app", which kills the game.
 - What Slayer Legend's plugin taps by itself: this list is exhaustive.
@@ -56,8 +64,10 @@ Rules:
       exactly one is listed and the launch's own tap opened the chooser.
     - "Press here to finish Power Saving Mode": held 4 s, at most 3 times.
   - Watchdog:
-    - After the last game input, wait at least five seconds before farming
-      menu recovery. Only Latent Power and Character Growth/Promotion with
+    - After the last game input, wait at least eight seconds before farming
+      menu recovery. A finger held on the screen is input for as long as it
+      is held (the page reports it every 2 s, and once more on release); the
+      eight seconds count from the release. Only Latent Power and Character Growth/Promotion with
       calibrated close readers get a second fresh observation shortly
       after that pause; the initial observation window, two-read threshold,
       shared lease and failure backoff remain required. Other menus keep
@@ -66,7 +76,7 @@ Rules:
       its "Close app".
     - The right edge's arrow that unfolds the controls, to read the preset
       badge and AUTO (AUTO only read, for the alerts): at most every 5
-      minutes, whoever watches (only a user's input pauses it, 5 s),
+      minutes, whoever watches (only a user's input pauses it, 8 s),
       only while the preset switch is real.
     - Nothing for a stalled stage progress bar: an error alert only,
       repeated every 120 seconds while the stall remains unresolved.
@@ -154,8 +164,11 @@ Rules:
     - The Soul Weapon icon: only once the Weapon tab reads active; then its
       title must read "Soul Weapon". Closed with its red X, then the panel
       with its own tab. If an ordinary weapon's card opened instead (its
-      button reads Enhance MAX), its red X only, then an alert; never its
-      Enhance MAX or Equip.
+      button reads Enhance MAX, or the card's colours: lit Enhance tab,
+      pink Enhance button, orange Equip button and red X), its red X only,
+      then an alert; never its Enhance or Equip. The same card found open
+      over Equipment by any return to battle is closed the same way (its
+      red X only, then the Equipment panel freshly recognised).
     - Selecting a weapon in the left list: a whole cell, in its upper part,
       never on an orange tag the fresh capture shows.
     - Scrolling that list: a slow drag from one whole cell's upper part to

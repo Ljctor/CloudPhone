@@ -96,6 +96,8 @@ FOLD_SETTLE = 4.0
 SETTINGS_CLOSE = (0.09, 0.965)
 BATTLE_RETURN = (0.5, 0.18)
 QUEST_CLOSE = (0.895, 0.183)
+# An ordinary weapon card's red X (navigation.json weapon_detail/close).
+WEAPON_CARD_CLOSE = (0.5, 0.955)
 LEASE_SECONDS = 240
 MENU_RECOVERY_SECONDS = 45
 HOLDER = "stage_change"
@@ -234,6 +236,15 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None):
                    if getattr(screens, name, lambda image: False)(shot)]
         return matches[0] if len(matches) == 1 else None
 
+    def weapon_card(shot):
+        """An ordinary weapon's card is open (soul_weapon.weapon_detail);
+        False when no soul reader is wired or it cannot read this shot."""
+        reader = getattr(soul["reader"], "weapon_detail", None) if souls else None
+        try:
+            return bool(reader and reader(shot))
+        except (TypeError, KeyError, IndexError):
+            return False
+
     def battle_or_panel(shot):
         """"plain", the open panel's tab, "saver", "parked" (the Soul
         Weapon screen), or None (another screen)."""
@@ -246,6 +257,10 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None):
             return "memory_tree"
         if getattr(screens, "latent_power", lambda image: False)(shot):
             return "latent_power"
+        if weapon_card(shot):
+            # An ordinary weapon's card left open over Equipment (a Soul
+            # Weapon icon tap that landed on the list, or a user's visit).
+            return "weapon_card"
         if screens.quest_panel(shot):
             return "quest"
         if controls.settings_open(shot) and "battle_settings" in screens.look(shot)["overlays"]:
@@ -319,6 +334,16 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None):
             if not may_tap:
                 raise Plan("fermer {panel}", panel=seen)
             shot, seen = await close_opaque_panel(shot, seen)
+        if seen == "weapon_card":
+            if not may_tap:
+                raise Plan("fermer la fiche de l’arme")
+            # Its red X only, never its Enhance or Equip; the card must
+            # then be gone (the Equipment panel shows again).
+            await tap(shot, "weapon_detail", "close", WEAPON_CARD_CLOSE, verified=True)
+            shot, seen = await settle(battle_or_panel, timeout=10.0,
+                                      accept=lambda value: value not in (None, "weapon_card"))
+            if seen in (None, "weapon_card"):
+                raise Stop("fermeture de la fiche de l’arme non confirmée")
         if seen == 'equipment_accessories':
             if not may_tap:
                 raise Plan("revenir à Weapon avant de fermer Equipment")
@@ -707,6 +732,8 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None):
         seen = screens.look(shot)
         if getattr(select, "view", lambda image, regions: {})(shot, names).get("popup"):
             return "stage_select"
+        if weapon_card(shot):
+            return "weapon_card"
         if seen.get("screen") in ("latent_power", "memory_tree"):
             panel = seen["screen"]
             return panel if getattr(screens, panel, lambda image: False)(shot) else None

@@ -66,6 +66,9 @@
 //                         English like every log record: text is a French
 //                         text with its English entry, an English text, or
 //                         {template, params}; e.g. a setting the gateway refused
+//   onPress(listener)     calls listener(true) when a finger goes down on the
+//                         Android screen and listener(false) when it lifts;
+//                         returns a function that stops it
 //   onTap(listener)       calls listener({ x, y, kind[, end] }) after each touch
 //                         the user makes on the Android screen, once the finger
 //                         lifts (it has already reached Android; this only
@@ -85,6 +88,20 @@ import { pluginOptionChange } from './pluginSettings';
 
 // Every plugin's onTap listeners; App.tsx calls emitTap at each touch end.
 const tapListeners = new Set();
+// Every plugin's onPress listeners: called with true when a finger goes
+// down on the Android screen and false when it lifts (a held press counts
+// as input for its whole length, not only at its end).
+const pressListeners = new Set();
+
+export function emitPress(down) {
+  for (const listener of pressListeners) {
+    try {
+      listener(down);
+    } catch (error) {
+      console.error('Plugin press listener:', error);
+    }
+  }
+}
 
 export function emitTap(tap) {
   for (const listener of tapListeners) {
@@ -97,7 +114,10 @@ export function emitTap(tap) {
 }
 
 function stopTaps(taps) {
-  for (const listener of taps ?? []) tapListeners.delete(listener);
+  for (const listener of taps ?? []) {
+    tapListeners.delete(listener);
+    pressListeners.delete(listener);
+  }
   taps?.clear();
 }
 
@@ -176,6 +196,14 @@ export function usePlugins({
           },
           refresh,
           warn: (text, params) => pageLog('warning', `${plugin.title ?? plugin.id}: ${english(text, params)}`),
+          onPress: (listener) => {
+            taps.add(listener);
+            pressListeners.add(listener);
+            return () => {
+              taps.delete(listener);
+              pressListeners.delete(listener);
+            };
+          },
           onTap: (listener) => {
             taps.add(listener);
             tapListeners.add(listener);

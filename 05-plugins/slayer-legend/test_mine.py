@@ -388,8 +388,9 @@ class Lease(MineTest):
                 pass
             return await ports.user_input()
         self.assertEqual(asyncio.run(go()), last)
-        self.assertGreater(ports.pause_left(), 0)
-        self.assertLessEqual(ports.pause_left(), 1)
+        # The input 4 s ago leaves 4 s of the 8 s pause.
+        self.assertGreater(ports.pause_left(), 3)
+        self.assertLessEqual(ports.pause_left(), 4)
 
     def test_the_lease_is_refused_to_the_plugin_while_it_is_off(self):
         game = Game({"fight": dict(FIGHT_GOLD)}, "fight")

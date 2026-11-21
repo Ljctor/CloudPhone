@@ -5,7 +5,7 @@ import { useRef, useState } from 'react';
 import { sendInputEvent } from '../../src/components/emulator/net/ws_jsep_protocol_driver';
 import Proto from '../../src/proto/emulator_controller_pb';
 import { english } from './i18n';
-import { emitTap } from './plugins';
+import { emitPress, emitTap } from './plugins';
 import { postFetch, postHeaders } from './api';
 import { pageLog } from './logs';
 import { enqueue, queueIdle, takeNext, tapOf, touchPoint, touchQueue } from './touchInput';
@@ -16,7 +16,9 @@ import { enqueue, queueIdle, takeNext, tapOf, touchPoint, touchQueue } from './t
 const USE_DATA_CHANNEL = true;
 // The gateway is told of the user's inputs (POST /api/v1/input: plugins wait
 // while someone plays): at once after a silence, then at most this often (ms).
-const INPUT_EVERY = 5000;
+// A held finger is reported this often too, so that a long press is input for
+// its whole length, and once more when it lifts: the pause counts from the end.
+const INPUT_EVERY = 2000;
 
 // display: Android's screen size; showMarker: the setting that shows the
 // local marker under the finger.
@@ -33,15 +35,20 @@ export function useInput({ gatewayUrl, display, showMarker: markerShown }) {
   const inputPath = useRef('–');
   const [touchFailures, setTouchFailures] = useState(0);
   const inputTold = useRef(null);
+  const heldTimer = useRef(null);
 
   // A touch, a swipe or a key: tells the gateway, leading edge, then at
-  // most every INPUT_EVERY. Fire and forget: the HTTP path's own touches and
-  // keys count on the gateway anyway.
-  const noteInput = () => {
+  // most every INPUT_EVERY (force: at once, the finger lifting). Fire and
+  // forget: the HTTP path's own touches and keys count on the gateway anyway.
+  const noteInput = (force = false) => {
     const now = performance.now();
-    if (inputTold.current !== null && now - inputTold.current < INPUT_EVERY) return;
+    if (!force && inputTold.current !== null && now - inputTold.current < INPUT_EVERY) return;
     inputTold.current = now;
     postFetch(`${gatewayUrl}/api/v1/input`, { method: 'POST', headers: postHeaders(), body: '{}' }).catch(() => null);
+  };
+  const stopHeld = () => {
+    window.clearInterval(heldTimer.current);
+    heldTimer.current = null;
   };
 
   const post = (path, body) => postFetch(`${gatewayUrl}${path}`, {
@@ -135,6 +142,10 @@ export function useInput({ gatewayUrl, display, showMarker: markerShown }) {
     const coordinates = touchCoordinates(event);
     touchStart.current = { ...coordinates, time: performance.now() };
     noteInput();
+    // A finger held still sends nothing else: keep telling the gateway.
+    stopHeld();
+    heldTimer.current = window.setInterval(() => noteInput(), INPUT_EVERY);
+    emitPress(true);
     queueTouch(coordinates, true);
   };
 
@@ -149,6 +160,9 @@ export function useInput({ gatewayUrl, display, showMarker: markerShown }) {
     if (!pointerDown.current) return;
     event.preventDefault();
     pointerDown.current = false;
+    stopHeld();
+    noteInput(true);
+    emitPress(false);
     showMarker(event, false);
     const coordinates = touchCoordinates(event);
     queueTouch(coordinates, false);

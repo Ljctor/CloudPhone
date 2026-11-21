@@ -11,7 +11,10 @@ const state = { configured: true, mode: 'mpw18', default: 'mpw18', state: 'farmi
 const posts = [];
 let setupResponse = null;
 let watchdogIntent = null;
+let pressListener = null; let tapListener = null;
 const api = { setting: (key) => settings[key] ?? null, addTranslations() {}, refresh() {},
+  onPress(listener) { pressListener = listener; return () => { pressListener = null; }; },
+  onTap(listener) { tapListener = listener; return () => { tapListener = null; }; },
   tr: (value, args = {}) => {
     const params = typeof value === 'object' ? value.params : args;
     const template = typeof value === 'object' ? value.template : value;
@@ -192,5 +195,21 @@ assert.match(engravingCheck.value(), /Relax.*Cible Gold-maxed/);
 assert.ok(engravingCheck.timestamp());
 assert.equal(ui.options.find(option => option.key === 'setup-check-stage').visible(), false);
 assert.equal(ui.runtime().state, 'selected', 'selection can be healthy while setup is still returning');
+// A held press is input for its whole length: blue from the finger going
+// down, blue while held well past 8 s, then 8 s after it lifts.
+state.tone = 'ok'; await poll();
+const blue = '#409cff';
+pressListener(true);
+assert.ok(ui.overlay().every((line) => line.colour === blue), 'blue as soon as the finger is down');
+const realNow = Date.now;
+Date.now = () => realNow() + 60000;
+assert.ok(ui.overlay().every((line) => line.colour === blue), 'still blue while held 60 s');
+pressListener(false);
+assert.ok(ui.overlay().every((line) => line.colour === blue), 'blue just after release');
+Date.now = () => realNow() + 60000 + 7900;
+assert.ok(ui.overlay().every((line) => line.colour === blue), 'blue up to 8 s after release');
+Date.now = () => realNow() + 60000 + 8100;
+assert.ok(ui.overlay().every((line) => line.colour !== blue), 'the pause ends 8 s after release');
+Date.now = realNow;
 ui.dispose();
 console.log('Requested mode, compact execution status and temporary destination/purpose: OK');

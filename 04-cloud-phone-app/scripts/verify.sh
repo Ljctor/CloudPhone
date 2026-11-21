@@ -83,6 +83,9 @@ page = urllib.request.urlopen(base + "/", timeout=5).read().decode()
 scripts = re.findall(r'<script[^>]+src="([^"]+)"', page)
 assert any("data-plugin-layer" in urllib.request.urlopen(base + path, timeout=5).read().decode()
            for path in scripts if path.startswith("/"))
+# A held finger is reported as input for its whole length (plugins' onPress).
+assert any("onPress" in urllib.request.urlopen(base + path, timeout=5).read().decode()
+           for path in scripts if path.startswith("/"))
 PYCODE
 }
 plugin_inventory_contract() {

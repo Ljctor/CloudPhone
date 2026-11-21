@@ -300,10 +300,10 @@ class RecoveryTone(unittest.TestCase):
 
 
 class Pause(unittest.TestCase):
-    """ports.Lease: the user's 5 s, and a switch resumed within them."""
+    """ports.Lease: the user's 8 s, and a switch resumed within them."""
 
     def setUp(self):
-        self.clock, self.last = Clock(), {"monotonic": 996.0, "wall": 0}
+        self.clock, self.last = Clock(), {"monotonic": 993.0, "wall": 0}
         self.lease = load("features/ports").Lease(self.clock, lambda: self.last)
 
     def test_the_time_left(self):
@@ -311,16 +311,19 @@ class Pause(unittest.TestCase):
         self.clock.now = 1001
         self.assertEqual(self.lease.pause_left(), 0)
 
-    def test_each_input_starts_the_5_s_over(self):
+    def test_the_pause_is_eight_seconds(self):
+        self.assertEqual(load("features/ports").INPUT_PAUSE, 8)
+
+    def test_each_input_starts_the_8_s_over(self):
         self.clock.now = 1000
         self.assertEqual(self.lease.pause_left(), 1)
         self.last = {"monotonic": 1000.0, "wall": 0}
-        self.assertEqual(self.lease.pause_left(), 5)
-        self.clock.now = 1005
+        self.assertEqual(self.lease.pause_left(), 8)
+        self.clock.now = 1008
         self.assertEqual(self.lease.pause_left(), 0)
         self.assertIsNone(self.lease.take("stage_change", "farm mpw18", 60))
 
-    def test_resumed_now_it_is_taken_within_the_5_s(self):
+    def test_resumed_now_it_is_taken_within_the_8_s(self):
         self.assertEqual(self.lease.take("stage_change", "farm mpw18", 60)["template"], rules.USER_PLAYING)
         self.assertIsNone(self.lease.take("stage_change", "farm mpw18", 60, pause=False))
         self.lease.check("stage_change")

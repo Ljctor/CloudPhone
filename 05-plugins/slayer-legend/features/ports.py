@@ -310,7 +310,7 @@ class State:
 # The lease's longest time to live, and how long a user input pauses every
 # holder that did not come from the user's own press (seconds).
 LEASE_MAX = 15 * 60
-INPUT_PAUSE = 5
+INPUT_PAUSE = 8
 # The holder's display name in this task; inherited context alone grants no
 # action authority to spawned tasks (LEASE_OWNER also checks task identity).
 HOLDER = contextvars.ContextVar("slayer_legend_lease_holder", default=None)
@@ -653,6 +653,19 @@ def build(context, nav):
         finally:
             invalidate_capture()
 
+    async def stop_game():
+        """The user's exception (2026-11-21): the stuck-farming fallback
+        alone stops the game (am force-stop) before its relaunch. Only
+        under the lease; True when Android took it."""
+        check_lease()
+        invalidate_capture()
+        try:
+            code, _ = await adb("shell", "am", "force-stop", PACKAGE, timeout=20)
+            return code == 0
+        finally:
+            invalidate_capture()
+            relaunched("stopped by the stuck-farming fallback")
+
     async def dialog():
         code, out = await adb("shell", "dumpsys", "window")
         return crash_window(out) if code == 0 else None
@@ -787,7 +800,7 @@ def build(context, nav):
         last_input=last_input, user_input=user_input, **text_ports(),
         pause_left=lease.pause_left,
         viewers=viewers,
-        focused=focused, focus=focus, running=running, start_game=start_game, dialog=dialog, crashed=crashed, close_crash=close_crash, wait_anr=wait_anr,
+        focused=focused, focus=focus, running=running, start_game=start_game, stop_game=stop_game, dialog=dialog, crashed=crashed, close_crash=close_crash, wait_anr=wait_anr,
         account_chooser=account_chooser, choose_account=choose_account,
         notify=notify, action_token=action_token, revoke_action=revoke_action, enabled=enabled, set_enabled=set_enabled,
         clock=clock,

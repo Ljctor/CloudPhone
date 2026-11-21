@@ -112,7 +112,8 @@ def watchdog(ports, screens, stage, rules, numeral_of, modes, mines, launches, l
               "critical_observation": None, "entry_mode": None, "entry_since": None,
               "setup_failure": None, "verification_since": None,
               "process_probe_at": None, "process_running": None,
-              "blind_since": None, "last_reliable_at": None, "last_reliable_mono": None}
+              "blind_since": None, "last_reliable_at": None, "last_reliable_mono": None,
+              "stuck": rules.stuck_fresh()}
     notice_lock = asyncio.Lock()
     setup_listeners = []
 
@@ -648,6 +649,29 @@ def watchdog(ports, screens, stage, rules, numeral_of, modes, mines, launches, l
             say("normal", "Back into the mine: {result} {text}", {"result": answer["result"],
                                                                   "text": answer["text_t"]})
 
+    async def restart_stuck(name, text, params):
+        """The stuck-farming fallback: stop the game, launch it again
+        (the watchdog's relaunch), and let the mode set itself up again.
+        Deferred (the user plays, another holder): nothing, tried at a
+        later look. True once the restart ran."""
+        reason = ports.t(text, **params)
+        try:
+            async with ports.leased("watchdog", "restart the stuck game", 60):
+                stopped = await ports.stop_game()
+        except ports.Busy as e:
+            say("normal", "Stuck-farming restart deferred: {why}", {"why": e.t})
+            status["stuck"] = {**status["stuck"], "restarted_at": None}
+            return False
+        say("warning", "{mode}: blocked for {minutes} min ({why}); game restarted",
+            {"mode": rules.MODE_NAMES.get(name, name), "minutes": rules.STUCK_RESTART // 60, "why": reason})
+        await send_notice(ports.english(ports.t(
+            "{mode} bloqué depuis {minutes} min ({why}) : jeu relancé",
+            mode=rules.MODE_NAMES.get(name, name), minutes=rules.STUCK_RESTART // 60, why=reason)))
+        if not stopped:
+            say("warning", "Stuck-farming restart: Android did not stop the game; launched again anyway")
+        await relaunch("relaunch")
+        return True
+
     async def tick():
         nonlocal memory
         name = mode_now()
@@ -773,6 +797,13 @@ def watchdog(ports, screens, stage, rules, numeral_of, modes, mines, launches, l
         status["resumed"] = False
         status["symptom"] = symptom
         status["critical_observation"] = ports.t(text, **params) if symptom in CRITICAL else None
+        if name in FARMED:
+            healthy = symptom in (None, "unparked", "pending") and mode_state.get("state") != "failed"
+            status["stuck"], restart = rules.stuck_look(status["stuck"], healthy, now, playing=fresh_input)
+            if restart and await restart_stuck(name, text, params):
+                return True
+        else:
+            status["stuck"] = rules.stuck_fresh()
         held = ports.lease.state()
         context = {"input_wall": last["wall"] if last else None,
                    "lease": held["holder"] if held and held["holder"] != "watchdog" else None,

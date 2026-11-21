@@ -214,27 +214,27 @@ class InputMenuScheduler(unittest.TestCase):
 
     def test_two_fresh_menu_reads_start_at_pause_expiry_not_sixty_seconds_later(self):
         captures, repairs, _, logs = self.run_watch()
-        self.assertEqual([round(at, 2) for at, age in captures], [15, 30, 46.3, 46.55])
+        self.assertEqual([round(at, 2) for at, age in captures], [15, 30, 49.3, 49.55])
         self.assertEqual([age for at, age in captures][-2:], [0, 0])
-        self.assertEqual(repairs, [(46.55, 'mpw4')])
+        self.assertEqual(repairs, [(49.55, 'mpw4')])
         self.assertFalse(any('failed' in str(line).lower() for line in logs), logs)
 
     def test_capture_cost_is_added_without_reusing_a_cached_frame(self):
         captures, repairs, _, _ = self.run_watch(capture_cost=.4)
         self.assertEqual([age for at, age in captures][-2:], [0, 0])
-        self.assertGreaterEqual(repairs[0][0], 46.3 + 2 * .4 + rules.MENU_CONFIRM)
-        self.assertLess(repairs[0][0], 48)
+        self.assertGreaterEqual(repairs[0][0], 49.3 + 2 * .4 + rules.MENU_CONFIRM)
+        self.assertLess(repairs[0][0], 51)
 
     def test_a_second_input_resets_the_pause_before_any_recovery(self):
-        captures, repairs, _, _ = self.run_watch(inputs=(41.3, 45.8))
-        self.assertEqual([round(at, 2) for at, age in captures][-2:], [50.8, 51.05])
-        self.assertEqual(repairs, [(51.05, 'mpw4')])
+        captures, repairs, _, _ = self.run_watch(inputs=(41.3, 45.8), duration=58)
+        self.assertEqual([round(at, 2) for at, age in captures][-2:], [53.8, 54.05])
+        self.assertEqual(repairs, [(54.05, 'mpw4')])
 
     def test_input_between_confirmations_requires_two_new_post_pause_captures(self):
-        captures, repairs, _, _ = self.run_watch(inputs=(41.3, 46.4), duration=57)
-        self.assertEqual([round(at, 2) for at, age in captures][-3:], [46.3, 51.4, 51.65])
+        captures, repairs, _, _ = self.run_watch(inputs=(41.3, 49.4), duration=60)
+        self.assertEqual([round(at, 2) for at, age in captures][-3:], [49.3, 57.4, 57.65])
         self.assertEqual([age for at, age in captures][-3:], [0, 0, 0])
-        self.assertEqual(repairs, [(51.65, 'mpw4')])
+        self.assertEqual(repairs, [(57.65, 'mpw4')])
 
     def test_unknown_menus_and_other_modes_do_not_get_fast_recovery(self):
         _, repairs, _, _ = self.run_watch(known=False)
@@ -275,9 +275,9 @@ class InputMenuScheduler(unittest.TestCase):
         self.assertIn('Character Growth', str(restored['message_t']))
 
     def test_gateway_observation_window_is_not_shortened(self):
-        captures, repairs, _, _ = self.run_watch(inputs=(0,), duration=50)
-        self.assertEqual([round(at, 2) for at, age in captures], [5, 20, 35, 50])
-        self.assertEqual(repairs[0], (35, 'mpw4'))
+        captures, repairs, _, _ = self.run_watch(inputs=(0,), duration=53)
+        self.assertEqual([round(at, 2) for at, age in captures], [8, 23, 38, 53])
+        self.assertEqual(repairs[0], (38, 'mpw4'))
 
 
 class MenuBackoffContext(unittest.TestCase):
@@ -478,27 +478,24 @@ class Level(unittest.TestCase):
 
 
 class Pauses(unittest.TestCase):
-    def test_input_wake_targets_the_end_of_the_five_second_pause(self):
-        self.assertEqual(rules.input_wake_delay(103.7, 115, 105), 1)
-        self.assertAlmostEqual(rules.input_wake_delay(104.8, 115, 105), 0.2)
-        self.assertEqual(rules.input_wake_delay(105, 115, None), 1)
+    def test_input_wake_targets_the_end_of_the_eight_second_pause(self):
+        self.assertEqual(rules.input_wake_delay(106.7, 115, 108), 1)
+        self.assertAlmostEqual(rules.input_wake_delay(107.8, 115, 108), 0.2)
+        self.assertEqual(rules.input_wake_delay(108, 115, None), 1)
 
-    def test_an_input_pauses_5_s_from_the_last_one(self):
-        self.assertEqual(rules.PAUSE_AFTER_INPUT, 5)
-        self.assertEqual(rules.paused("mpw18", 100, 104.9), "En pause : l’utilisateur joue")
-        self.assertIsNone(rules.paused("mpw18", 100, 105))
-        self.assertEqual(rules.paused("mpw18", 104, 105), "En pause : l’utilisateur joue")
+    def test_an_input_pauses_8_s_from_the_last_one(self):
+        self.assertEqual(rules.PAUSE_AFTER_INPUT, 8)
+        self.assertEqual(rules.paused("mpw18", 100, 107.9), "En pause : l’utilisateur joue")
+        self.assertIsNone(rules.paused("mpw18", 100, 108))
+        self.assertEqual(rules.paused("mpw18", 107, 108), "En pause : l’utilisateur joue")
         w = Watch()
         w.looks(BATTLE, 4)
         w.tap()
         w.look(GONE)
-        self.assertEqual(w.paused, [], "7.5 s after the input exceeds the pause")
-        w.tap()
+        self.assertEqual(w.paused, ["En pause : l’utilisateur joue"], "7.5 s after the input is inside the 8 s pause")
         w.look(GONE)
-        self.assertEqual(w.paused, [], "the next look also follows the pause")
-        w.look(GONE)
-        self.assertEqual(w.symptoms[-1], "not_running", "looks again 22.5 s after the last input")
-        self.assertEqual(len(w.paused), 0)
+        self.assertEqual(len(w.paused), 1, "22.5 s after the input the pause is over")
+        self.assertEqual(w.symptoms[-1], "not_running")
 
     def test_a_menu_is_a_disruption_after_60_s_with_no_input(self):
         w = Watch()

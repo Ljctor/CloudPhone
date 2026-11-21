@@ -516,14 +516,42 @@ def tab(shot):
 DETAIL_BUTTON_AREA = (0.1, 0.8, 0.49, 0.87)
 
 
+# The same card when Enhance is not maxed (fixtures/weapon_card_*_480, a
+# real card left open on 2026-11-21): its lit orange Enhance tab, a pink
+# Enhance button with a cube cost, an orange Equip button and the red X
+# over the bottom menu. Read by colour shares, all four required.
+CARD_ENHANCE_TAB = (0.05, 0.318, 0.49, 0.341)
+CARD_ENHANCE_BUTTON = (0.125, 0.806, 0.469, 0.858)
+CARD_EQUIP_BUTTON = (0.531, 0.806, 0.875, 0.858)
+CARD_CLOSE = (0.462, 0.925, 0.538, 0.96)
+
+
+def _share(shot, area, test):
+    left, top, right, bottom = _box(shot, area)
+    seen = hits = 0
+    for y in range(top, bottom, 2):
+        for x in range(left, right, 2):
+            seen += 1
+            hits += bool(test(_pixel(shot, x, y)))
+    return hits / seen if seen else 0.0
+
+
+def card_signature(shot):
+    """The ordinary weapon card's colours (any Enhance state)."""
+    return (_share(shot, CARD_ENHANCE_TAB, lambda p: p[0] > 200 and 130 < p[1] < 190 and p[2] < 110) >= .7
+            and _share(shot, CARD_ENHANCE_BUTTON, lambda p: p[0] > 180 and p[2] > 150 and p[1] < 120) >= .5
+            and _share(shot, CARD_EQUIP_BUTTON, lambda p: p[0] > 200 and 120 < p[1] < 190 and p[2] < 90) >= .6
+            and _share(shot, CARD_CLOSE, lambda p: p[0] > 180 and p[1] < 70 and p[2] < 70) >= .4)
+
+
 @calibrated
 def weapon_detail(shot):
     """An ordinary weapon's card is open: its left button reads "Enhance
-    MAX"."""
+    MAX", or the card's colour signature (Enhance with a cube cost)."""
     for text, _, _ in font.read(shot, DETAIL_BUTTON_AREA, font=CARD_FONT):
         if font.close(text, ["EnhanceMAX", "Harvest", "Craft", "Breakdown"], most=0.3, margin=2) == "EnhanceMAX":
             return True
-    return False
+    return card_signature(shot)
 
 
 @calibrated
