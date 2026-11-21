@@ -615,6 +615,16 @@ print("Single-line coloured module statuses: OK")
 
 # Native map raster phases must identify the region and exact stage row.
 python3 "$(dirname "$0")/../slayer-legend/test_fixtures.py" Readings.test_native_frozen_fog_region_and_navigation_row
+# Hill of Memory's banner reads (live capture); rows that agree name the region
+# when a banner does not read; an arrow's banner is read again without a gesture.
+python3 "$(dirname "$0")/../slayer-legend/test_fixtures.py" \
+  Readings.test_native_hill_of_memory_banner_and_rows \
+  Readings.test_rows_name_the_region_when_the_banner_does_not_read
+python3 "$(dirname "$0")/../slayer-legend/test_stage_change.py" Plan \
+  Sequence.test_a_banner_still_sliding_is_read_again_without_a_gesture \
+  Sequence.test_a_banner_that_never_reads_stops_after_one_arrow \
+  Sequence.test_a_far_region_gets_one_arrow_per_region \
+  Sequence.test_a_banner_that_does_not_follow_stops
 
 # Resource visits retain all setup guards while temporarily leaving parking.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_resource_refresh.py -q

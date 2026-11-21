@@ -98,6 +98,27 @@ class Readings(unittest.TestCase):
         self.assertIsNotNone(view['rows'][0]['move'])
         self.assertFalse(select.popup(screen('region_frozen_fog_banner_480')))
 
+    def test_native_hill_of_memory_banner_and_rows(self):
+        # Live capture 2026-11-21: the banner's H and M did not read, so the
+        # arrow from Frozen Fog Forest stopped every stage change to 1061.
+        banner = ("title_select_region", "region_hill_of_memory_banner_480")
+        self.assertEqual(select.banner(screen(*banner), NAMES), 52)
+        view = select.view(screen(*banner, "region_hill_of_memory_row_1049_480",
+                                  "region_hill_of_memory_row_1050_480", "region_hill_of_memory_move_1049_480"), NAMES)
+        self.assertEqual((view["region"], view["region_from"]), (52, "banner"))
+        self.assertEqual([row["stage"] for row in view["rows"]], [1049, 1050])
+        self.assertIsNotNone(view["rows"][0]["move"])
+
+    def test_rows_name_the_region_when_the_banner_does_not_read(self):
+        rows = ("region_hill_of_memory_row_1049_480", "region_hill_of_memory_row_1050_480")
+        view = select.view(screen("title_select_region", *rows), NAMES)
+        self.assertEqual((view["region"], view["region_from"]), (52, "rows"))
+        # One row alone, or rows of two regions, name none.
+        self.assertIsNone(select.view(screen("title_select_region", rows[0]), NAMES)["region"])
+        mixed = select.view(screen("title_select_region", "region_frozen_fog_row_1029_480", rows[1]), NAMES)
+        self.assertIsNone(mixed["region"])
+        self.assertEqual([row["stage"] for row in mixed["rows"]], [1029, 1050])
+
     def test_title_and_banner(self):
         shot = screen("title_select_region", "banner_giants_glass")
         self.assertTrue(select.popup(shot))

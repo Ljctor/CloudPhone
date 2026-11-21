@@ -74,6 +74,21 @@ class Plan(unittest.TestCase):
         # Rows of another region than the banner's: not trusted.
         self.assertIn("région lue", french(rules.plan(view(GIANT, [921, 922]), 920)[1]))
 
+    def test_the_gesture_budget_covers_far_regions(self):
+        self.assertEqual(rules.budget(view(GIANT, [913, 914, 915]), 920), rules.MOST_MOVES)
+        # Region 45 to region 53: eight arrows, a region's scrolls and a margin.
+        self.assertEqual(rules.budget(view(GIANT, [913, 914, 915]), 1061),
+                         8 + rules.SCROLLS_PER_REGION + rules.MOVE_MARGIN)
+
+    def test_what_an_arrow_did(self):
+        before = view(GIANT, [913, 914, 915])
+        self.assertEqual(rules.arrow_result(before, view(GIANT + 1, [921]), "next_region"), "moved")
+        self.assertEqual(rules.arrow_result(before, view(GIANT, [913]), "next_region"), "wrong")
+        self.assertEqual(rules.arrow_result(before, view(GIANT - 1, [881]), "next_region"), "wrong")
+        self.assertEqual(rules.arrow_result(before, view(GIANT - 1, [881]), "previous_region"), "moved")
+        self.assertEqual(rules.arrow_result(before, {**view(GIANT + 1, [921]), "region": None}, "next_region"),
+                         "unread")
+
     def test_progress_and_support(self):
         self.assertFalse(rules.progressed(view(GIANT, [918, 919, 920]), view(GIANT, [918, 919, 920])))
         self.assertTrue(rules.progressed(view(GIANT, [915]), view(GIANT, [917])))
@@ -93,6 +108,7 @@ class Game:
                       "preset": "III", "selected": None, "auto": True, "unfolded": None,
                       "move_lands": None, "auto_unreadable": False, "focused": True, "busy": None,
                       "controls_unknown": False, "banner_stuck": False, "unfolded_forever": False,
+                      "banner_lag": 0, "banner_unread_until": None,
                       "passing_until": None}
         self.state.update(state)
         self.moves = []
@@ -130,6 +146,9 @@ class Game:
         elif move in ("next_region", "previous_region"):
             if not s["banner_stuck"]:
                 s.update(region=s["region"] + (1 if move == "next_region" else -1), offset=0)
+            if s["banner_lag"]:
+                # The banner slides: no region reads for banner_lag seconds.
+                s["banner_unread_until"] = self.now + s["banner_lag"]
         elif move == "scroll":
             s["offset"] = max(0, min(17, s["offset"] + (2 if point[1] > 0.6 else -2)))
         elif move == "move":
@@ -239,7 +258,8 @@ def readers(game):
         s = shot[2]
         if s["screen"] != "popup":
             return {"popup": False, "region": None, "rows": []}
-        return {"popup": True, "region": s["region"],
+        unread = s["banner_unread_until"] is not None and s["now"] < s["banner_unread_until"]
+        return {"popup": True, "region": None if unread else s["region"],
                 "rows": [{"stage": stage, "move": 0.45 + 0.126 * i} for i, stage in enumerate(game.rows(s))]}
 
     def battle_stage(shot, names):
@@ -378,6 +398,26 @@ class Sequence(unittest.TestCase):
         self.assertEqual(answer["result"], "failed")
         self.assertIn("bannière", answer["text"])
         self.assertEqual(game.moves.count(("stage_select", "next_region")), 1)
+
+    def test_a_banner_still_sliding_is_read_again_without_a_gesture(self):
+        game = Game(stage=915, banner_lag=1.0)
+        self.assertEqual(run(game, lambda api: api["change_stage"](922)), done())
+        self.assertEqual(game.state["stage"], 922)
+        self.assertEqual(game.moves.count(("stage_select", "next_region")), 1)
+
+    def test_a_banner_that_never_reads_stops_after_one_arrow(self):
+        game = Game(stage=915, banner_lag=60.0)
+        answer = run(game, lambda api: api["change_stage"](922))
+        self.assertEqual(answer["result"], "failed")
+        self.assertIn("bannière", answer["text"])
+        self.assertEqual(game.moves.count(("stage_select", "next_region")), 1)
+
+    def test_a_far_region_gets_one_arrow_per_region(self):
+        # 915 (region 45) to 1075 (region 53, Blood Cave): eight arrows, then scrolls.
+        game = Game(stage=915)
+        self.assertEqual(run(game, lambda api: api["change_stage"](1075)), done())
+        self.assertEqual(game.state["stage"], 1075)
+        self.assertEqual(game.moves.count(("stage_select", "next_region")), 8)
 
     def test_already_there(self):
         game = Game(stage=920, preset="III")

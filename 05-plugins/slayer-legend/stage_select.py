@@ -45,6 +45,12 @@ BANNER_FONT = dict(font.FONT, **{
 })
 # Native Frozen Fog Forest raster phases from reviewed region/row crops.
 # Keep these local to map names; matching thresholds and margins stay unchanged.
+# Hill of Memory's banner (live 480x1040 capture, 2026-11-21): the banner
+# size's H and M, which the base font lacks or cuts at another size.
+BANNER_FONT.update({
+    'H~banner': ['910019', '910019', '910019', '999999', '931139', '910019', '910019', '200002', '000000'],
+    'M~banner': ['900009', '982169', '967769', '902809', '900109', '900009', '900009', '200002', '000000'],
+})
 BANNER_FONT.update({'F~banner0': ['99999', '94222', '92000', '99999', '94222', '92000', '92000', '20000', '00000'], 'z~banner3': ['00000', '22222', '99999', '00059', '01774', '04600', '99999', '22222', '00000'], 'e~banner4': ['00000', '01221', '07993', '95459', '98777', '92000', '58999', '01222', '00000']})
 STAGE_NAME_FONT = dict(font.FONT, **{'F~row0': ['7999', '8444', '8444', '9999', '8000', '8000', '8000', '0000', '0000'], 'z~row3': ['0000', '0000', '7999', '0039', '0140', '3810', '7999', '0000', '0000'], 'e~row4': ['0000', '0000', '3995', '8469', '8444', '8000', '7999', '0000', '0000']})
 LIST = (0.10, 0.405, 0.68, 0.815)
@@ -176,11 +182,27 @@ def rows(shot, names):
     return found
 
 
+def rows_region(found):
+    """The region every row read names, when at least two rows read and
+    they all agree; None otherwise. The rows' names carry the region too
+    ("Hill of Memory IX") at another size than the banner, so a banner
+    glyph the font lacks does not leave the pop-up unreadable."""
+    regions = {row["region"] for row in found}
+    return regions.pop() if len(found) >= 2 and len(regions) == 1 else None
+
+
 def view(shot, names):
-    """What the pop-up shows: {popup, region, rows} (see rules.plan)."""
+    """What the pop-up shows: {popup, region, rows, region_from} (see
+    rules.plan). region_from: "banner", or "rows" when the banner does not
+    read and the rows agree on one region (rows_region)."""
     if not popup(shot):
         return {"popup": False, "region": None, "rows": []}
-    return {"popup": True, "region": banner(shot, names), "rows": rows(shot, names)}
+    found = rows(shot, names)
+    region, source = banner(shot, names), "banner"
+    if region is None:
+        region, source = rows_region(found), "rows"
+    return {"popup": True, "region": region, "rows": found,
+            "region_from": source if region is not None else None}
 
 
 def battle_stage(shot, names, shade=1.0):

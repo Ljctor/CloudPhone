@@ -131,9 +131,15 @@ Rules:
     - "Press here to finish Power Saving Mode": held 4 s, once per
       sequence, only when the screen reads Power Saving Mode.
     - Opening Select Region (the stage map button on the battle screen).
-    - Select Region's region arrows: only while its banner reads one region.
+    - Select Region's region arrows: only while one region is read: its
+      banner, or, when the banner does not read, at least two stage rows
+      that all name the same region. After an arrow, a banner not read yet
+      is looked at again for up to 3 s without any gesture; then it must
+      read a region further that way, else the sequence stops.
     - Select Region's arrows and list scrolls: at most 10 moves for the whole
-      sequence, arrows and scrolls together (`MOST_MOVES`).
+      sequence, arrows and scrolls together (`MOST_MOVES`), or one arrow per
+      region to cross plus 10 when the target is far (`budget`); every move
+      must still change what the pop-up shows.
     - Move: only on the row whose name reads as the target stage.
     - Preset readings require the unfolded game control tile (its AUTO
       label, regardless of AUTO state), never Roman-like strokes alone.

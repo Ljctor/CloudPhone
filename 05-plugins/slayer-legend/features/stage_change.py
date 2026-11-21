@@ -83,6 +83,8 @@ CHARACTER_PANELS = {"character_enhance": "Character Enhance",
 POLL = 0.25
 SETTLE = 4.0
 MOVE_SETTLE = 8.0
+# After an arrow, how long the banner may take to read a region (no gesture).
+ARROW_REREAD = 3.0
 # The controls fold away about 2 s after the arrow unfolds them. Measured
 # on the phone: two separate guarded taps (the guard, then each its
 # ssh/adb round trip) missed the badge twice, so the arrow and the next
@@ -430,7 +432,8 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None):
                                   stable=True)
         if not view["popup"]:
             raise Stop("ouverture de Select Region")
-        for _ in range(rules.MOST_MOVES):
+        most = rules.budget(view, target)
+        for _ in range(most):
             step = rules.plan(view, target)
             if step[0] == "fail":
                 raise Stop("Select Region : {why}", why=step[1])
@@ -459,13 +462,20 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None):
                 displacement = after_row["stage"] - before_row["stage"]
                 ports.log("normal", f"Stage list scroll {step[1]}: {before_row['stage']} → "
                           f"{after_row['stage']} ({abs(displacement)} stage rows; target 3)")
-            if step[0] == "arrow" and after["region"] != view["region"] + (1 if step[1] == "next_region" else -1):
+            if step[0] == "arrow" and rules.arrow_result(view, after, step[1]) == "unread":
+                # The banner may still be sliding, or one glyph misread:
+                # look again (no gesture) before calling it unreadable.
+                shot, after = await settle(select.view, names, accept=lambda v: v.get("region") is not None,
+                                           timeout=ARROW_REREAD, stable=True)
+            if step[0] == "arrow" and rules.arrow_result(view, after, step[1]) != "moved":
+                ports.log("normal", f"Select Region: after {step[1]} from region {view['region']}, read "
+                          f"region {after.get('region')} (rows {[row['stage'] for row in after.get('rows', [])]})")
                 raise Stop("Select Region : la bannière ne lit pas la région suivante")
             if not rules.progressed(view, after):
                 raise Stop("Select Region : flèche sans effet" if step[0] == "arrow"
                            else "Select Region : défilement sans effet")
             view = after
-        raise Stop("Select Region : stage {stage} pas atteint en {moves} gestes", stage=target, moves=rules.MOST_MOVES)
+        raise Stop("Select Region : stage {stage} pas atteint en {moves} gestes", stage=target, moves=most)
 
     async def unfold(shot, then=None, verified=()):
         """From the battle screen (shot): taps then (move, point) on the
