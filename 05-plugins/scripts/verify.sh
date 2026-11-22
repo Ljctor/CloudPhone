@@ -60,8 +60,10 @@ python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_title
 # identified close tab, with ambiguous identities and unknown returns refused.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_menu_recovery.py -q
 # An ordinary weapon card left open is closed by its red X only; a farming
-# mode blocked 10 min restarts the game at most once per 30 min.
+# mode blocked 10 min restarts the game, backing off 30/60/120/240 min.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_weapon_card.py -q
+# A failed Soul Weapon list reading keeps its screen (private PNG, hourly).
+python3 "$(dirname "$0")/../slayer-legend/test_soul_weapon.py" FailureScreen
 # Silent process loss, bounded reopen attempts, and the original launch deadline.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_launch.py -q
 # Farming entry joins/resumes launch before its farm lease, including focused startup

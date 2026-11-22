@@ -38,7 +38,9 @@ Rules:
   looks, with no user input in that time, the watchdog stops the game
   (`am force-stop`, under its lease, deferred while the user plays or
   another holder has the lease), launches it again by the normal launch,
-  and the mode sets itself up again; at most once per 30 minutes, one
+  and the mode sets itself up again. A restart after which the mode is still
+  not healthy doubles the wait for the next one (30, 60, 120, then at most
+  240 minutes; a healthy look starts it over at 30), one
   alert each time. On Android's
   "isn't responding" dialog the watchdog taps only "Wait", once, then
   alerts: never its "Close app", which kills the game.

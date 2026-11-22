@@ -53,9 +53,12 @@ present (POST /farming {engraving}).
 
 import asyncio
 import copy
+import os
 
 
 SCREEN_WAIT_MOST = 10.0
+# A failed list reading keeps its screen at most this often (seconds).
+FAILURE_KEEP_EVERY = 3600
 
 EQUIPMENT_TAP = (0.41, 0.966)
 WEAPON_TAB_TAP = (0.12, 0.414)
@@ -69,6 +72,27 @@ SWIPE_MS = 700
 SETTLE = 0.4
 
 
+def write_png(path, shot):
+    """Write a capture (width, height, RGB bytes) as a private PNG at path,
+    atomically. False when shot is not a real capture or writing fails."""
+    if not isinstance(shot, tuple) or len(shot) != 3 or not isinstance(shot[2], (bytes, bytearray)):
+        return False
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "slayer_legend_failure_png", os.path.join(os.path.dirname(__file__), "screenshot_archive.py"))
+    archive = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(archive)
+    try:
+        os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+        with open(path + ".tmp", "wb") as file:
+            file.write(archive.png(shot))
+        os.chmod(path + ".tmp", 0o600)
+        os.replace(path + ".tmp", path)
+    except (OSError, ValueError):
+        return False
+    return True
+
+
 def soul_weapon(ports, screens, reader, rules, table, helpers, engraving=None):
     """reader: soul_weapon.py; rules: soul_weapon_rules.py; table:
     engravings.json; helpers: the stage change's look, tap (front first),
@@ -78,6 +102,24 @@ def soul_weapon(ports, screens, reader, rules, table, helpers, engraving=None):
     (the engraving feature's)}; None: the engraving is not set up."""
     names = reader.names_of(table)
     order = rules.order_names(table)
+    kept_failures = {}
+
+    def keep_failure(shot, seen):
+        """The screen a list reading failed on, as a private PNG in the
+        plugin's data directory (failures/soul_weapon_list.png, at most once
+        an hour): the material to calibrate the reader on. Never a gesture."""
+        now = ports.clock.monotonic()
+        if now - kept_failures.get("list", -FAILURE_KEEP_EVERY) < FAILURE_KEEP_EVERY:
+            return
+        kept_failures["list"] = now
+        path = ports.data_path(os.path.join("failures", "soul_weapon_list.png")) \
+            if callable(getattr(ports, "data_path", None)) else None
+        if not path or not write_png(path, shot):
+            return
+        ports.log("normal", "Soul weapon: list failure screen kept "
+                  f"(rows {len(seen.get('rows') or [])}, selected {seen.get('selected')}, "
+                  f"tag {seen.get('tag')}, open {seen.get('open')})")
+
     by_id = {entry["id"]: entry for entry in table["weapons"]}
     saved = ports.store.saved.get("soul_weapon") or {}
     status = {"direction": saved.get("direction") if saved.get("direction") in (1, -1) else None,
@@ -443,6 +485,7 @@ def soul_weapon(ports, screens, reader, rules, table, helpers, engraving=None):
             if step[0] == "done":
                 break
             if step[0] == "fail":
+                keep_failure(shot, view)
                 raise Stop(step[1])
             if moves >= rules.MOST_MOVES:
                 raise Stop("{weapon} pas atteinte en {moves} gestes", weapon=target, moves=rules.MOST_MOVES)

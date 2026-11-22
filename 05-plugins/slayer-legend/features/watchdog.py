@@ -660,7 +660,9 @@ def watchdog(ports, screens, stage, rules, numeral_of, modes, mines, launches, l
                 stopped = await ports.stop_game()
         except ports.Busy as e:
             say("normal", "Stuck-farming restart deferred: {why}", {"why": e.t})
-            status["stuck"] = {**status["stuck"], "restarted_at": None}
+            # Not restarted: neither its time nor its count holds.
+            status["stuck"] = {**status["stuck"], "restarted_at": None,
+                               "restarts": max(0, status["stuck"].get("restarts", 1) - 1)}
             return False
         say("warning", "{mode}: blocked for {minutes} min ({why}); game restarted",
             {"mode": rules.MODE_NAMES.get(name, name), "minutes": rules.STUCK_RESTART // 60, "why": reason})

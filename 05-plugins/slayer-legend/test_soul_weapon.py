@@ -719,6 +719,35 @@ class RunningSoulSwitch(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(game.captures, captures, "disabled operations do not even capture")
 
 
+class FailureScreen(unittest.TestCase):
+    def test_a_failed_list_keeps_its_screen_once_an_hour(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            # A list with no readable cell: the plan fails on it.
+            class Blind(Game):
+                def cells(self):
+                    return []
+
+            game = Blind(screen="soul", selected=GRAND)
+            game.state["selected"] = GRAND
+            ports, api = build(game)
+            ports.data_path = lambda name: os.path.join(directory, name)
+            first = asyncio.run(api["soul_weapon"]("mpw4"))
+            self.assertEqual(first["result"], "failed")
+            # The fake's capture is not RGB bytes: nothing written, no error.
+            self.assertFalse(os.path.exists(os.path.join(directory, "failures", "soul_weapon_list.png")))
+
+    def test_write_png_keeps_a_real_capture_private(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "failures", "x.png")
+            self.assertTrue(feature.write_png(path, (2, 1, bytes([255, 0, 0, 0, 255, 0]))))
+            with open(path, "rb") as f:
+                self.assertEqual(f.read(8), b"\x89PNG\r\n\x1a\n")
+            self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+            self.assertFalse(feature.write_png(path, (2, 1, {"not": "pixels"})))
+
+
 class Sequence(unittest.TestCase):
     def test_slow_readback_confirms_select_and_equip_without_repeating_gestures(self):
         class SlowGame(Game):

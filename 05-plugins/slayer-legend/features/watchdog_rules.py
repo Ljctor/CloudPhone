@@ -879,10 +879,20 @@ def bar_look(kept, value, now):
 # restart is not restarted in a loop.
 STUCK_RESTART = 10 * 60
 STUCK_RESTART_EVERY = 30 * 60
+# A restart that did not make the mode healthy again doubles the wait for
+# the next one (30, 60, 120, then 240 minutes): every restart puts the game
+# back in its slow first minutes, so a cause a restart cannot fix (a screen
+# the plugin cannot read) must not cost the frame rate all night.
+STUCK_RESTART_MOST = 4 * 60 * 60
 
 
 def stuck_fresh():
-    return {"since": None, "restarted_at": None}
+    return {"since": None, "restarted_at": None, "restarts": 0}
+
+
+def stuck_wait(restarts):
+    """The wait after restarts restarts in a row that did not help."""
+    return min(STUCK_RESTART_MOST, STUCK_RESTART_EVERY * 2 ** max(0, restarts - 1))
 
 
 def stuck_look(kept, healthy, now, playing=False):
@@ -892,14 +902,17 @@ def stuck_look(kept, healthy, now, playing=False):
     count starts over: the user may be the one in a menu). restart: the
     mode has not been healthy for STUCK_RESTART seconds and no restart
     happened in the last STUCK_RESTART_EVERY seconds."""
-    if healthy or playing:
+    kept = {**stuck_fresh(), **kept}
+    if healthy:
+        return {**kept, "since": None, "restarts": 0}, False
+    if playing:
         return {**kept, "since": None}, False
     since = now if kept["since"] is None else kept["since"]
     kept = {**kept, "since": since}
     last = kept["restarted_at"]
-    due = now - since >= STUCK_RESTART and (last is None or now - last >= STUCK_RESTART_EVERY)
+    due = now - since >= STUCK_RESTART and (last is None or now - last >= stuck_wait(kept["restarts"]))
     if due:
-        kept = {**kept, "since": None, "restarted_at": now}
+        kept = {**kept, "since": None, "restarted_at": now, "restarts": kept["restarts"] + 1}
     return kept, due
 
 

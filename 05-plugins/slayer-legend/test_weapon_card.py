@@ -83,6 +83,27 @@ class StuckRestart(unittest.TestCase):
         self.assertEqual(restarts[0], 600)
         self.assertTrue(all(b - a >= watchdog_rules.STUCK_RESTART_EVERY for a, b in zip(restarts, restarts[1:])))
 
+    def test_restarts_that_do_not_help_back_off_to_four_hours(self):
+        # Blocked all night (2026-11-21/22: 20 restarts for one unreadable
+        # list, each one resetting the game to its slow first minutes).
+        restarts = self.run_looks([(False, False)] * (12 * 3600 // 15 + 1))
+        gaps = [b - a for a, b in zip(restarts, restarts[1:])]
+        self.assertEqual(gaps[:4], [1800, 3600, 7200, 14400])
+        self.assertTrue(all(gap == watchdog_rules.STUCK_RESTART_MOST for gap in gaps[3:]))
+        self.assertLessEqual(len(restarts), 6)
+
+    def test_a_healthy_look_resets_the_backoff_but_user_input_does_not(self):
+        kept = watchdog_rules.stuck_fresh()
+        kept, _ = watchdog_rules.stuck_look({**kept, "restarts": 3}, False, 0, playing=True)
+        self.assertEqual(kept["restarts"], 3)
+        kept, _ = watchdog_rules.stuck_look(kept, True, 15)
+        self.assertEqual(kept["restarts"], 0)
+
+    def test_state_saved_before_the_backoff_still_reads(self):
+        kept, due = watchdog_rules.stuck_look({"since": 0, "restarted_at": None}, False, 600)
+        self.assertTrue(due)
+        self.assertEqual(kept["restarts"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
