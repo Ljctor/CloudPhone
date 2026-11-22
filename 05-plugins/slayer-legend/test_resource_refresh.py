@@ -745,6 +745,23 @@ class ResourceRefresh(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(inputs, [])
         self.assertEqual(captures, [])
 
+    async def test_automatic_requests_keep_the_visit_interval(self):
+        # 2026-11-22: the progression audit asked for weapon_l3 every minute
+        # and each request started a visit at once: 444 visits in 24 h,
+        # mostly one minute apart, each one leaving the parking screen.
+        model, inputs, captures, observed, intents, hooks, ports, api = self.build()
+        first = await api["tick"]()
+        self.assertIn(first["result"], ("complete", "partial"))
+        visits = len([1 for source, action in inputs if action == "close"])
+        model["now"] += 60
+        queued = api["request_refresh"](["weapon_l3"])
+        self.assertGreaterEqual(queued["next_at"], first["last_attempt"] + rules.EVERY)
+        await api["tick"]()
+        self.assertEqual(len([1 for source, action in inputs if action == "close"]), visits)
+        # The page's own request is the user's: it may start a visit now.
+        urgent = api["request_refresh"](["weapon_l3"], urgent=True)
+        self.assertLessEqual(urgent["next_at"], model["now"])
+
     async def test_cancelled_supervision_does_not_arm_automation(self):
         model, inputs, captures, observed, intents, hooks, ports, api = self.build(verified=False)
         hooks["input"] = lambda *args: api["cancel"]()

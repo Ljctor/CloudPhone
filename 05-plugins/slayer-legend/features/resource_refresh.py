@@ -45,13 +45,17 @@ def resource_refresh(ports, screens, navigation, equipment, weapon, scrolling, m
                 "requested": {field: at for field, at in status["requested"].items()
                               if status["read"].get(field, 0) < at}}
 
-    def request_refresh(fields):
-        """Queue metadata for the existing actor; never bypass its mode/lease gates."""
+    def request_refresh(fields, urgent=False):
+        """Queue metadata for the existing actor; never bypass its mode/lease gates.
+        An automatic request (the progression audit asks every minute) never
+        brings the next visit closer than EVERY after the last one: each
+        visit leaves the parking screen. urgent: the user's own request."""
         wanted = set(fields) & set((*rules.RESOURCE_FIELDS, *rules.EXTRA_FIELDS))
         if wanted:
             now = ports.clock.wall()
             status["requested"].update({field: now for field in wanted})
-            status["next_at"] = min(status["next_at"], now)
+            soonest = now if urgent else max(now, (status["last_attempt"] or 0) + rules.EVERY)
+            status["next_at"] = min(status["next_at"], soonest)
         return state()
 
     def report(result, reason=None):
@@ -510,7 +514,7 @@ def resource_refresh(ports, screens, navigation, equipment, weapon, scrolling, m
                 raise ValueError()
         except (ValueError, TypeError):
             return ports.respond({"error_t": ports.t("Attendu : {expected}", expected="{}")}, status=400)
-        queued = request_refresh((*rules.RESOURCE_FIELDS, *rules.EXTRA_FIELDS))
+        queued = request_refresh((*rules.RESOURCE_FIELDS, *rules.EXTRA_FIELDS), urgent=True)
         return ports.respond({"accepted": True, **queued}, status=202)
 
     async def handle_supervised(request):
