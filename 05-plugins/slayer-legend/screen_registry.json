@@ -55,7 +55,7 @@
         {"share": "TOP_EMERALD", "test": "green", "above": 0.15},
         {"patch": "battle_emerald", "limit": 0.6}
       ],
-      "fixtures": ["battle_emerald", "battle_menu_labels", "battle_mana_bar", "top_currencies_battle", "top_currencies_equipment", "top_currencies_shaded", "top_currencies_live_720"]
+      "fixtures": ["battle_emerald", "battle_menu_labels", "battle_mana_bar", "top_currencies_battle", "top_currencies_equipment", "top_currencies_shaded", "top_currencies_live_720", "top_currencies_touching_480"]
     },
     "saver": {
       "battle_viewport": {"size": "none", "rect": null, "source": "fixtures/saver_mode.txt", "calibrated": true, "shaded": false},

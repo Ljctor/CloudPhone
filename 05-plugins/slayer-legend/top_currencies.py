@@ -118,12 +118,42 @@ def _character(glyph, scale=1.0):
     score, char = scores[0]
     if score > 0.20:
         return None
-    if scores[1][0] - score < 0.045 and {char, scores[1][1]} == {"0", "8"}:
+    # 0 and 8 differ by the middle bar alone: decide on it whenever they are
+    # the two closest (a 0 read as 8 at a gap of 0.048: diamonds 3,019 read
+    # 3,819, 2026-11-22), not only when their scores nearly tie.
+    if scores[1][0] - score < 0.1 and {char, scores[1][1]} == {"0", "8"}:
         middle = glyph[height // 2]
         return "8" if all(pixel == "#" for pixel in middle[1:-1]) else "0"
     if scores[1][0] - score < 0.045:
         return None
     return char
+
+
+def _trimmed(glyph):
+    """glyph without its empty edge rows and columns; None when empty."""
+    rows = [y for y, row in enumerate(glyph) if "#" in row]
+    cols = [x for x in range(len(glyph[0])) if any(row[x] == "#" for row in glyph)]
+    if not rows or not cols:
+        return None
+    return tuple(row[cols[0]:cols[-1] + 1] for row in glyph[rows[0]:rows[-1] + 1])
+
+
+def _touching(glyph, scale=1.0):
+    """The characters of a run where two glyphs touch (at 480x1040 the game
+    draws "13" or ",6" with no gap: 2026-11-22, emeralds 139,688): every
+    cut into two readable glyphs; one answer when all such cuts agree,
+    else None (an uncertain cut leaves the counter unread)."""
+    width = len(glyph[0])
+    found = set()
+    for cut in range(1, width):
+        left = _trimmed(tuple(row[:cut] for row in glyph))
+        right = _trimmed(tuple(row[cut:] for row in glyph))
+        if left is None or right is None:
+            continue
+        pair = (_character(left, scale), _character(right, scale))
+        if None not in pair:
+            found.add("".join(pair))
+    return found.pop() if len(found) == 1 else None
 
 
 def read(shot, field):
@@ -139,7 +169,9 @@ def read(shot, field):
         glyphs = _glyphs(shot, field, shade)
         if not 1 <= len(glyphs) <= 11:
             continue
-        characters = [_character(glyph, width / 480) for glyph in glyphs]
+        scale = width / 480
+        characters = [_character(glyph, scale) or (_touching(glyph, scale) if len(glyph[0]) / scale >= 8 else None)
+                      for glyph in glyphs]
         if None in characters:
             continue
         text = "".join(characters)

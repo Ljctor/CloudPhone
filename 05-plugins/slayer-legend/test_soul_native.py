@@ -13,15 +13,18 @@ native = load('soul_native')
 souls = load('soul_counters')
 
 ROWS = {
-    'souls_native_480_b': ('254,201,546,354', '36,385,679,793', '37,280,529,183'),
-    'souls_native_480_c': ('254,347,147,922', '36,489,037,307', '37,309,679,681'),
-    'souls_native_480_e': ('254,430,020,810', '36,517,059,803', '37,340,859,020'),
+    'souls_native_480_b': ('254,201,546,354', '36,385,679,793', '37,280,529,183', '747,952,639'),
+    'souls_native_480_c': ('254,347,147,922', '36,489,037,307', '37,309,679,681', '747,952,639'),
+    'souls_native_480_e': ('254,430,020,810', '36,517,059,803', '37,340,859,020', '747,952,639'),
     # Independently captured AFTER the reader family was fixed. Green's
     # tiny text is certified by unique whole-line source-raster agreement;
     # its exact value was not a reliable manual transcription on its own.
-    'souls_native_480_unseen': ('256,678,455,641', '36,950,731,564', '37,592,023,104'),
-    'souls_native_480_changed': ('256,781,295,113', '36,980,936,696', '37,592,023,104'),
+    'souls_native_480_unseen': ('256,678,455,641', '36,950,731,564', '37,592,023,104', '747,952,639'),
+    'souls_native_480_changed': ('256,781,295,113', '36,980,936,696', '37,592,023,104', '747,952,639'),
 }
+# White souls: the fourth box, same step (it was missing until 2026-11-22, so
+# white stayed at 0). A second, different real balance from another capture.
+WHITE = {'souls_white_native_480': '370,988,194'}
 
 
 def rows_of(shot, colour):
@@ -49,7 +52,11 @@ class NativeSouls(unittest.TestCase):
         self.assertIsNotNone(result)
         for colour,text in zip(native.BOXES,ROWS['souls_native_480_e']):
             self.assertEqual(result[colour]['text'],text)
-        self.assertIsNone(native.read(screen('souls_native_480_e'),'white'))
+        self.assertEqual(result['white']['value'], 747952639)
+
+    def test_white_reads_another_real_balance(self):
+        for fixture, text in WHITE.items():
+            self.assertEqual(native.read(screen(fixture), 'white')['text'], text)
 
     def test_missing_digit_cannot_become_a_smaller_plausible_balance(self):
         rows=rows_of(screen('souls_native_480_e'),'blue')

@@ -13,7 +13,10 @@ import math
 NATIVE_DIGITS_CALIBRATED = True
 MAX_LINE_ERROR = .0001
 MIN_RELATIVE_MARGIN = .02
-BOXES = {"green": (101,491,166,516), "blue": (194,491,260,516), "red": (288,491,353,516)}
+# White follows the same 93.5 px step (it was missing, so white souls never
+# read in full digits and stayed at 0; checked on a real capture, 2026-11-22).
+BOXES = {"green": (101,491,166,516), "blue": (194,491,260,516), "red": (288,491,353,516),
+         "white": (381,491,447,516)}
 # (width, height, left bearing, top bearing, advance, binary raster rows).
 # AaSirius1 font, independent source glyphs; no observed amount enters these.
 import importlib.util

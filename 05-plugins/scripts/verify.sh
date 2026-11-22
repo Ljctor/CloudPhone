@@ -45,6 +45,8 @@ print("Private oral developer-review queue: OK")
 '
 # Owned balance crops and identity guards; no gameplay input.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_resource_balances.py -q
+# Emeralds and diamonds: touching digits read by their only agreeing cut; 0/8 by the bar.
+python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_top_currencies.py -q
 # Real reviewed crops distinguish red drag ghosts from actionable controls;
 # this check stays deterministic and never gestures on the installed game.
 python3 "$(dirname "$0")/../slayer-legend/test_screen_model.py" EngravingPreview Registry Tree

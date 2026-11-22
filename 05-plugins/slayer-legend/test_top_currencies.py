@@ -26,6 +26,8 @@ class TopCurrencies(unittest.TestCase):
             ("top_currencies_battle", 276362, 984),
             ("top_currencies_equipment", 276362, 1494),
             ("top_currencies_shaded", 276362, 984),
+            # "13" and ",6" drawn touching; a 0 once read as 8 (3,819).
+            ("top_currencies_touching_480", 139688, 3019),
         ):
             shot = fixtures.screen(name)
             self.assertEqual(currencies.read(shot, "emerald")["value"], emerald, name)
