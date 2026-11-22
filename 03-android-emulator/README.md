@@ -53,6 +53,8 @@ the same conditions compare; fps is the game layer's SurfaceFlinger frames.
 | 2026-10-18 (fps phase A) | lavapipe | 480×1040 | 4 / 8 GB | not recorded | uptime not recorded | ~16.5 | frame time p50 58 ms, p95 85 ms; emulator 4.5–5.4 host cores |
 | 2026-10-19 | lavapipe | 480×1040 | 4 / 8 GB | first 5 minutes | freshly restarted | 19.6–19.8 | the series of launch options below |
 | 2026-10-19 | lavapipe | 480×1040 | 4 / 8 GB | steady state | freshly restarted | 30.6 (worst 10 s 28.7) | p95 53 ms, p99 61 ms; main thread 94 % of one vCPU; emulator ~4.8 host cores |
+| 2026-11-22 | lavapipe | 480×1040 | 4 / 8 GB | not recorded (game restarted every 30 min overnight) | up 2 d 17 h, 18.7 GB RSS | 11.2 | game 700.0.6; UnityMain 94.6 %; emulator 4.2 host cores, host 30 % free |
+| 2026-11-22 | lavapipe | 480×1040 | 4 / 8 GB | steady state (9 min after launch) | freshly restarted | 13.3–13.8 | game 700.0.6; UnityMain 94 %; plugin off: 13.8, on: 12.9 (about 1 fps for its captures) |
 
 The game's Power Saving Mode saves nothing on this host: on its near-black
 screen (2026-10-20, emulator up 23 h, read-only, no baseline) the game layer
@@ -122,6 +124,11 @@ regime); one emulator restart separates the two groups:
 The one transferable lesson: anything that loads the host or stalls the
 swap path costs frames. A freshly restarted emulator was also 12–15 % faster
 than one up for a day; that is being measured separately.
+On 2026-11-22 (game 700.0.6) the steady state measured 13.3–13.8 fps on a
+freshly restarted emulator, against 30.6 on 2026-10-19: the game's main
+thread is again the limit (94 % of one vCPU), not the host (35 % free) nor
+the plugin (about 1 fps). Not explained yet; the game's own graphics
+options have not been compared.
 
 Measure on the server, as root, while the app to compare is on screen and
 animating:

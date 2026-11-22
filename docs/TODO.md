@@ -18,6 +18,16 @@
   real capture of Battle settings showing it and the wanted value per mode.
   Nothing is tapped there until then (no gesture on a screen never seen).
 
+### Frame rate (2026-11-22)
+
+- [ ] Steady state is 13.3–13.8 fps on a fresh emulator (30.6 on 2026-10-19),
+  main thread bound. Waiting on the user: may the game's own graphics
+  options be lowered? Nothing in the game's settings is tapped until then.
+- [x] Stuck-game restarts back off (30, 60, 120, 240 min): every restart
+  costs the game's slow first minutes.
+- [ ] Soul Weapon "weapons list unreadable": the failing screen is now kept
+  (plugin data, failures/soul_weapon_list.png); recalibrate from it.
+
 ### Robustness batch (2026-11-21, `3215403`)
 
 - [x] Close an ordinary weapon card left open (Enhance with a cube cost) by
