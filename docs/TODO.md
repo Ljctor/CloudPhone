@@ -23,6 +23,11 @@
 - [ ] Steady state is 13.3–13.8 fps on a fresh emulator (30.6 on 2026-10-19),
   main thread bound. Waiting on the user: may the game's own graphics
   options be lowered? Nothing in the game's settings is tapped until then.
+- [ ] Server lag (2026-11-22): no host bottleneck found (4 GHz, no throttling,
+  35 % free, no swap); the descriptor trace, vCPU priority and llvmpipe
+  priority change nothing measurable (12–14 fps every run). Waiting on the
+  user: lower the game's graphics options, and/or 6 guest cores (Android
+  restart); and whether the lag is the picture or the touch delay.
 - [x] Stuck-game restarts back off (30, 60, 120, 240 min): every restart
   costs the game's slow first minutes.
 - [ ] Soul Weapon "weapons list unreadable": the failing screen is now kept
