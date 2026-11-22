@@ -521,6 +521,26 @@ class ResourceRefresh(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("cubes", second["deferred_groups"])
         self.assertEqual(model["screen"], "soul_weapon")
 
+    async def test_a_slow_visit_out_of_time_returns_to_the_soul_weapon_screen(self):
+        # 2026-11-22: at about 11 fps every visit ran out of time inside
+        # Equipment and stopped there, 93 times; the game was left off its
+        # parking screen. Captures of 5 to 8 s each.
+        for cost in (5, 6, 8):
+            model, inputs, captures, observed, intents, hooks, ports, api = self.build()
+            capture = ports.capture
+
+            async def slow(max_age=0):
+                model["now"] += cost
+                return await capture(max_age)
+            ports.capture = slow
+            result = await api["tick"]()
+            self.assertIn(result["result"], ("partial", "complete"), (cost, result["reason_t"]))
+            self.assertEqual(model["screen"], "soul_weapon", cost)
+            self.assertIsNone(ports.lease.state())
+            self.assertLess(model["now"], 100 + rules.DEADLINE + rules.RETURN_GRACE + 3 * cost)
+            # Whatever was read on the way stays read.
+            self.assertIn("gold", result["read"])
+
     async def test_first_l3_visit_bootstraps_two_exact_observations_within_its_deadline(self):
         model, inputs, captures, observed, intents, hooks, ports, api = self.build()
         hooks["rates"] = {"weapon_l3": None, "accessory_l3": None}

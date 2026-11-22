@@ -32,6 +32,11 @@ SOULS_WINDOW = 1800
 # Cube/L3 balances are visible only on particular screens; retain a dated
 # measurement across visits without inventing samples while they are hidden.
 RESOURCE_WINDOW = 1800
+# The shortest window a kept per-hour rate may span (seconds): a slope over
+# a few seconds is noise. Before 2026-11-22, rows of 0/h over 0.1 s and of
+# 12.9 M cubes/h over 11 s were kept and shown as the configuration's rate.
+# Gold reads every digit and moves every second; the others step rarely.
+RATE_MIN_SPAN = {"gold": 60, "other": 300}
 
 
 def empty():

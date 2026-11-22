@@ -18,7 +18,11 @@ def load(name):
 
 
 feature = load('features/rate_history')
+production_rules = load('features/gold_rules')
+# The timing tests below use windows of a few seconds: they check how samples
+# are attributed, not the minimum span (MinimumSpan checks that).
 rules = load('features/gold_rules')
+rules.RATE_MIN_SPAN = {}
 engraving = load('features/engraving')
 
 
@@ -581,3 +585,44 @@ class History(unittest.TestCase):
             self.sample('gold', 100, self.now + 1)
             self.sample('gold', 110, self.now + 1)
             self.assertIsNone(self.row()['rate_per_hour'])
+
+
+class MinimumSpan(unittest.TestCase):
+    """A per-hour rate over a few seconds is noise, not a measurement."""
+
+    def test_production_minimum_spans(self):
+        self.assertEqual(production_rules.RATE_MIN_SPAN, {"gold": 60, "other": 300})
+        self.assertFalse(feature.long_enough(production_rules, "gold", 0.1))
+        self.assertTrue(feature.long_enough(production_rules, "gold", 60))
+        self.assertFalse(feature.long_enough(production_rules, "cubes", 11.4))
+        self.assertTrue(feature.long_enough(production_rules, "soul_green", 593.7))
+        self.assertFalse(feature.long_enough(production_rules, "cubes", float("nan")))
+
+    def test_short_saved_rows_are_dropped_on_load(self):
+        # Real rows kept before 2026-11-22: cubes 12.9 M/h over 11.4 s and
+        # gold 0/h over 0.1 s are dropped; souls over ~10 min stay.
+        target = {"stage": 920, "preset": "III", "soul_weapon": {"id": 43, "variant": "Gold-maxed"}}
+        key = feature.key_of("mpw18", target)
+
+        def row(rate, start, span):
+            return {"rate_per_hour": rate, "measured_at": start + span, "window_start": start,
+                    "window_end": start + span, "span": span, "revision": "r", "config_index": key,
+                    "episode_since": start, "capture_epoch": 0, "source": "observed_window"}
+        saved = {"config_rate_history": {"version": 1, "configs": {key: {
+            "mode": "mpw18", "target": target, "revision": "r",
+            "rates": {"cubes": row(12911204.3, 100.0, 11.375), "gold": row(0.0, 200.0, 0.125),
+                      "soul_green": row(1737432058.8, 300.0, 593.75)}}}}}
+        sections = {}
+        ports = NS(store=NS(saved=saved, register=sections.__setitem__, save=lambda: None),
+                   clock=NS(wall=lambda: 10000.0, monotonic=lambda: 10000.0),
+                   last_input=lambda: None, enabled=lambda: True,
+                   on_relaunch=lambda *a: None, on_action=lambda *a: None, respond=lambda value: value)
+        table = {"fields": ["drop"], "stages": [["W"] for _ in range(1000)]}
+        built = feature.rate_history(
+            ports, production_rules, {"state": lambda: {"mode": "mpw18", "state": "farming"},
+                                      "on_setup_verified": lambda *a: None, "mode_epoch": lambda: 0},
+            {"loadout": lambda mode: copy.deepcopy(target), "revision": lambda mode: "r"},
+            {"on_read": lambda callback: (lambda: None)},
+            {"on_repair": lambda *a: None}, table)
+        kept = sections["config_rate_history"]()["configs"][key]["rates"]
+        self.assertEqual(sorted(kept), ["soul_green"])

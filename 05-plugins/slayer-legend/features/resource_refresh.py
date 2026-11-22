@@ -18,6 +18,11 @@ class UnreadCounter(Stopped):
     pass
 
 
+class OutOfTime(Stopped):
+    """The visit's budget ran out: the counters left are deferred, and the
+    return to the Soul Weapon screen still gets its own reserve."""
+
+
 def resource_refresh(ports, screens, navigation, equipment, weapon, scrolling, modes, farming, gold, rules, loadout=None):
     saved = ports.store.saved.get("resource_refresh") or {}
     status = {"active": False, "result": "idle", "intention": None, "reason_t": None,
@@ -29,7 +34,7 @@ def resource_refresh(ports, screens, navigation, equipment, weapon, scrolling, m
                                   if name in ("cubes", "weapon_l3", "accessory_l3")],
               "phase_outcomes": {}, "requested": {}}
     running = {"task": None, "mode": None, "deadline": None, "reported": None, "supervised_task": None,
-               "cancelled": False, "supervised": False, "loadout": None}
+               "cancelled": False, "supervised": False, "loadout": None, "returning": False}
     ports.store.register("resource_refresh", lambda: {key: status[key] for key in (
         "last_attempt", "last_complete", "read", "supervised_verified", "deferred_groups")})
 
@@ -67,8 +72,12 @@ def resource_refresh(ports, screens, navigation, equipment, weapon, scrolling, m
                 or not rules.eligible(current, ports.enabled(), recovery(), supervised=running["supervised"], in_visit=True)
                 or farming["soul_weapon_switch"]() != "real" or ports.pause_left() > 0):
             raise Interrupted("refresh no longer authorized")
-        if ports.clock.monotonic() >= running["deadline"]:
-            raise Stopped("resource visit exceeded its time budget")
+        # The return to the parking screen has its own reserve past the
+        # visit's deadline: a visit out of time must never strand the game
+        # in Equipment (it did, 2026-11-22, on a slow frame rate).
+        limit = running["returning"] or running["deadline"]
+        if ports.clock.monotonic() >= limit:
+            raise OutOfTime("resource visit exceeded its time budget")
 
     def identity(seen):
         if seen.get("screen") != "battle":
@@ -366,6 +375,9 @@ def resource_refresh(ports, screens, navigation, equipment, weapon, scrolling, m
     async def return_to_park():
         """Only calibrated read-only returns, while still authorized and
         holding this visit's lease. Never cleanup through a user's input."""
+        if not running["returning"]:
+            # The return's own deadline, from when it starts.
+            running["returning"] = ports.clock.monotonic() + rules.RETURN_GRACE
         _, source = await look()
         if source == "soul_weapon":
             return
@@ -406,10 +418,10 @@ def resource_refresh(ports, screens, navigation, equipment, weapon, scrolling, m
         status["phase_outcomes"] = {}
         status["last_attempt"] = ports.clock.wall()
         running.update(task=asyncio.current_task(), mode=current["mode"], deadline=ports.clock.monotonic() + rules.DEADLINE,
-                       cancelled=False, supervised=supervised,
+                       cancelled=False, supervised=supervised, returning=False,
                        loadout=copy.deepcopy(loadout(current["mode"]) if loadout else None))
         try:
-            async with ports.leased(rules.HOLDER, "refresh resource balances", rules.DEADLINE + 10):
+            async with ports.leased(rules.HOLDER, "refresh resource balances", rules.DEADLINE + rules.RETURN_GRACE + 10):
                 status["active"] = True
                 report("running")
                 try:
@@ -419,6 +431,14 @@ def resource_refresh(ports, screens, navigation, equipment, weapon, scrolling, m
                             status["missing"].append(field)
                 except (ports.Busy, Interrupted, asyncio.CancelledError):
                     raise
+                except OutOfTime:
+                    # What was read is kept; what was not is deferred to the
+                    # next visit. Back to the parking screen in its reserve.
+                    await return_to_park()
+                    for field in rules.RESOURCE_FIELDS:
+                        if status["read"].get(field, float("-inf")) < status["last_attempt"] and field not in status["missing"]:
+                            status["missing"].append(field)
+                    status["timeouts"] = status.get("timeouts", 0) + 1
                 except Exception:
                     try:
                         await return_to_park()

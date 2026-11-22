@@ -135,6 +135,7 @@ python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_equip
 # Budget-deferred phases go before repeated reads; OCR misses stay independently diagnosed.
 # Explicit supervised visits may repeat; duplicate requests remain refused under the shared lease.
 # Cubes get two current observations even when an older global slope exists; return reserve wins.
+# Includes: a visit out of time (slow frame rate) still returns to Soul Weapon.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_resource_refresh.py -q
 # Overlay groups hourly analysis and display settings; rate icons stay distinct.
 node "$(dirname "$0")/../slayer-legend/test_page_gold.mjs"

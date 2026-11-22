@@ -16,6 +16,9 @@ BOOTSTRAP_GAP = 10
 CUBE_READ_WAIT = 8
 CUBE_READ_POLL = .75
 RETURN_RESERVE = 15
+# How long the return to the parking screen may take, from when it starts
+# (even past DEADLINE): four looks and two taps at a slow frame rate.
+RETURN_GRACE = 60
 REQUIRED_SCREENS = ("battle", "equipment_weapon", "equipment_accessories", "weapon_detail", "soul_weapon")
 MOVES = {"battle": ("menu_equipment",),
          "equipment_weapon": ("inspect_weapon", "scroll", "accessories", "soul_weapon", "close_tab"),

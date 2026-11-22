@@ -29,6 +29,13 @@ def finite(value):
         return False
 
 
+def long_enough(rules, field, span):
+    """Whether a rate's window spans enough time to be a measurement
+    (rules.RATE_MIN_SPAN: gold, else the other counters)."""
+    least = getattr(rules, "RATE_MIN_SPAN", {})
+    return finite(span) and span >= least.get(field, least.get("other", 0))
+
+
 def target_of(part):
     if not isinstance(part, dict):
         return None
@@ -90,6 +97,7 @@ def rate_history(ports, rules, modes, loadouts, game, watchdog, table, screens=N
                     and row['rate_per_hour'] >= 0 and 0 <= row['episode_since'] <= row['window_start'] < row['window_end']
                     and row['window_end'] == row['measured_at'] <= ports.clock.wall()
                     and row['span'] == row['window_end'] - row['window_start']
+                    and long_enough(rules, field, row['span'])
                     and (field != 'gold' or row.get('normalization') is None
                          or row.get('normalization') == 'gold_scroll_half_v1'
                          and type(row.get('scroll_active')) is bool)):
@@ -305,6 +313,8 @@ def rate_history(ports, rules, modes, loadouts, game, watchdog, table, screens=N
             if rate is None or not finite(rate * 3600) or len(samples) < 2 or samples[0][0] < episode['since']:
                 rejected(event, 'insufficient_attributed_samples')
                 continue
+            if not long_enough(rules, field, samples[-1][0] - samples[0][0]):
+                continue  # not yet a measurement: the window keeps filling
             key = key_of(episode['mode'], episode['target'])
             record = records.setdefault(key, {'mode': episode['mode'], 'target': episode['target'],
                                               'revision': episode['revision'], 'rates': {}})
