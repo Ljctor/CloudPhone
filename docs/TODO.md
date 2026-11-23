@@ -18,6 +18,20 @@
   real capture of Battle settings showing it and the wanted value per mode.
   Nothing is tapped there until then (no gesture on a screen never seen).
 
+### Companion bond per mode (2026-11-23)
+
+- [ ] Bond of Friendship (companions) arrives with game 700.0.7; the phone
+  still runs 700.0.6 (last update 2026-11-05), so its screen has never been
+  seen and nothing can be calibrated. Android is handled by another session:
+  no update or adb from here. Needs: the update, one capture of the bond
+  screen, and the wanted bond per mode (Gear, Gold, Soul Farming).
+
+### Plugin host cost (2026-11-23, `b86db42`)
+
+- [ ] Compare the gateway's cores while farming before/after: unattended
+  capture every 3 s (was 1.5 s), parked Soul Weapon OCR every 30 s (was
+  10 s). Not measured yet: the game was in free play, not in front.
+
 ### Frame rate (2026-11-22)
 
 - [ ] Steady state is 13.3–13.8 fps on a fresh emulator (30.6 on 2026-10-19),
