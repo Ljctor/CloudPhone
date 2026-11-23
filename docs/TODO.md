@@ -20,11 +20,11 @@
 
 ### Companion bond per mode (2026-11-23)
 
-- [ ] Bond of Friendship (companions) arrives with game 700.0.7; the phone
-  still runs 700.0.6 (last update 2026-11-05), so its screen has never been
-  seen and nothing can be calibrated. Android is handled by another session:
-  no update or adb from here. Needs: the update, one capture of the bond
-  screen, and the wanted bond per mode (Gear, Gold, Soul Farming).
+- [x] Per-mode Bond of Friendship (1 to 5) in the loadouts and the mode
+  dialogs, saved and shown as not applied in game.
+- [ ] Apply it in game: no capture of its screen exists (screen archive,
+  manual captures, logs all searched). Needs one capture (page: navigation
+  debug, save the screen) and the companion screen's route to it.
 
 ### Plugin host cost (2026-11-23, `b86db42`)
 

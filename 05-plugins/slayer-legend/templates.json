@@ -417,5 +417,6 @@
   "Combat de la mine": "Mine battle",
   "Vérification de la progression interrompue · nouvelle lecture nécessaire": "Progression check interrupted · new reading required",
   "{count} relevés restent historiques · lecteur actuel indisponible": "{count} readings remain historical · live reader unavailable",
-  "Écran non reconnu": "Unrecognized screen"
+  "Écran non reconnu": "Unrecognized screen",
+  "Bond of Friendship : un de {choices}": "Bond of Friendship: one of {choices}"
 }

@@ -147,6 +147,9 @@ node "$(dirname "$0")/../slayer-legend/test_page_mode.mjs"
 # Recovery messages stay bound to their weapon/variant; accepted fields and
 # supported placement do not repeat an unverified capability status.
 node "$(dirname "$0")/../slayer-legend/test_page_engraving.mjs"
+# Bond of Friendship per mode: 1 to 5, saved with the loadout, shown as not applied.
+node "$(dirname "$0")/../slayer-legend/test_page_bond.mjs"
+python3 "$(dirname "$0")/../slayer-legend/test_engraving.py" Bond
 # Accepted targets supersede stale viewer preferences without discarding active drafts.
 node "$(dirname "$0")/../slayer-legend/test_page_engraving_sync.mjs"
 # Placement capability comes from executor calibration; inventory remains unverified.

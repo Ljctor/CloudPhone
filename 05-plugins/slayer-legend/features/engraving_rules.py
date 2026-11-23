@@ -565,8 +565,12 @@ def soul_weapon(chosen, table, rotate=False):
     return {"id": weapon_id, "variant": name}, None
 
 
-FIELDS = ("stage", "preset", "soul_weapon")
+FIELDS = ("stage", "preset", "soul_weapon", "bond")
 TOP_STAGE = 99999
+# Bond of Friendship (companions): the page wanted per mode, 1 to 5, like the
+# other Battle settings sections. Kept and shown only: its screen has not
+# been captured yet, so no reader or gesture applies it (2026-11-23).
+BONDS = (1, 2, 3, 4, 5)
 
 
 def empty_loadout():
@@ -583,7 +587,8 @@ def loadout(body, table, rotate=False, stored=None):
     """POST /loadout's {mode, stage, preset, soul_weapon: {id, variant}}:
     ((mode, {stage, preset, soul_weapon}), None) or (None, the error, a
     status text). mode: mpw18 or mpw4; stage: the stage farmed, 1 to 99999;
-    preset: the Battle settings preset, I to V; soul_weapon: the weapon and
+    preset: the Battle settings preset, I to V; bond: Bond of Friendship, 1 to
+    5 (kept only, not applied in game yet); soul_weapon: the weapon and
     its engraving variant. A field absent keeps its stored value (stored:
     that mode's loadout as it is); a null one clears it."""
     if not isinstance(body, dict):
@@ -600,6 +605,11 @@ def loadout(body, table, rotate=False, stored=None):
         if body["preset"] is not None and body["preset"] not in PRESETS:
             return None, t("Préréglage de combat : un de {choices}", choices=", ".join(PRESETS))
         part["preset"] = body["preset"]
+    if "bond" in body:
+        bond = body["bond"]
+        if bond is not None and (type(bond) is not int or bond not in BONDS):
+            return None, t("Bond of Friendship : un de {choices}", choices=", ".join(map(str, BONDS)))
+        part["bond"] = bond
     if "soul_weapon" in body:
         chosen = body["soul_weapon"]
         if chosen is not None:
