@@ -44,7 +44,8 @@ class CaptureHealth(unittest.IsolatedAsyncioTestCase):
         final = producer.telemetry()
         self.assertNotIn("at", snapshots[2])
         self.assertEqual(snapshots[2]["consecutive_failures"], 3)
-        self.assertEqual(snapshots[2]["blind_seconds"], 3)
+        # Two unattended intervals since the last success.
+        self.assertEqual(snapshots[2]["blind_seconds"], 2 * module.OBSERVE_STABLE)
         self.assertEqual((final["attempts"], final["completed"], final["errors"], final["empty"], final["successes"]), (4, 4, 2, 1, 1))
         self.assertEqual(final["at"], 777)
         self.assertEqual(final["health"], "healthy")

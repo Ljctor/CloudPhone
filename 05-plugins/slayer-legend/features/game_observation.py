@@ -14,7 +14,11 @@ import time
 # Recent gestures need prompt recognition; stable foreground is still observed
 # without a browser. Process/focus probes remain slower than frame acquisition.
 OBSERVE_ACTIVE = 0.5
-OBSERVE_STABLE = 1.5
+# Unattended farming: every capture is a framebuffer read-back from the
+# software renderer, on the same host cores as the game (2026-11-22: the
+# plugin cost about 1 fps of 13). 3 s still gives two looks per menu
+# confirmation window and a gold sample every few seconds.
+OBSERVE_STABLE = 3.0
 OBSERVE_PROBE = 5.0
 READER_CONCURRENCY = 2
 FRAME_HISTORY = 8

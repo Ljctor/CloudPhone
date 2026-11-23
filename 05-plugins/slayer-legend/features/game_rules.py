@@ -150,8 +150,10 @@ READERS = {
     "badge": {"on": [("battle", None), ("battle", "plain")], "fields": ("preset",), "every": 0},
     "battle_settings": {"on": [("battle", "battle_settings")], "fields": ("preset",), "every": 0},
     "souls": {"on": [("battle", "soul_weapon")], "fields": ("souls", "souls_reading"), "every": 10},
+    # About 1 s of OCR per run; the parked weapon only changes on a setup or
+    # a user's input, and both force their own reads.
     "soul_weapon": {"on": [("battle", "soul_weapon")], "fields": ("soul_weapon_selected", "soul_weapon_equipped"),
-                    "every": 10},
+                    "every": 30},
     "equipment_l3": {"on": [("battle", "equipment_weapon"), ("battle", "equipment_accessories")],
                      "fields": ("weapon_l3", "accessory_l3"), "every": 10},
     "region": {"on": [("battle", "stage_select")], "fields": ("region",), "every": 5},
