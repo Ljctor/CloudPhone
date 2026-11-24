@@ -395,6 +395,55 @@ class Recovery(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(result['ok'])
         self.assert_complete(game)
 
+    def ambiguous_until_blind_move(self, game, times, misses=False):
+        """11-24 01:23: a dropped I lay along a full row, its position
+        ambiguous (cubes hidden under placed pieces). The drop lands one
+        column off; unique_preview_cells answers None until `times`
+        blind moves were sent."""
+        apply = game.apply
+        blind = []
+
+        def shifted(screen, action, point, end=None):
+            apply(screen, action, point, end)
+            if action == 'drag_piece':
+                preview = game.state['engraving']['preview']
+                preview['cells'] = [(r, c + 1) for r, c in preview['cells']]
+                row, col = preview['pivot']
+                preview['pivot'] = (row, col + 1)
+            elif action == 'move':
+                blind.append(point)
+                if misses:
+                    preview = game.state['engraving']['preview']
+                    preview['cells'] = [(r, c + 1) for r, c in preview['cells']]
+
+        game.apply = shifted
+        rules = SimpleNamespace(**vars(sw.setup_rules))
+        unique = rules.unique_preview_cells
+        rules.unique_preview_cells = lambda *args: None if len(blind) < times else unique(*args)
+        return rules, blind
+
+    async def test_one_blind_move_places_an_ambiguous_preview(self):
+        game = sw.vision_game(screen='engraving', pieces={})
+        rules, blind = self.ambiguous_until_blind_move(game, 1)
+        setup, ports = self.setup_for(game, rules=rules)
+        logged = []
+        log = ports.log
+        ports.log = lambda level, text: (logged.append(text), log(level, text))
+        _, result = await self.apply(setup, game)
+        self.assertTrue(result['ok'], result)
+        self.assert_complete(game)
+        self.assertTrue(any(text.startswith('Engraving preview blind move') for text in logged))
+
+    async def test_a_second_ambiguous_position_cancels_instead_of_guessing(self):
+        game = sw.vision_game(screen='engraving', pieces={})
+        rules, blind = self.ambiguous_until_blind_move(game, 99, misses=True)
+        setup, _ = self.setup_for(game, rules=rules)
+        with self.assertRaises(sw.stage_change.Stop):
+            await self.apply(setup, game)
+        self.assertEqual(len(blind), 1, 'one blind move per placement, never more')
+        self.assertIn(('soul_weapon_engraving_preview', 'cancel'), game.moves)
+        self.assertTrue(setup.state()['required'])
+
     async def test_legacy_empty_layout_never_counts_locks_as_recovery(self):
         game = sw.vision_game(screen='engraving', pieces={})
         setup, _ = self.setup_for(game, {'required': True, 'weapon_id': sw.VISION_ID})

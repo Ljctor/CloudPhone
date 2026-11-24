@@ -222,7 +222,9 @@ class ActualNativeCaptures(unittest.TestCase):
                 cells = reader.rows(shot)
                 self.assertEqual(len(cells), 4)
                 self.assertEqual([cell["selected"] for cell in cells], [False, False, True, False])
-                self.assertTrue(.68 < cells[1]["top"] < .69, "gold Ambition remains before Wild")
+                # 707/1040: the gold cell's whole height (its border's 2-row
+                # notch bridged); it read 712 while the notch cut it.
+                self.assertTrue(.675 < cells[1]["top"] < .69, "gold Ambition remains before Wild")
                 x, y = reader.select_point(cells[1])
                 self.assertTrue(.69 < y < .71)
                 # Removing the entire unrecognised interior card must
@@ -234,6 +236,23 @@ class ActualNativeCaptures(unittest.TestCase):
                     masked[start:start + 68 * 3] = bytes(68 * 3)
                 missing = NativeReaders.resized((sw, sh, bytes(masked)), width, height)
                 self.assertEqual(reader.rows(missing), [])
+
+    def test_notched_gold_border_keeps_the_list_readable(self):
+        # Two real failures (11-23 15:19, 11-24 01:18): the equipped gold
+        # cell's right border has a 2-row dark notch; the cell split in
+        # two short runs and the whole list read as unreadable.
+        for name, count in (("sw_list_notched_gold_480", 4), ("sw_list_notched_gold_b_480", 5)):
+            for width, height in ((480, 1040), (720, 1560)):
+                with self.subTest(fixture=name, width=width):
+                    cells = reader.rows(NativeReaders.resized(screen(name), width, height))
+                    self.assertEqual(len(cells), count)
+                    gaps = [b["top"] - a["top"] for a, b in zip(cells, cells[1:])]
+                    self.assertTrue(all(.06 < gap < .066 for gap in gaps), gaps)
+                    for cell in cells:
+                        self.assertTrue(.05 < cell["bottom"] - cell["top"] < .06)
+
+    def test_a_gap_between_cells_is_never_bridged(self):
+        self.assertLess(reader.HOLE, 8, "cells are about 9 rows apart")
 
     def test_actual_owned_unequipped_relax_has_equip_and_a_red_badge(self):
         shot = screen("sw_name_relax_720", "sw_owned_relax_720", "sw_tag_equip",

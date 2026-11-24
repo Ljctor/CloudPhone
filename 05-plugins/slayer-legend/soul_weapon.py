@@ -73,6 +73,8 @@ LIST_Y = (0.55, 0.93)
 # the title/header padding included in LIST_Y. A cell touching this edge
 # is clipped even when its surviving border run looks almost full-height.
 LIST_CONTENT_TOP = 580 / 1040
+# The longest hole (rows) bridged inside a cell's border run.
+HOLE = 3
 # Where a cell is tapped to select it: in its upper part, above where its
 # Equip / Unequip tag shows (the tag sits in the cell's lower half).
 SELECT_X = 0.087
@@ -313,6 +315,21 @@ def rows(shot):
                           # colour only finds cells, never equipment state.
                           or (x >= right0 and _owned_frame(_pixel(shot, x, y)))
                           for x in edges))
+    # A border can miss a few rows (the equipped gold cell's right border
+    # has a dark notch, native 2026-11-24 01:18, cutting it into 10 + 46 px
+    # runs, then the whole list was refused). Gaps between cells are about
+    # 9 px: holes of at most HOLE rows inside a run are bridged.
+    i = 0
+    while i < len(inside):
+        if inside[i]:
+            i += 1
+            continue
+        end = i
+        while end < len(inside) and not inside[end]:
+            end += 1
+        if 0 < i and end < len(inside) and end - i <= HOLE:
+            inside[i:end] = [True] * (end - i)
+        i = end
     cells, start = [], None
     for i, on in enumerate(inside + [False]):
         if on and start is None:

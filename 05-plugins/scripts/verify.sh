@@ -96,6 +96,8 @@ python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_engra
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_engraving_geometry.py -q
 # Existing-weapon repairs persist intent; one removal drag waits for its observed
 # postcondition twice before relocking; cancel its attributable preview once, never lock through it.
+# Includes: one blind preview move to the target anchor when the preview
+# position is ambiguous (never two), and notched gold list borders.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_engraving_recovery.py -q
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_engraving_reuse.py -q
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_engraving_coverage.py -q

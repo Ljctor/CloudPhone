@@ -445,6 +445,8 @@ def engraving_setup(ports, screen, rules, helpers, wait_for, back_on, switch=lam
             responses, sent_moves = {}, set()
             pending_move = None
             motion_error = None
+            # One move per placement may start from an ambiguous position.
+            blind = [False]
             origin = screen.cell_centre(0, 0)
             diagonal = screen.cell_centre(1, 1)
 
@@ -487,10 +489,15 @@ def engraving_setup(ports, screen, rules, helpers, wait_for, back_on, switch=lam
                         # A displacement response needs two identical complete,
                         # uniquely located positions, not just an orientation.
                         current = rules.unique_preview_cells(under, now, base, turns)
-                        if current is None:
+                        if current is None and (pending_move is not None or blind[0]
+                                                or not set(now) - set(under)):
                             last[0] = None
                             return False
-                        signature = (candidate[0], current, found["valid"])
+                        # Hidden under placed cubes (11-24 01:23: an I along
+                        # a full row, one cube visible): two identical
+                        # complete readings allow one blind move, below.
+                        signature = (candidate[0], current if current is not None
+                                     else ("blind", tuple(sorted(now))), found["valid"])
                     else:
                         signature = ((candidate[0], tuple(map(tuple, rules.turned(base, turns))))
                                      if candidate[0] == "rotate" else
@@ -535,8 +542,29 @@ def engraving_setup(ports, screen, rules, helpers, wait_for, back_on, switch=lam
                 elif step[0] == "move":
                     current = rules.unique_preview_cells(under, now, base, turns)
                     if current is None:
-                        step = ("cancel", ports.t("aperçu pas situé"))
-                        break
+                        # The game lands a dragged preview by its release
+                        # point (the lower-left anchor, hold_point), not by
+                        # the cube held: a new cube (certainly this piece's)
+                        # dragged to the target's hold point needs no exact
+                        # current position. Nothing is learned from it.
+                        pickup = rules.blind_pickup(under, now)
+                        destination = screen.hold_point(cells)
+                        contains = getattr(ports, "move_contains", None)
+                        if (blind[0] or pickup is None or not callable(contains)
+                                or not contains("soul_weapon_engraving_preview", "move", screen.cell_centre(*pickup))
+                                or not contains("soul_weapon_engraving_preview", "move", destination)):
+                            step = ("cancel", ports.t("aperçu pas situé"))
+                            break
+                        blind[0] = True
+                        ports.log("normal", "Engraving preview blind move: " + json.dumps({
+                            "weapon_id": entry["id"], "card": index + 1, "pickup": pickup,
+                            "target": [list(cell) for cell in cells],
+                            "now": [list(cell) for cell in sorted(now)],
+                        }, sort_keys=True, separators=(",", ":")))
+                        await swipe(shot, "soul_weapon_engraving_preview", "move", screen.cell_centre(*pickup),
+                                    destination, MOVE_MS, verified=True)
+                        await ports.clock.sleep(0.3)
+                        continue
                     chosen_pickup = rules.preview_pickup(current, under, now, responses)
                     if chosen_pickup is None:
                         motion_error = "preview drag pickup changed; learned response cannot be reused"

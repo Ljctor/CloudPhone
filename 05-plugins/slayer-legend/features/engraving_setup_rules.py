@@ -337,6 +337,14 @@ def preview_pickup(cells, under, observed, learned=()):
     return point, (shape, tuple(point[i] - anchor[i] for i in range(2)))
 
 
+def blind_pickup(under, now):
+    """A cube certainly of the preview (read now, not under a placed piece)
+    to drag when its exact position is ambiguous: the lowest, then leftmost.
+    None without one."""
+    visible = set(map(tuple, now)).difference(map(tuple, under))
+    return min(visible, key=lambda cell: (-cell[0], cell[1])) if visible else None
+
+
 def preview_step(before, now, valid, base, turns, target):
     """The next preview move: ("rotate",), ("move", from_cell, to_cell),
     ("confirm",) or ("cancel", why). before: the cubes before the drag
