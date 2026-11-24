@@ -203,6 +203,8 @@ def check():
                 seen.update(settings_open=True, configured_preset="IV", selected_preset="III")
             if point and needs.get("required_screen"):
                 seen.update(look={"screen": needs["required_screen"], "overlays": []})
+            if point and needs.get("required_overlay") and not needs.get("reduced_battle"):
+                seen.update(look={"screen": "battle", "overlays": ["panel", needs["required_overlay"]]})
             if point and needs.get("reduced_battle"):
                 overlays = ["panel"] + ([needs["required_overlay"]] if needs.get("required_overlay") else [])
                 seen.update(look={"screen": "battle", "plain": False, "overlays": overlays}, combat_visible=True)

@@ -510,6 +510,31 @@ def memory_tree(shot):
     return all(patch.margin(shot) >= MARGIN for patch in _memory_tree_patches)
 
 
+# Bond of Friendship (Companion -> bond button), from the user's captures
+# of 2026-11-24 (fixtures/bond_*_480): fixed title bar, instruction and
+# bottom-left control of each screen. The slots' skills: bond.py.
+_bond_patches = {}
+
+
+def _bond_all(shot, names):
+    for name in names:
+        if name not in _bond_patches:
+            _bond_patches[name] = Patch(name, limit=.45)
+    return all(_bond_patches[name].margin(shot) >= MARGIN for name in names)
+
+
+def bond_hub(shot):
+    return _bond_all(shot, ("bond_hub_title_480", "bond_hub_hint_480", "bond_hub_close_480"))
+
+
+def bond_pair(shot):
+    return _bond_all(shot, ("bond_pair_title_480", "bond_pair_hint_480", "bond_pair_back_480"))
+
+
+def bond_picker(shot):
+    return _bond_all(shot, ("bond_picker_title_480",))
+
+
 CHARACTER_PROMOTION_CALIBRATED = True
 
 

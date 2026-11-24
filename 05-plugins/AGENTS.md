@@ -44,6 +44,10 @@ Rules:
   alert each time. On Android's
   "isn't responding" dialog the watchdog taps only "Wait", once, then
   alerts: never its "Close app", which kills the game.
+- Bond of Friendship (Companion -> gem button): screens `bond_hub`,
+  `bond_pair`, `bond_picker` are recognised from real crops (bond.py reads
+  the slots' skills). Its slots, the Enhance Bond skills and Select are
+  forbidden moves: the plugin never changes a bond.
 - What Slayer Legend's plugin taps by itself: this list is exhaustive.
   Every move goes through the navigation guard (`navigation.json`) under
   the shared lease, on a fresh capture showing that screen; anything else
