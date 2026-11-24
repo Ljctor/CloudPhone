@@ -28,10 +28,17 @@
 
 ### Bond of Friendship, Miho first (2026-11-24)
 
-- [ ] Configure every Bond of Friendship per mode; start with Miho:
-  check its bonuses are gold, change them if not. Waiting for a capture
-  of the screen (never seen: no gesture before). The 1-to-5 field of
-  1aae30d was wrong and is reverted (0efe27f).
+- [x] Screens captured by the user (manual captures 11-24 01:55-01:56):
+  the hub (player in the centre, four companions), a companion's pairs
+  (three partner tabs, two slots each: item -> enhanced skill), and the
+  « Enhance Bond » picker (nine skills, a minus badge on the chosen one,
+  a Select button).
+- [x] Miho with the player: Gold Rush (Total Gold +101%) and Gold Rush II
+  (Total Gold +224%). Already gold, nothing to change.
+- [ ] Per-mode bond targets and an automatic check: needs the user's
+  choice per mode, and whether changing a slot costs anything, before
+  any Select tap. Reader and navigation from these captures; no gesture
+  on the picker until then.
 
 ### Plugin host cost (2026-11-23, `b86db42`)
 
