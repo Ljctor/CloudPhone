@@ -33,6 +33,9 @@ reference docs are linked from there. Execution model and safety rules:
   Use authenticated `POST /api/v1/notify/deployment` with `version`, `changes`
   and `verification` strings so deployment notices share the central delivery
   queue, deduplication and backoff; do not post directly to ntfy.
+- Agent questions and progress reports for this project go on the Cloud
+  Phone ntfy topic (the server's notification configuration), never on
+  another project's topic (TowerReFall, Hyperboop).
 - After changing the video frontend or reconnect path, validate the published
   page through its configured user-facing origin, including HTTPS when used.
   In real Firefox and Chromium, require advancing decoded frames and media
