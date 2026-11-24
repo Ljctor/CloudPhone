@@ -26,6 +26,13 @@
   no update or adb from here. Needs: the update, one capture of the bond
   screen, and the wanted bond per mode (Gear, Gold, Soul Farming).
 
+### Bond of Friendship, Miho first (2026-11-24)
+
+- [ ] Configure every Bond of Friendship per mode; start with Miho:
+  check its bonuses are gold, change them if not. Waiting for a capture
+  of the screen (never seen: no gesture before). The 1-to-5 field of
+  1aae30d was wrong and is reverted (0efe27f).
+
 ### Plugin host cost (2026-11-23, `b86db42`)
 
 - [ ] Compare the gateway's cores while farming before/after: unattended
