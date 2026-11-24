@@ -63,8 +63,7 @@ edit('mpw18Variant', 'Balanced'); await settle();
 assert.equal(posts.length, 1, 'a complete choice saves without an Apply click');
 assert.match(status(), /Enregistrement/);
 assert.equal(byLabel('Cible').visible(), true, 'saving keeps accepted target visible');
-assert.deepEqual(posts[0].body, { mode: 'mpw18', stage: 941, preset: 'IV', bond: null,
-  soul_weapon: { id: 36, variant: 'Balanced' } });
+assert.deepEqual(posts[0].body, { mode: 'mpw18', stage: 941, preset: 'IV', soul_weapon: { id: 36, variant: 'Balanced' } });
 posts[0].resolve({ ok: false, status: 400, body: { error_t: { template: 'Cible invalide' } } }); await settle();
 assert.match(status(), /Application non confirmée.*Cible invalide/);
 assert.equal(byLabel('Cible').visible(), true, 'rejection keeps accepted target visible');

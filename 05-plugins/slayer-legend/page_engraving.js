@@ -7,9 +7,7 @@ import { shortNumber } from './page_numbers.js';
 import { RESOURCE_ICONS } from './page_resources.js';
 import { EQUIPMENT_L3_ICONS } from './page_equipment_icons.js';
 const PRESETS = ['I', 'II', 'III', 'IV', 'V'];
-const FIELDS = ['Stage', 'Preset', 'Bond', 'Weapon', 'Variant'];
-// Bond of Friendship (companions), 1 to 5: kept and shown, not applied in game yet.
-const BONDS = ['1', '2', '3', '4', '5'];
+const FIELDS = ['Stage', 'Preset', 'Weapon', 'Variant'];
 const FARMING_MODES = ['mpw18', 'mpw4', 'soul'];
 // The sheet's piece colours as CSS colours; the gold variants' pieces
 // have none and take these in turn.
@@ -53,8 +51,6 @@ const ENGLISH = {
   "Huit cartes revérifiées verrouillées le {time} · gravure demandée non vérifiée": "Locks rechecked at {time} \u00b7 complete grid unverified",
 
   'Préréglage de combat': 'Battle settings preset',
-  'Non demandé': 'Not requested',
-  'Enregistré · pas encore appliqué en jeu (écran à capturer)': 'Saved · not applied in game yet (screen to capture)',
   'Soul Weapon': 'Soul Weapon',
   'Gravure': 'Engraving',
   'Grille': 'Grid',
@@ -146,7 +142,6 @@ export default function loadoutFeature(api, { onApplied = () => {}, execution = 
     const part = data.saved?.[mode];
     if (field === 'Stage') return part?.stage == null ? '' : String(part.stage);
     if (field === 'Preset') return part?.preset ?? '';
-    if (field === 'Bond') return part?.bond == null ? '' : String(part.bond);
     if (field === 'Weapon') return part?.soul_weapon ? String(part.soul_weapon.id) : '';
     // The saved variant only goes with the saved weapon.
     return part?.soul_weapon && value(mode, 'Weapon') === String(part.soul_weapon.id) ? part.soul_weapon.variant : '';
@@ -184,9 +179,6 @@ export default function loadoutFeature(api, { onApplied = () => {}, execution = 
 
   const presetChoices = (mode) => firstSaved(mode, 'Preset', [
     { value: '', label: api.tr('— choisir —') }, ...PRESETS.map((p) => ({ value: p, label: p })),
-  ]);
-  const bondChoices = (mode) => firstSaved(mode, 'Bond', [
-    { value: '', label: api.tr('Non demandé') }, ...BONDS.map((b) => ({ value: b, label: b })),
   ]);
   const weaponChoices = (mode) => firstSaved(mode, 'Weapon', [
     { value: '', label: api.tr('Sans Soul Weapon demandée') },
@@ -315,7 +307,6 @@ export default function loadoutFeature(api, { onApplied = () => {}, execution = 
   const target = (mode) => ({
     stage: Number(value(mode, 'Stage')) || null,
     preset: value(mode, 'Preset') || null,
-    bond: Number(value(mode, 'Bond')) || null,
     soul_weapon: value(mode, 'Weapon') && variant(mode)
       ? { id: Number(value(mode, 'Weapon')), variant: variant(mode).name } : null,
   });
@@ -328,7 +319,7 @@ export default function loadoutFeature(api, { onApplied = () => {}, execution = 
     if (value(mode, 'Weapon') && !variant(mode)) return 'Choisir une gravure valide pour cette arme';
     return null;
   };
-  const canonical = (part) => ({ stage: part?.stage ?? null, preset: part?.preset ?? null, bond: part?.bond ?? null,
+  const canonical = (part) => ({ stage: part?.stage ?? null, preset: part?.preset ?? null,
     soul_weapon: part?.soul_weapon ? { id: part.soul_weapon.id, variant: part.soul_weapon.variant } : null });
   const same = (left, right) => JSON.stringify(canonical(left)) === JSON.stringify(canonical(right));
   const accepted = (mode) => {
@@ -370,7 +361,6 @@ export default function loadoutFeature(api, { onApplied = () => {}, execution = 
         // Release only the acknowledged draft fields. Edits made while this
         // CAS was in flight keep their own values and subsequent queued save.
         const confirmedFields = { Stage: String(submitted.stage ?? ''), Preset: submitted.preset ?? '',
-          Bond: submitted.bond == null ? '' : String(submitted.bond),
           Weapon: submitted.soul_weapon ? String(submitted.soul_weapon.id) : '',
           Variant: submitted.soul_weapon?.variant ?? '' };
         for (const field of FIELDS) if (edits[mode][field] === confirmedFields[field]) delete edits[mode][field];
@@ -513,9 +503,6 @@ export default function loadoutFeature(api, { onApplied = () => {}, execution = 
       {
         type: 'choice', key: `${mode}Preset`, label: 'Préréglage de combat', value: () => value(mode, 'Preset'), choices: () => presetChoices(mode),
       },
-      { type: 'choice', key: `${mode}Bond`, label: 'Bond of Friendship', value: () => value(mode, 'Bond'), choices: () => bondChoices(mode) },
-      { type: 'status', label: 'Bond of Friendship', visible: () => Boolean(value(mode, 'Bond')),
-        value: () => api.tr('Enregistré · pas encore appliqué en jeu (écran à capturer)') },
       { type: 'choice', key: `${mode}Weapon`, label: 'Soul Weapon', value: () => value(mode, 'Weapon'), choices: () => weaponChoices(mode) },
       {
         type: 'choice', key: `${mode}Variant`, label: 'Gravure',

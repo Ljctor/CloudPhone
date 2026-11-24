@@ -44,9 +44,6 @@ Rules:
   alert each time. On Android's
   "isn't responding" dialog the watchdog taps only "Wait", once, then
   alerts: never its "Close app", which kills the game.
-- Bond of Friendship (companions) is a per-mode loadout field, 1 to 5,
-  kept and shown only: its screen has never been captured, so nothing
-  reads or taps it, and changing it does not re-run a mode's setup.
 - What Slayer Legend's plugin taps by itself: this list is exhaustive.
   Every move goes through the navigation guard (`navigation.json`) under
   the shared lease, on a fresh capture showing that screen; anything else

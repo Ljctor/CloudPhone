@@ -498,18 +498,17 @@ class Loadout(unittest.TestCase):
     def test_valid(self):
         body = {"mode": "mpw18", "preset": "III", "soul_weapon": {"id": 32, "variant": "Crit"}}
         self.assertEqual(rules.loadout(body, TABLE), (("mpw18", {
-            "stage": None, "preset": "III", "soul_weapon": {"id": 32, "variant": "Crit"}, "bond": None}), None))
+            "stage": None, "preset": "III", "soul_weapon": {"id": 32, "variant": "Crit"}}), None))
         body = {"mode": "mpw4", "stage": 31, "preset": None, "soul_weapon": {"id": 32, "variant": "Gold-maxed"}}
         self.assertIsNone(rules.loadout(body, TABLE)[1])
         self.assertEqual(rules.loadout({"mode": "mpw4"}, TABLE), (("mpw4", rules.empty_loadout()), None))
 
     def test_absent_keeps_null_clears(self):
-        stored = {"stage": 920, "preset": "III", "soul_weapon": {"id": 32, "variant": "Crit"}, "bond": None}
+        stored = {"stage": 920, "preset": "III", "soul_weapon": {"id": 32, "variant": "Crit"}}
         self.assertEqual(rules.loadout({"mode": "mpw18", "preset": "II"}, TABLE, stored=stored)[0][1],
                          dict(stored, preset="II"))
         self.assertEqual(rules.loadout({"mode": "mpw18", "stage": None, "soul_weapon": None}, TABLE,
-                                       stored=stored)[0][1], {"stage": None, "preset": "III", "soul_weapon": None,
-                                                              "bond": None})
+                                       stored=stored)[0][1], {"stage": None, "preset": "III", "soul_weapon": None})
 
     def test_refused(self):
         weapon = {"id": 32, "variant": "Crit"}
@@ -528,40 +527,11 @@ class Loadout(unittest.TestCase):
         saved = {"mpw18": {"stage": 920, "preset": "III", "soul_weapon": {"id": 32, "variant": "Crit"}},
                  "mpw4": {"stage": "x", "preset": "II", "soul_weapon": {"id": 32, "variant": "Nope"}}}
         self.assertEqual(rules.kept_loadouts(saved, TABLE),
-                         {"mpw18": {"stage": 920, "preset": "III", "soul_weapon": {"id": 32, "variant": "Crit"},
-                                    "bond": None},
-                          "mpw4": {"stage": None, "preset": "II", "soul_weapon": None, "bond": None},
+                         {"mpw18": {"stage": 920, "preset": "III", "soul_weapon": {"id": 32, "variant": "Crit"}},
+                          "mpw4": {"stage": None, "preset": "II", "soul_weapon": None},
                           "soul": rules.empty_loadout()})
         empty = rules.empty_loadout()
         self.assertEqual(rules.kept_loadouts(None, TABLE), {"mpw18": empty, "mpw4": empty, "soul": empty})
-
-
-class Bond(unittest.TestCase):
-    """Bond of Friendship per mode: kept and shown, never applied yet."""
-
-    def test_one_to_five_or_cleared(self):
-        for bond in (1, 3, 5):
-            self.assertEqual(rules.loadout({"mode": "soul", "bond": bond}, TABLE)[0][1]["bond"], bond)
-        stored = dict(rules.empty_loadout(), bond=2, preset="IV")
-        part = rules.loadout({"mode": "mpw4", "bond": None}, TABLE, stored=stored)[0][1]
-        self.assertEqual((part["bond"], part["preset"]), (None, "IV"))
-        self.assertEqual(rules.loadout({"mode": "mpw4", "preset": "II"}, TABLE, stored=stored)[0][1]["bond"], 2)
-
-    def test_refused(self):
-        for bond in (0, 6, "2", True, 2.0, [2]):
-            asked, error = rules.loadout({"mode": "mpw18", "bond": bond}, TABLE)
-            self.assertIsNone(asked, bond)
-            self.assertTrue(error)
-
-    def test_kept_across_restarts_and_dropped_when_invalid(self):
-        kept = rules.kept_loadouts({"mpw18": {"bond": 4}, "mpw4": {"bond": 9}}, TABLE)
-        self.assertEqual((kept["mpw18"]["bond"], kept["mpw4"]["bond"], kept["soul"]["bond"]), (4, None, None))
-
-    def test_a_bond_change_does_not_reapply_the_mode(self):
-        # No reader or gesture exists for its screen yet: the mode's switch
-        # path (stage, preset, soul weapon) is not run for a bond edit.
-        mode_rules = load("features/mode_rules")
-        self.assertEqual(mode_rules.loadout_changes({"bond": 1, "preset": "IV"}, {"bond": 3, "preset": "IV"}), set())
 
 
 class Request:
