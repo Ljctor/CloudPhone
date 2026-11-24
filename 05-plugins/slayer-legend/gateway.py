@@ -90,7 +90,7 @@ def setup(context):
         screens, stage, module("stage_select"), module("gold"), module("soul_counters"), module("soul_weapon"),
         module("engraving_screen"), module("battle_controls"), screen_rules, table, engraving["api"]["table"],
         module("cube_balance"), module("top_currencies"), module("equipment_l3"),
-        resource_balances=module("resource_balances")),
+        resource_balances=module("resource_balances"), bond=module("bond")),
         context=game_readers.stage_context(stage))
     facts = feature("game_facts").FactStore(ports, game_rules)
     pipeline = observation.ObservationPipeline(ports, readers, facts,

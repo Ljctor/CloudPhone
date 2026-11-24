@@ -3,6 +3,7 @@ pairs and the Enhance Bond picker; the slots' skills; guarded moves only."""
 import importlib.util
 import os
 import unittest
+from types import SimpleNamespace
 
 import test_screen_model as model
 
@@ -94,3 +95,64 @@ class Moves(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Reading(unittest.TestCase):
+    """The observation reader on Miho's real pair screens."""
+
+    def miho(self, top, bottom, tab=0):
+        shot = pair(top, bottom)
+        width, height, pixels = shot
+        out = bytearray(pixels)
+        for name in bond.MIHO_TABS:
+            sw, sh, x, y, w, h, data = screens.fixture(f"bond_tab_{name}_480")
+            for row in range(h):
+                start = ((y + row) * width + x) * 3
+                out[start:start + w * 3] = data[row * w * 3:(row + 1) * w * 3]
+        # The selected tab's orange frame.
+        x0 = bond.TABS_X[tab]
+        for y in bond.TAB_FRAME_Y:
+            for x in range(x0 - 4, x0 + bond.TAB_W - 4):
+                out[(y * width + x) * 3:(y * width + x) * 3 + 3] = bytes((255, 114, 0))
+        return width, height, bytes(out)
+
+    def test_miho_lictor_only(self):
+        self.assertTrue(bond.miho_lictor(self.miho("gold_rush", "gold_rush_ii")))
+        self.assertFalse(bond.miho_lictor(self.miho("gold_rush", "gold_rush_ii", tab=1)))
+        self.assertFalse(bond.miho_lictor(pair("gold_rush", "gold_rush_ii")), "tabs unseen: not Miho's")
+
+    def test_the_reader_reports_gold_or_not(self):
+        import test_game
+        readers = test_game.reader_module.reader_table(
+            test_game.screens, test_game.load("stage"), test_game.load("stage_select"), test_game.load("gold"),
+            test_game.load("soul_counters"), test_game.load("soul_weapon"), test_game.load("engraving_screen"),
+            test_game.load("battle_controls"), test_game.load("features/screen_rules"), test_game.TABLE,
+            test_game.WEAPONS, bond=bond)
+        read = readers["bond_miho"]
+        overlays = {"panel", "bond_pair"}
+        self.assertEqual(read(self.miho("gold_rush", "gold_rush_ii"), "battle", overlays, False),
+                         {"bond_miho_lictor": "gold"})
+        self.assertEqual(read(self.miho("red_greed", "gold_rush_ii"), "battle", overlays, False),
+                         {"bond_miho_lictor": "not gold"})
+        self.assertEqual(read(self.miho("gold_rush", None), "battle", overlays, False), {"bond_miho_lictor": None})
+        self.assertEqual(read(self.miho("red_greed", "gold_rush_ii", tab=1), "battle", overlays, False), {},
+                         "another partner's slots say nothing about Miho and the player")
+        self.assertEqual(test_game.rules.READERS["bond_miho"]["on"], [("battle", "bond_pair")])
+
+    def test_one_alert_when_it_stops_being_gold(self):
+        import test_game
+        logged = []
+        ports = SimpleNamespace(clock=SimpleNamespace(wall=lambda: 1000.0, monotonic=lambda: 0.0),
+                                store=SimpleNamespace(saved={}, register=lambda *a: None, save=lambda: None),
+                                log=lambda level, text, notify=False, **k: logged.append((level, text, notify)))
+        facts = test_game.fact_module.FactStore(ports, test_game.rules)
+        alerts = lambda: [entry for entry in logged if entry[2]]
+        facts.note({"bond_miho_lictor": "gold"})
+        self.assertEqual(alerts(), [])
+        facts.note({"bond_miho_lictor": "not gold"})
+        facts.note({"bond_miho_lictor": "not gold"})
+        self.assertEqual(len(alerts()), 1)
+        facts.note({"bond_miho_lictor": None})
+        facts.note({"bond_miho_lictor": "gold"})
+        facts.note({"bond_miho_lictor": "not gold"})
+        self.assertEqual(len(alerts()), 2)

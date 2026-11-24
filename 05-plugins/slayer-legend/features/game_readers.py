@@ -34,6 +34,7 @@ def reader_table(
     currencies=None,
     equipment=None,
     resource_balances=None,
+    bond=None,
 ):
     """{reader id: fn(shot, base, overlays, plain) -> {field: value}}: the
     plugin's existing readers (stage.py, stage_select.py, gold.py,
@@ -158,7 +159,15 @@ def reader_table(
     def owned_resources(shot, base, overlays, plain):
         return resource_balances.read(shot) if resource_balances else {}
 
+    def bond_miho(shot, base, overlays, plain):
+        # Read-only: Miho's pair with the player, its two slots gold or not.
+        if not bond or not bond.miho_lictor(shot):
+            return {}
+        ok = bond.gold_ok(shot)
+        return {"bond_miho_lictor": None if ok is None else "gold" if ok else "not gold"}
+
     return {
+        "bond_miho": bond_miho,
         "resource_balances": owned_resources,
         "battle_stage": battle_stage,
         "progress": progress,

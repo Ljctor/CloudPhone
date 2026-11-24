@@ -35,6 +35,8 @@
   a Select button).
 - [x] Miho with the player: Gold Rush (Total Gold +101%) and Gold Rush II
   (Total Gold +224%). Already gold, nothing to change.
+- [x] Read-only check: screens recognised, Miho ↔ Lictor read gold or not
+  whenever that pair screen shows, one alert when it stops being gold.
 - [ ] Per-mode bond targets and an automatic check: needs the user's
   choice per mode, and whether changing a slot costs anything, before
   any Select tap. Reader and navigation from these captures; no gesture

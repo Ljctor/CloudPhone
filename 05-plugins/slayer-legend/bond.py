@@ -17,8 +17,9 @@ Calibrated at 480x1040 on the user's captures of 2026-11-24 01:55-01:56
 - picker(): the « Enhance Bond » picker (nine skills and Select) is open.
   Its Select changes a slot: never pressed by the plugin.
 
-Which companion a pair screen belongs to is not read (the companion's
-portrait is animated); the caller knows it from the hub tap it made.
+- miho(): a pair screen is Miho's, by its three partner tabs' static
+  portraits (the player, Zeke, Luna); miho_lictor(): with the player's tab
+  selected. The companions' big sprites are animated and never read.
 """
 
 import importlib.util
@@ -114,11 +115,26 @@ def _shifted_margin(patch, shot, left, top):
     return max(-1.0, 1 - distance / patch.limit)
 
 
+# Miho's pair screen: its three partner tabs show these portraits, in this
+# order (static inside the frames whichever tab is selected).
+MIHO_TABS = ("lictor", "zeke", "luna")
+
+
+def miho(shot):
+    """The pair screen is Miho's: the three tab portraits are hers."""
+    return pair(shot) and all(_patch(f"bond_tab_{name}_480", .45).margin(shot) >= MARGIN for name in MIHO_TABS)
+
+
 def slot_skills(shot):
     """[top, bottom] skill keys of a pair screen; [] when it is not one."""
     if not pair(shot):
         return []
     return [_skill(shot, slot) for slot in (0, 1)]
+
+
+def miho_lictor(shot):
+    """Miho's pair screen with the player's tab (the first) selected."""
+    return miho(shot) and partner_tab(shot) == 0
 
 
 def gold_ok(shot):

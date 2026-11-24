@@ -48,6 +48,13 @@ class FactStore:
         if source == "scan" and not ours:
             for field, old, new in lasting:
                 self.ports.log("normal", self.rules.change_line(field, old, new))
+        # Miho's bond with the player read as not gold: one alert when it
+        # becomes so (first reading included). Read-only: the plugin never
+        # changes a bond.
+        old = (before.get("bond_miho_lictor") or {}).get("value")
+        if readings.get("bond_miho_lictor") == "not gold" and old != "not gold":
+            self.ports.log("warning", "Bond of Friendship: Miho ↔ Lictor is no longer Gold Rush / Gold Rush II",
+                           notify=True)
         self.save(
             bool(lasting) or any(field not in before and field in self.facts for field in readings)
         )

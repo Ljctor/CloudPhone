@@ -47,7 +47,10 @@ Rules:
 - Bond of Friendship (Companion -> gem button): screens `bond_hub`,
   `bond_pair`, `bond_picker` are recognised from real crops (bond.py reads
   the slots' skills). Its slots, the Enhance Bond skills and Select are
-  forbidden moves: the plugin never changes a bond.
+  forbidden moves: the plugin never changes a bond. Whenever Miho's pair
+  screen with the player's tab is on screen (the user's or a capture),
+  the observation reader `bond_miho` notes `bond_miho_lictor` (gold / not
+  gold) and alerts once when it becomes not gold.
 - What Slayer Legend's plugin taps by itself: this list is exhaustive.
   Every move goes through the navigation guard (`navigation.json`) under
   the shared lease, on a fresh capture showing that screen; anything else

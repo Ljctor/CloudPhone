@@ -66,6 +66,9 @@ SCHEMA = {
     "equipment_accessories": {"label": "Equipment: Accessories", "fields": {
         "accessory_l3": {"label": "Accessoires L3", "shown": "number"},
     }},
+    "bond_pair": {"label": "Bond of Friendship", "fields": {
+        "bond_miho_lictor": {"label": "Miho ↔ Lictor (Gold Rush, Gold Rush II)", "shown": "text"},
+    }},
     "character_enhance": {"label": "Character: Enhance", "fields": {
         # The full current/required counters need a calibrated OCR. A
         # percentage alone is not a substitute for the two exact values.
@@ -158,6 +161,7 @@ READERS = {
                      "fields": ("weapon_l3", "accessory_l3"), "every": 10},
     "region": {"on": [("battle", "stage_select")], "fields": ("region",), "every": 5},
     "engraving": {"on": [("soul_weapon_engraving", None)], "fields": ("engraving",), "every": 5},
+    "bond_miho": {"on": [("battle", "bond_pair")], "fields": ("bond_miho_lictor",), "every": 2},
 }
 
 # While the user plays (an input in the last PLAYING seconds with the game
