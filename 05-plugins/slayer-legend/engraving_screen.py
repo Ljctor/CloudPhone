@@ -125,6 +125,11 @@ DIGIT_VARIANTS[7].append(tuple(tuple(ch == "#" for ch in row) for row in
 DIGIT_VARIANTS[0].append(tuple(tuple(ch == "#" for ch in row) for row in
     [".####", "##..#", "##..#", "##..#", "##..#", "##..#", "##..#", ".####"]))
 
+# Real Ecstasy O card Lv.58 (2026-11-27, failures/engraving.png): the
+# eight has wide strokes; with the old drawn eight it read as a zero.
+DIGIT_VARIANTS[8].append(tuple(tuple(ch == "#" for ch in row) for row in
+    [".####", "##..#", "##..#", ".####", "##..#", "##..#", "##..#", ".####"]))
+
 # Reviewed purple Lv.56 card: the neutral-text six has a wide bowl.
 DIGIT_VARIANTS[6].append(tuple(tuple(ch == "#" for ch in row) for row in
     ["..###", ".##..", ".#...", "#####", "##..#", "##...", "##..#", ".####"]))
@@ -315,7 +320,14 @@ def crystals(shot, index):
         purple = all(r > g + 5 and b > g + 5 and abs(r - b) <= 3
                      for r, g, b in (_pixel(shot, x, y) for x, y in group))
         if len(group) >= 4 or (len(group) == 3 and purple):
-            groups.append((sum(x for x, _ in group) / len(group), sum(y for _, y in group) / len(group)))
+            groups.append((sum(x for x, _ in group) / len(group), sum(y for _, y in group) / len(group), len(group)))
+    # A glint on a link between crystals can be a 4-pixel group (real
+    # Ecstasy O card, 2026-11-27: facets of 14-20 pixels and a 4-pixel
+    # glint read as a fifth crystal). A facet is at least half the size of
+    # the card's largest one (reviewed cards: 6-7 pixel facets together,
+    # purple 3-5 pixel facets together).
+    largest = max((size for _, _, size in groups), default=0)
+    groups = [(cx, cy) for cx, cy, size in groups if 2 * size >= largest]
     merged = []
     for cx, cy in groups:
         near = next((m for m in merged if abs(m[0] - cx) < 7 and abs(m[1] - cy) < 7), None)

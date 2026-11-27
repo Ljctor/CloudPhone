@@ -357,6 +357,18 @@ class LiveEcstasyInventory(unittest.TestCase):
                 self.assertEqual(cards[1]["cells"], [(0, 1), (1, 1), (2, 0), (2, 1)])
                 self.assertEqual(len(es.crystals(shot, 1)), 4)
 
+    def test_o_card_with_a_link_glint_and_level_58(self):
+        # 2026-11-27: card #6 (an O) read a fifth crystal from a glint on a
+        # link, and its wide-stroke 8 as a 0; Gear and Gold farming blocked.
+        for width, height in ((480, 1040), (720, 1560)):
+            with self.subTest(width=width):
+                shot = resized(fixtures.screen("eg_ecstasy_o_cards"), width, height)
+                cards = es.cards(shot, TABLE["shapes"])
+                self.assertEqual([card["shape"] for card in cards], ["L", "L", "I", "I", "L", "O", "I", "I"])
+                self.assertEqual([card["level"] for card in cards], [58, 56, 55, 57, 56, 58, 55, 55])
+                self.assertEqual([card["locked"] for card in cards], [True] * 8)
+                self.assertEqual(len(es.crystals(shot, 5)), 4)
+
 
 if __name__ == "__main__":
     unittest.main()
