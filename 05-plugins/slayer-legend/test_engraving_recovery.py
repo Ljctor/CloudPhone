@@ -11,7 +11,7 @@ import test_soul_weapon as sw
 
 
 class Recovery(unittest.IsolatedAsyncioTestCase):
-    def setup_for(self, game, saved=None, rules=None, view=None, front=None):
+    def setup_for(self, game, saved=None, rules=None, view=None, front=None, keep=None):
         ports = game.ports()
         ports.store.saved['engraving_recovery'] = copy.deepcopy(saved or {})
 
@@ -32,7 +32,7 @@ class Recovery(unittest.IsolatedAsyncioTestCase):
             SimpleNamespace(look=ports.capture, tap=ports.tap, front=front or unchecked_front,
                             Stop=sw.stage_change.Stop),
             poll, lambda shot: shot[2]['screen'] == 'soul', lambda: 'real',
-            source_weapon=sw.fake_reader(game).name)
+            source_weapon=sw.fake_reader(game).name, **({'keep': keep} if keep else {}))
         return setup, ports
 
     async def apply(self, setup, game, recover=False):
@@ -443,6 +443,20 @@ class Recovery(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(blind), 1, 'one blind move per placement, never more')
         self.assertIn(('soul_weapon_engraving_preview', 'cancel'), game.moves)
         self.assertTrue(setup.state()['required'])
+
+    async def test_an_unreadable_card_keeps_its_screen(self):
+        # 11-27: card #6 unreadable for hours, no screen to calibrate on.
+        game = sw.vision_game(screen='engraving', pieces={})
+        view = sw.fake_engraving_screen(game)
+        cards = view.cards
+        view.cards = lambda shot, shapes: [dict(card, shape=None) if card['index'] == 5 else card
+                                           for card in cards(shot, shapes)]
+        kept = []
+        setup, _ = self.setup_for(game, view=view, keep=lambda shot: kept.append(shot) or True)
+        with self.assertRaises(sw.stage_change.Stop):
+            await self.apply(setup, game)
+        self.assertEqual(len(kept), 1)
+        self.assertEqual(kept[0][2]['screen'], 'engraving')
 
     async def test_legacy_empty_layout_never_counts_locks_as_recovery(self):
         game = sw.vision_game(screen='engraving', pieces={})

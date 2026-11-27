@@ -104,21 +104,23 @@ def soul_weapon(ports, screens, reader, rules, table, helpers, engraving=None):
     order = rules.order_names(table)
     kept_failures = {}
 
-    def keep_failure(shot, seen):
-        """The screen a list reading failed on, as a private PNG in the
-        plugin's data directory (failures/soul_weapon_list.png, at most once
-        an hour): the material to calibrate the reader on. Never a gesture."""
+    def keep_screen(name, shot):
+        """A screen a reading failed on, as a private PNG in the plugin's
+        data directory (failures/<name>.png, each at most once an hour): the
+        material to calibrate the reader on. Never a gesture. True if kept."""
         now = ports.clock.monotonic()
-        if now - kept_failures.get("list", -FAILURE_KEEP_EVERY) < FAILURE_KEEP_EVERY:
-            return
-        kept_failures["list"] = now
-        path = ports.data_path(os.path.join("failures", "soul_weapon_list.png")) \
+        if now - kept_failures.get(name, -FAILURE_KEEP_EVERY) < FAILURE_KEEP_EVERY:
+            return False
+        kept_failures[name] = now
+        path = ports.data_path(os.path.join("failures", f"{name}.png")) \
             if callable(getattr(ports, "data_path", None)) else None
-        if not path or not write_png(path, shot):
-            return
-        ports.log("normal", "Soul weapon: list failure screen kept "
-                  f"(rows {len(seen.get('rows') or [])}, selected {seen.get('selected')}, "
-                  f"tag {seen.get('tag')}, open {seen.get('open')})")
+        return bool(path and write_png(path, shot))
+
+    def keep_failure(shot, seen):
+        if keep_screen("soul_weapon_list", shot):
+            ports.log("normal", "Soul weapon: list failure screen kept "
+                      f"(rows {len(seen.get('rows') or [])}, selected {seen.get('selected')}, "
+                      f"tag {seen.get('tag')}, open {seen.get('open')})")
 
     by_id = {entry["id"]: entry for entry in table["weapons"]}
     saved = ports.store.saved.get("soul_weapon") or {}
@@ -348,7 +350,8 @@ def soul_weapon(ports, screens, reader, rules, table, helpers, engraving=None):
     setup = None
     if engraving:
         setup = engraving["setup"](ports, engraving["screen"], engraving["rules"], helpers, wait_for, reader.title,
-                                   lambda: status["engraving"], source_weapon=reader.name)
+                                   lambda: status["engraving"], source_weapon=reader.name,
+                                   keep=lambda shot: keep_screen("engraving", shot))
 
     def verification_needed(target_id, variant):
         """A saved success is no proof of the current game after a restart.

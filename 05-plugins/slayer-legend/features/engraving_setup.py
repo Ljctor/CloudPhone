@@ -64,7 +64,8 @@ BUDGET = 60
 TRANSITION_WAIT = 10.0
 
 
-def engraving_setup(ports, screen, rules, helpers, wait_for, back_on, switch=lambda: "off", source_weapon=None):
+def engraving_setup(ports, screen, rules, helpers, wait_for, back_on, switch=lambda: "off", source_weapon=None,
+                    keep=lambda shot: False):
     """screen: engraving_screen.py; rules: engraving_setup_rules.py;
     helpers: the soul weapon's (look, tap, front, Stop); wait_for(test,
     most): the soul weapon's polled wait; back_on(shot): the Soul Weapon
@@ -691,6 +692,12 @@ def engraving_setup(ports, screen, rules, helpers, wait_for, back_on, switch=lam
                 if step[0] in ("done", "fail"):
                     if step[0] == "fail":
                         problems.append(step[1])
+                        # The screen a card or the grid did not read on
+                        # (failures/engraving.png, at most hourly).
+                        if keep(shot):
+                            ports.log("normal", "Engraving: failure screen kept (" + json.dumps(
+                                [{key: card.get(key) for key in ("index", "shape", "level", "locked", "placed", "bright")}
+                                 for card in reading["cards"]], separators=(",", ":")) + ")")
                     break
                 if step[0] == "lock":
                     require_followups(("soul_weapon_engraving", "lock"),
