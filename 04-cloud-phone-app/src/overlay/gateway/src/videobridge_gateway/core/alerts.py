@@ -73,12 +73,18 @@ def latin1(text):
     return text.encode("utf-8").decode("latin-1", "replace")
 
 
-def headers(title, tags=None, actions=None):
+PRIORITIES = ("min", "low", "default", "high", "urgent")
+
+
+def headers(title, tags=None, actions=None, priority=None):
     """ntfy's headers; HTTP headers are Latin-1. actions: the alert's
-    buttons (see actions_header)."""
+    buttons (see actions_header). priority: one of PRIORITIES ("urgent":
+    ntfy's critical alert, long vibration); another value is left out."""
     result = {"Title": latin1(title)}
     if tags:
         result["Tags"] = tags
+    if priority in PRIORITIES and priority != "default":
+        result["Priority"] = priority
     if actions:
         result["Actions"] = latin1(actions_header(actions))
     return result

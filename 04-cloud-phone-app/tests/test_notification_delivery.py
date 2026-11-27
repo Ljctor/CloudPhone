@@ -107,6 +107,24 @@ class DeliveryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.delivery.pending), 1)
         self.assertNotIn('Actions', self.calls[-1][1])
 
+    async def test_an_urgent_alert_is_never_folded_into_ordinary_ones(self):
+        """A critical alert (Cloud Phone takes the game back) keeps its own
+        priority: never grouped with, nor flattened by, ordinary alerts."""
+        from videobridge_gateway.core import alerts
+        self.assertEqual(alerts.headers('plugin', priority='urgent')['Priority'], 'urgent')
+        self.assertNotIn('Priority', alerts.headers('plugin'))
+        self.assertNotIn('Priority', alerts.headers('plugin', priority='loud'))
+        self.delivery.next_at = self.now + 60
+        await self.submit('ordinary')
+        await self.delivery.submit('https://example.invalid/private', 'takes over',
+                                   {'Title': 'plugin', 'Priority': 'urgent'})
+        self.now += 60
+        self.assertTrue(await self.flush())
+        self.assertNotIn('Priority', self.calls[-1][1])
+        self.now += 60
+        self.assertTrue(await self.flush())
+        self.assertEqual((self.calls[-1][0], self.calls[-1][1].get('Priority')), ('takes over', 'urgent'))
+
 
     async def test_a_caller_that_resubmits_cannot_defeat_the_dedup(self):
         """The watchdog used to read queued or deduplicated as a transport

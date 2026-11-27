@@ -323,6 +323,37 @@ class Pause(unittest.TestCase):
         self.assertEqual(self.lease.pause_left(), 0)
         self.assertIsNone(self.lease.take("stage_change", "farm mpw18", 60))
 
+    def test_one_critical_alert_when_the_plugin_takes_the_game_back(self):
+        # The user's request (2026-11-27): a critical notification when Cloud
+        # Phone takes over again. Once per user input, at the plugin's first
+        # take after it; renewals, the user's own presses and outside holders
+        # send none.
+        resumed = []
+        lease = load("features/ports").Lease(self.clock, lambda: self.last,
+                                             resumed=lambda *args: resumed.append(args))
+        self.last = None
+        self.assertIsNone(lease.take("stage_change", "farm mpw18", 60))
+        self.assertEqual(resumed, [], "no input since the start: nothing taken back")
+        lease.release("stage_change")
+        self.last = {"monotonic": 1001.0, "wall": 0}
+        self.clock.now = 1100
+        self.assertIsNone(lease.take("watchdog", "back to battle", 60))
+        self.assertEqual(resumed, [("watchdog", "back to battle", 99.0)])
+        self.assertIsNone(lease.take("watchdog", "back to battle", 60))
+        lease.release("watchdog")
+        self.assertIsNone(lease.take("mode", "Game launch", 60))
+        self.assertEqual(len(resumed), 1, "a renewal or a second take after the same input: no new alert")
+        lease.release("mode")
+        self.last = {"monotonic": 1110.0, "wall": 0}
+        self.clock.now = 1200
+        self.assertIsNone(lease.take("outside", "an agent", 60))
+        lease.release("outside")
+        self.assertIsNone(lease.take("stage_change", "the user's press", 60, user=True))
+        lease.release("stage_change")
+        self.assertEqual(len(resumed), 1, "outside holders and the user's own press are not a take-back")
+        self.assertIsNone(lease.take("resource_refresh", "refresh resource balances", 60))
+        self.assertEqual(len(resumed), 2)
+
     def test_resumed_now_it_is_taken_within_the_8_s(self):
         self.assertEqual(self.lease.take("stage_change", "farm mpw18", 60)["template"], rules.USER_PLAYING)
         self.assertIsNone(self.lease.take("stage_change", "farm mpw18", 60, pause=False))

@@ -88,9 +88,11 @@ class NotificationDelivery:
             return False
         # A batch never mixes destinations. This also protects a changed topic.
         first = next(iter(self.pending.values()))
-        url, title = first['url'], first['headers'].get('Title')
+        url, title, priority = first['url'], first['headers'].get('Title'), first['headers'].get('Priority')
+        # Nor priorities: a critical alert is never folded into an ordinary one.
         batch = [(key, item) for key, item in self.pending.items()
-                 if item['url'] == url and item['headers'].get('Title') == title]
+                 if item['url'] == url and item['headers'].get('Title') == title
+                 and item['headers'].get('Priority') == priority]
         key, item = batch[-1]
         headers = dict(item['headers'])
         text = item['text']

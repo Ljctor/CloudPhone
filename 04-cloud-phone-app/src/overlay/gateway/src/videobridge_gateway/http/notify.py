@@ -54,17 +54,18 @@ def configure(enabled, new_topic=False):
     return alerts.describe(STATE, bool(STATE["file"]))
 
 
-async def send(text, title="Cloud Phone", tags=None, force=False, actions=None):
+async def send(text, title="Cloud Phone", tags=None, force=False, actions=None, priority=None):
     """Posts one alert; True when ntfy.sh took it. Never raises. actions:
-    its buttons ({label, url, body, headers}: see alerts.actions_header)."""
+    its buttons ({label, url, body, headers}: see alerts.actions_header);
+    priority: ntfy's (alerts.PRIORITIES, "urgent" for a critical one)."""
     url = alerts.url(STATE, force)
     if url is None:
         return False
     try:
-        headers = alerts.headers(title, tags, actions)
+        headers = alerts.headers(title, tags, actions, priority)
     except ValueError as e:
         logging.warning(f"Alert's buttons left out: {e}")
-        headers = alerts.headers(title, tags)
+        headers = alerts.headers(title, tags, priority=priority)
     return await DELIVERY.submit(url, text, headers)
 
 

@@ -234,6 +234,9 @@ async def check():
         assert saved["next_at"] >= 103600
         assert NotificationDelivery(transport, clock=lambda: 100000, restored=saved).due() >= 103600
         assert retry_delay("120") == 120
+        from videobridge_gateway.core import alerts
+        assert alerts.headers("verify", priority="urgent").get("Priority") == "urgent", \
+            "critical alerts (Cloud Phone takes the game back) carry ntfy's urgent priority"
     finally:
         await delivery.clear()
 asyncio.run(check())

@@ -51,6 +51,9 @@ Rules:
   screen with the player's tab is on screen (the user's or a capture),
   the observation reader `bond_miho` notes `bond_miho_lictor` (gold / not
   gold) and alerts once when it becomes not gold.
+- When the plugin takes the game back after the user played (its first
+  lease after a user input), it sends one critical phone alert (ntfy
+  priority urgent), « Cloud Phone reprend la main ».
 - What Slayer Legend's plugin taps by itself: this list is exhaustive.
   Every move goes through the navigation guard (`navigation.json`) under
   the shared lease, on a fresh capture showing that screen; anything else

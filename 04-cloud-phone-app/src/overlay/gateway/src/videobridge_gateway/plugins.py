@@ -383,20 +383,22 @@ class PluginContext:
         """Screen detection on a bounded lane separate from resource readers."""
         return await self._analysis.detector.run(fn, *args)
 
-    async def notify(self, text, actions=None):
+    async def notify(self, text, actions=None, priority=None):
         """Sends text to the user's phone when they turned alerts on (ntfy,
         see http/notify.py), titled with the plugin's name; True when sent.
         actions: its buttons, [{label, path, body, token}] (token: from
-        action_token for that path), at most 3."""
+        action_token for that path), at most 3. priority: "urgent" for a
+        critical alert (core/alerts.PRIORITIES)."""
         if not self._notify:
             return False
+        extra = {"priority": priority} if priority else {}
         if not actions:
-            return await self._notify(text, title=self._title)
+            return await self._notify(text, title=self._title, **extra)
         base = self.app.get("public_url") or ""
         buttons = [{"label": action["label"], "url": f"{base}{self.prefix}{action['path']}",
                     "body": action.get("body"),
                     "headers": {action_tokens.ACTION_HEADER: action["token"]}} for action in actions]
-        return await self._notify(text, title=self._title, actions=buttons)
+        return await self._notify(text, title=self._title, actions=buttons, **extra)
 
     def action_token(self, path, seconds):
         """A one-time token for one POST to /api/v1/plugins/<id><path>

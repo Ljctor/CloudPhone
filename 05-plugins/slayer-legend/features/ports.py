@@ -53,8 +53,10 @@ of the gateway, so what it may do to the game is all here.
   the one account's centre, pixels, when there is exactly one), or None
   when it is not in front; choose_account(shot, point) taps it through the
   guard (account_chooser/account). The accounts are never logged.
-- notify(text, actions=None): the Cloud Phone's phone alerts, when the
-  user turned them on; actions: its buttons [{label, path, body, token}]
+- notify(text, actions=None, priority=None): the Cloud Phone's phone
+  alerts, when the user turned them on (priority "urgent": critical; the
+  lease sends one when the plugin takes the game back after the user
+  played); actions: its buttons [{label, path, body, token}]
   (left out on a gateway without them). action_token(path, seconds): a
   one-time token for one POST to the plugin's path from an alert's button
   (None on an older gateway); revoke_action(token) withdraws it.
@@ -367,12 +369,17 @@ class Lease:
     within those 5 s (the user asked for it elsewhere), an input after
     it still stopping the sequence."""
 
-    def __init__(self, clock, last_input, enabled=lambda: True, log=None):
+    def __init__(self, clock, last_input, enabled=lambda: True, log=None, resumed=None):
         self.log = log or python_log("slayer-legend")
         self.clock = clock
         self.last_input = last_input
         self.enabled = enabled
         self.held = None
+        # resumed(holder, reason, idle): the plugin takes the game back
+        # after a user input (idle: seconds since that input). Once per
+        # input: the plugin's next take after it, never a renewal.
+        self.resumed = resumed
+        self.plugin_mark = clock.monotonic()
         self.front = None  # the game in front at the last look (None: not looked, cannot tell)
 
     def saw_focus(self, game):
@@ -424,6 +431,11 @@ class Lease:
                      "until": now + seconds, "user": held["user"] if held else user,
                      "mark": held["mark"] if held and owner is not None else self.clock.monotonic(), "owner": owner}
         self.log("normal", f"Lease {'renewed' if held else 'taken'} by {holder} for {seconds:.0f} s: {reason}")
+        if holder in PLUGIN_HOLDERS and not user and not held:
+            last = self.last_input()
+            if last is not None and last["monotonic"] > self.plugin_mark and self.resumed:
+                self.resumed(holder, reason, self.clock.monotonic() - last["monotonic"])
+            self.plugin_mark = self.clock.monotonic()
         return None
 
     def release(self, holder, *, owner=None):
@@ -475,7 +487,18 @@ def build(context, nav):
     # Older gateways do not say when the user plays.
     last_input = getattr(context, "last_input", None) or (lambda: None)
     power = {"on": True}
-    lease = Lease(clock, last_input, lambda: power["on"], log)
+    def resumed(holder, reason, idle):
+        """A critical phone alert: Cloud Phone takes the game back after the
+        user played (the time keeps two take-backs from being deduplicated)."""
+        text = (f"Cloud Phone reprend la main à {time.strftime('%H:%M')} "
+                f"({reason}, {int(idle // 60)} min {int(idle % 60)} s après ta dernière action)")
+        log("warning", text)
+        try:
+            spawn(notify(text, priority="urgent"))
+        except RuntimeError:
+            pass
+
+    lease = Lease(clock, last_input, lambda: power["on"], log, resumed=resumed)
     viewers = getattr(context, "viewers", None) or (lambda: None)
 
     @contextlib.asynccontextmanager
@@ -722,10 +745,17 @@ def build(context, nav):
         if withdraw and token:
             withdraw(token)
 
-    async def notify(text, actions=None):
-        if actions and issue:
-            return await context.notify(text, actions=actions)
-        return await context.notify(text)
+    async def notify(text, actions=None, priority=None):
+        extra = {"priority": priority} if priority else {}
+        try:
+            if actions and issue:
+                return await context.notify(text, actions=actions, **extra)
+            return await context.notify(text, **extra)
+        except TypeError:
+            if not extra:
+                raise
+            # An older gateway without priorities: the ordinary alert.
+            return await notify(text, actions)
 
     tasks = set()
     closing = False

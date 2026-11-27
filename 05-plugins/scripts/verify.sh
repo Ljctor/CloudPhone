@@ -99,6 +99,8 @@ python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_engra
 # Includes: one blind preview move to the target anchor when the preview
 # position is ambiguous (never two), and notched gold list borders.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_engraving_recovery.py -q
+# One critical alert when the plugin takes the game back after the user.
+python3 "$(dirname "$0")/../slayer-legend/test_mode_rules.py" Pause
 # Bond of Friendship: real crops of hub/pairs/picker, slot skills, and
 # no move that changes a bond.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_bond.py -q
