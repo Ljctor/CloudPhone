@@ -629,6 +629,24 @@ class ConfiguredPreset(unittest.TestCase):
         self.assertNotIn(("battle_settings", "preset"), game.moves)
         self.assertEqual(game.state["preset"], "III")
 
+    def test_badge_unread_after_choosing_keeps_its_screen(self):
+        # 11-23..27: "checking preset III on the badge" stops, never a capture.
+        game = Game(stage=920, preset="III")
+        ports = game.ports()
+        ports.action_allowed = nav.action_allowed
+        ports.data_path = lambda name: "/kept/" + name
+        written = []
+        parts = readers(game)
+        badge = parts[2].badge
+        parts[2].badge = lambda shot: None if game.state["preset"] == "IV" else badge(shot)
+        api = feature.stage_change(ports, *parts, rules, TABLE,
+                                   write_png=lambda path, shot: written.append(path) or True)["api"]
+        answer = asyncio.run(api["set_preset"]("IV"))
+        self.assertEqual(answer["result"], "failed")
+        self.assertEqual(written, ["/kept/failures/preset_badge.png"])
+        asyncio.run(api["set_preset"]("IV"))
+        self.assertEqual(len(written), 1, "at most once an hour")
+
 
 class Switches(unittest.TestCase):
     def test_plan_by_default_and_post(self):

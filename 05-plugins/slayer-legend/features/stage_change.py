@@ -151,7 +151,7 @@ def kept_switches(saved):
     return {name: "real" if saved.get(name) == "real" else "plan" for name in SWITCHES}
 
 
-def stage_change(ports, screens, select, controls, rules, table, soul=None):
+def stage_change(ports, screens, select, controls, rules, table, soul=None, write_png=None):
     """select: stage_select.py; controls: battle_controls.py; table:
     stages.json; soul: {feature (features/soul_weapon.py's soul_weapon),
     reader, rules, table, loadout, engraving} for the soul weapon step
@@ -191,6 +191,20 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None):
 
     def real(name):
         return switches[name] == "real"
+
+    kept = {}
+
+    def keep(name, shot):
+        """The screen a battle-control reading failed on, as a private PNG
+        (failures/<name>.png, each at most hourly). Never a gesture."""
+        writer = write_png
+        path = ports.data_path(f"failures/{name}.png") if callable(getattr(ports, "data_path", None)) else None
+        now = ports.clock.monotonic()
+        if not path or not callable(writer) or now - kept.get(name, -3600) < 3600:
+            return
+        kept[name] = now
+        if writer(path, shot):
+            ports.log("normal", f"Stage change: failure screen kept ({name})")
 
     async def look():
         shot = await ports.capture()
@@ -484,6 +498,7 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None):
         fold them and then land behind: then alone. Unknown: nothing."""
         state = await ports.analyse(controls.controls, shot)
         if state is None:
+            keep("battle_controls", shot)
             raise Stop("contrôles de droite illisibles (ni repliés ni dépliés)")
         await front()
         if state == "unfolded":
@@ -552,6 +567,7 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None):
         await unfold(await folded_battle(), ("preset_badge", controls.BADGE_TAP))
         shot, opened = await settle(controls.settings_open)
         if not opened:
+            keep("battle_settings_open", shot)
             raise Stop("ouverture de Battle settings")
         seen = await ports.analyse(controls.selected, shot)
         if seen != name:
@@ -567,7 +583,9 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None):
                            seen=chosen or t("rien"))
         await tap(shot, "battle_settings", "close", SETTINGS_CLOSE)
         await settle(screens.plain_battle)
-        if await badge_of(*await controls_look()) != name:
+        first, second = await controls_look()
+        if await badge_of(first, second) != name:
+            keep("preset_badge", second)
             raise Stop("vérification du preset {preset} sur le badge", preset=name)
         noted({"preset": name})
 
