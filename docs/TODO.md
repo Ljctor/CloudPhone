@@ -26,6 +26,13 @@
   no update or adb from here. Needs: the update, one capture of the bond
   screen, and the wanted bond per mode (Gear, Gold, Soul Farming).
 
+### Battle controls failures (2026-11-27)
+
+- [ ] « checking preset III on the badge » (60 in 4 days, the preset read
+  flipping III/IV/I), « opening Battle settings », « right-hand controls
+  unreadable »: since 3e58912 each failure keeps failures/<name>.png;
+  calibrate on the first one kept.
+
 ### Bond of Friendship, Miho first (2026-11-24)
 
 - [x] Screens captured by the user (manual captures 11-24 01:55-01:56):
