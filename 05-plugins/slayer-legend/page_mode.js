@@ -21,7 +21,7 @@ import { observationTimestamp } from './page_freshness.js';
 // sent once to a gateway that knows no mode yet, then removed (the
 // gateway keeps it in state.json).
 const UNTIL = 'cloudphone-slayer-legend-mode-until';
-// A timed mode starts with this timer (then +30 … −30 to adjust it).
+// A timed mode starts with this timer (then +15 … −15 to adjust it).
 const TIMED_MINUTES = 15;
 const DOTS = { green: '🟢', blue: '🔵', red: '🔴' };
 const MODE_NAMES = { mpw18: 'Gear Farming', mpw4: 'Gold Farming', soul: 'Soul Farming', free: 'Jeu libre',
@@ -288,7 +288,7 @@ export default function modeFeature(api, { known, watchdog, stage }) {
       {
         type: 'buttons', label: 'Ajuster (minutes)',
         visible: () => mode() !== defaultMode(),
-        buttons: [30, 5, 1, -1, -5, -30].map((m) => ({
+        buttons: [15, 5, 1, -1, -5, -15].map((m) => ({
           label: m > 0 ? `+${m}` : `−${-m}`,
           run: () => moveTimer(m),
           disabled: () => (farm.answer?.mode ?? mode()) === defaultMode()

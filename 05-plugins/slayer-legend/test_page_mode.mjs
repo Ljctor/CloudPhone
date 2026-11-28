@@ -172,6 +172,9 @@ assert.equal(timeRow.visible(), false);
 assert.equal(timeRow.value(), 'défaut');
 assert.equal(ui.overlay()[1].text, 'défaut');
 assert.ok(ui.options.find((option) => option.label === 'Ajuster (minutes)').buttons.every((button) => button.disabled()));
+// The user (2026-11-28): 15 min by default, the adjust buttons too.
+assert.deepEqual(ui.options.find((option) => option.label === 'Ajuster (minutes)').buttons.map((button) => button.label),
+  ['+15', '+5', '+1', '−1', '−5', '−15']);
 const causeRow = ui.options.find((option) => option.label === 'Cause du blocage');
 state.tone = 'error'; state.status_t = 'Bloqué'; state.reason_t = 'Écran non reconnu'; await poll();
 assert.equal(statusRow.value(), 'Bloqué');
