@@ -162,7 +162,7 @@ class SetupStatus(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.tasks, [])
 
     async def test_agent_route_accepts_explicit_and_missing_deadlines_with_a_finite_timer(self):
-        for extra, duration in (({'until': 1060}, 60), ({}, 1800), ({'until': None}, 1800)):
+        for extra, duration in (({'until': 1060}, 60), ({}, rules.TIMED_MINUTES * 60), ({"until": None}, rules.TIMED_MINUTES * 60)):
             with self.subTest(extra=extra):
                 self.restore_mode({'mode': 'free', 'default': 'free', 'configured': True})
                 answer, code = await self.call_mode({'mode': 'agent', **extra})
@@ -189,7 +189,7 @@ class SetupStatus(unittest.IsolatedAsyncioTestCase):
                 self.restore_mode({'mode': 'agent', 'default': 'agent', 'until': deadline})
                 state = self.part['api']['state']()
                 self.assertEqual((state['mode'], state['default'], state['until']),
-                                 ('agent', rules.DEFAULT, self.now + 1800))
+                                 ('agent', rules.DEFAULT, self.now + rules.TIMED_MINUTES * 60))
         self.assertEqual(self.farm_calls, [])
 
     async def test_restored_expired_agent_returns_to_default_without_choosing_agent(self):
@@ -201,7 +201,7 @@ class SetupStatus(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((state['mode'], state['default'], state['until']), (expected, expected, None))
         self.restore_mode({'mode': 'free', 'default': 'agent'})
         state = self.part['api']['state']()
-        self.assertEqual((state['mode'], state['default'], state['until']), ('free', rules.DEFAULT, self.now + 1800))
+        self.assertEqual((state['mode'], state['default'], state['until']), ('free', rules.DEFAULT, self.now + rules.TIMED_MINUTES * 60))
         self.assertEqual(self.farm_calls, [])
 
     async def test_restored_agent_timer_watcher_returns_to_free_default(self):
@@ -839,5 +839,5 @@ class SetupStatus(unittest.IsolatedAsyncioTestCase):
         self.ports.store.saved['mode'] = {'mode': 'mine', 'default': 'mpw18', 'configured': True, 'until': None}
         part = feature.mode(self.ports, rules, timer_rules, NS(time_or_none=lambda v: v, number_or_none=lambda v, n: v),
             self.mines, None, NS(fresh=lambda: {'gold': None}), self.loadouts, self.farming, setup_feature.mode_setup)
-        self.assertEqual(part['api']['state']()['until'], self.now + 1800)
-        self.assertEqual(deadlines, [self.now + 1800])
+        self.assertEqual(part['api']['state']()['until'], self.now + rules.TIMED_MINUTES * 60)
+        self.assertEqual(deadlines, [self.now + rules.TIMED_MINUTES * 60])

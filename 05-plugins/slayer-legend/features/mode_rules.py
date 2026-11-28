@@ -29,7 +29,7 @@ DEFAULTS = ("free", "mpw18", "mpw4", "soul")
 BACK_TO = {"mpw18": "back to Gear Farming", "mpw4": "back to Gold Farming",
            "soul": "back to Soul Farming", "free": "back to free play"}
 # A timed mode chosen without an end time runs this long.
-TIMED_MINUTES = 30
+TIMED_MINUTES = 15
 # Seconds between two checks of a timed mode.
 WATCH_EVERY = 10
 # A mode switch (the trigger: POST /mode, or a timer's end) reaches the

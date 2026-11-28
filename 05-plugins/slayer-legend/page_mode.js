@@ -22,7 +22,7 @@ import { observationTimestamp } from './page_freshness.js';
 // gateway keeps it in state.json).
 const UNTIL = 'cloudphone-slayer-legend-mode-until';
 // A timed mode starts with this timer (then +30 … −30 to adjust it).
-const TIMED_MINUTES = 30;
+const TIMED_MINUTES = 15;
 const DOTS = { green: '🟢', blue: '🔵', red: '🔴' };
 const MODE_NAMES = { mpw18: 'Gear Farming', mpw4: 'Gold Farming', soul: 'Soul Farming', free: 'Jeu libre',
   agent: 'Agent mode', mine: 'Mine fermée' };

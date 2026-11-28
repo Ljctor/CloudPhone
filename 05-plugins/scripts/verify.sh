@@ -101,6 +101,9 @@ python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_engra
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_engraving_recovery.py -q
 # One critical alert when the plugin takes the game back after the user.
 python3 "$(dirname "$0")/../slayer-legend/test_mode_rules.py" Pause
+# A mode change without an end time runs 15 minutes (the user, 2026-11-28).
+grep -q "^const TIMED_MINUTES = 15;" "$(dirname "$0")/../slayer-legend/page_mode.js"
+grep -q "^TIMED_MINUTES = 15$" "$(dirname "$0")/../slayer-legend/features/mode_rules.py"
 # Bond of Friendship: real crops of hub/pairs/picker, slot skills, and
 # no move that changes a bond.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_bond.py -q
