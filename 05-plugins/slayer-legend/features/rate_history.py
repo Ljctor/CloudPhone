@@ -153,7 +153,12 @@ def rate_history(ports, rules, modes, loadouts, game, watchdog, table, screens=N
             # other screens: like a check, it pauses the samples instead of
             # ending the episode (2026-11-29: it closed every one).
             refreshing = (state.get('intention') or {}).get('kind') == 'resource_refresh'
-            checking = (state.get('state') in ('moving', 'waiting') or refreshing
+            # Our own checks show the tone "setup" (2026-11-29: the weapon
+            # check every 5 min still closed the episode between symptoms).
+            # Changes of target, preset, stage, input or launch close it on
+            # their own; only a blocked or held mode ends it here.
+            ours = state.get('state') == 'farming' and state.get('tone') == 'setup'
+            checking = (state.get('state') in ('moving', 'waiting') or refreshing or ours
                         or watched.get('symptom') in ('verification_due', 'verification_overdue')
                         or watched.get('repairing') in ('loadout', 'stage_change', 'select_preset'))
             if not checking:

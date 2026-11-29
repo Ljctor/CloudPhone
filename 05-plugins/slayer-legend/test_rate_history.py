@@ -504,6 +504,20 @@ class History(unittest.TestCase):
         self.assertEqual({k: v['reason'] for k, v in rejections.items()},
                          {'gold': 'no_verified_episode', 'souls': 'no_verified_episode'})
 
+    def test_our_own_check_between_symptoms_pauses_the_samples(self):
+        self.proof()
+        self.sample('cubes', 100, 1001)
+        self.state['tone'] = 'setup'
+        self.watch.update(symptom=None, repairing=None)
+        self.sample('cubes', 5000, 1100)
+        self.assertTrue(self.built['api']['state']()['active'])
+        self.state['tone'] = 'ok'
+        self.sample('cubes', 110, 1301)
+        self.assertEqual(self.row('cubes')['rate_per_hour'], 120)
+        self.state['tone'] = 'error'
+        self.sample('cubes', 120, 1400)
+        self.assertFalse(self.built['api']['state']()['active'], 'a blocked mode ends the episode')
+
     def test_a_blocked_or_held_mode_still_refuses_the_proof(self):
         for tone in ('error', 'hold'):
             self.state['tone'] = tone
