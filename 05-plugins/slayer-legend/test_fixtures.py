@@ -151,6 +151,11 @@ class Readings(unittest.TestCase):
             self.assertTrue(controls.auto_label(shot), name)
             self.assertEqual(controls.controls(shot), "unfolded", name)
 
+    def test_a_flash_behind_the_badge_is_not_a_stroke(self):
+        # 2026-11-29: a fight flash at 205 beside the numeral made III
+        # unreadable (and flip with IV): Gear Farming's preset check failed.
+        self.assertEqual(controls.badge(screen("controls_iii_flash_480")), "III")
+
     def test_actual_android_volume_bar_is_not_a_game_badge(self):
         from test_screen_model import scaled
         for width, height in ((360, 780), (480, 1040), (720, 1560)):

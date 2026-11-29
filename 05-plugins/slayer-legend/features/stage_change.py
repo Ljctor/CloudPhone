@@ -95,6 +95,10 @@ UNFOLD_GAP = 0.4
 UNFOLD_WAIT = 0.5
 LOOK_GAP = 0.4
 FOLD_SETTLE = 4.0
+# Unreadable controls are looked at again this long, no gesture.
+CONTROLS_REREAD = 2.0
+# Pairs of looks at the badge after choosing a preset (each unfolds it).
+BADGE_CHECKS = 2
 SETTINGS_CLOSE = (0.09, 0.965)
 BATTLE_RETURN = (0.5, 0.18)
 QUEST_CLOSE = (0.895, 0.183)
@@ -498,6 +502,11 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None, writ
         fold them and then land behind: then alone. Unknown: nothing."""
         state = await ports.analyse(controls.controls, shot)
         if state is None:
+            # A fight flash over the tile reads neither way for a frame or
+            # two (2026-11-29): look again before stopping, no gesture.
+            shot, state = await settle(controls.controls, accept=lambda v: v is not None,
+                                       timeout=CONTROLS_REREAD)
+        if state is None:
             keep("battle_controls", shot)
             raise Stop("contrôles de droite illisibles (ni repliés ni dépliés)")
         await front()
@@ -583,8 +592,12 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None, writ
                            seen=chosen or t("rien"))
         await tap(shot, "battle_settings", "close", SETTINGS_CLOSE)
         await settle(screens.plain_battle)
-        first, second = await controls_look()
-        if await badge_of(first, second) != name:
+        for _ in range(BADGE_CHECKS):
+            # The badge stays 2 s; a flash can hide it on one pair of looks.
+            first, second = await controls_look()
+            if await badge_of(first, second) == name:
+                break
+        else:
             keep("preset_badge", second)
             raise Stop("vérification du preset {preset} sur le badge", preset=name)
         noted({"preset": name})

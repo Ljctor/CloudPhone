@@ -648,6 +648,41 @@ class ConfiguredPreset(unittest.TestCase):
         self.assertEqual(len(written), 1, "at most once an hour")
 
 
+    def test_a_badge_hidden_once_is_checked_again(self):
+        # 2026-11-29: a fight flash hid the badge on one look; the preset
+        # was set but the switch stopped. A second pair of looks reads it.
+        game = Game(stage=920, preset="III")
+        ports = game.ports()
+        ports.action_allowed = nav.action_allowed
+        parts = readers(game)
+        badge, hidden = parts[2].badge, {"left": 2}
+        def flashing(shot):
+            if game.state["preset"] == "IV" and hidden["left"]:
+                hidden["left"] -= 1
+                return None
+            return badge(shot)
+        parts[2].badge = flashing
+        answer = asyncio.run(feature.stage_change(ports, *parts, rules, TABLE)["api"]["set_preset"]("IV"))
+        self.assertEqual(answer["result"], "done")
+        self.assertEqual(game.state["preset"], "IV")
+
+    def test_controls_unread_for_a_frame_are_looked_at_again(self):
+        game = Game(stage=920, preset="III")
+        ports = game.ports()
+        ports.action_allowed = nav.action_allowed
+        parts = readers(game)
+        state, misses = parts[2].controls, {"left": 1}
+        def flashing(shot):
+            if misses["left"]:
+                misses["left"] -= 1
+                return None
+            return state(shot)
+        parts[2].controls = flashing
+        answer = asyncio.run(feature.stage_change(ports, *parts, rules, TABLE)["api"]["set_preset"]("IV"))
+        self.assertEqual(answer["result"], "done")
+        self.assertEqual(game.state["preset"], "IV")
+
+
 class Switches(unittest.TestCase):
     def test_plan_by_default_and_post(self):
         game = Game()

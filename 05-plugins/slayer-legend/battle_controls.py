@@ -38,6 +38,10 @@ TILE_TOP = (0.88, 0.424, 0.995, 0.430)
 FIGHT = (0.10, 0.30, 0.80, 0.47)
 SKILLS = [(x, y, x + 0.145, y + 0.067) for y in (0.570, 0.655) for x in (0.08, 0.25, 0.425, 0.60, 0.775)]
 WHITE = 200
+# The badge's numeral is pure white (255) on a grey tile (~160); a flash of
+# the fight behind the tile's edge reaches 205 (2026-11-29: III read as
+# nothing, or flipping III/IV, "User changed preset" 50 times a day).
+BADGE_WHITE = 235
 BADGE_CONTEXT_CALIBRATED = True
 # Mean change of a grey level (0-255) between the two screenshots.
 SPINNING = 10
@@ -93,7 +97,7 @@ def badge(shot):
     # Its AUTO label identifies the unfolded controls independently of ON/OFF.
     if not BADGE_CONTEXT_CALIBRATED or not auto_label(shot):
         return None
-    number = font.numeral(font.ink(font.crop(shot, BADGE, min), WHITE))
+    number = font.numeral(font.ink(font.crop(shot, BADGE, min), BADGE_WHITE))
     return NUMERALS[number - 1] if number else None
 
 

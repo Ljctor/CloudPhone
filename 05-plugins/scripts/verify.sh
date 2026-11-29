@@ -72,7 +72,7 @@ python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_launc
 # after loadout cancellation and a retry that encounters Sign In.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_mode_entry_readiness.py -q
 # Real AUTO-labelled control tile versus Android volume-overlay Roman false positives.
-python3 "$(dirname "$0")/../slayer-legend/test_fixtures.py" ProgressBar Readings.test_actual_android_volume_bar_is_not_a_game_badge
+python3 "$(dirname "$0")/../slayer-legend/test_fixtures.py" ProgressBar Readings.test_actual_android_volume_bar_is_not_a_game_badge Readings.test_a_flash_behind_the_badge_is_not_a_stroke
 python3 "$(dirname "$0")/../slayer-legend/test_reading.py" Controls.test_badge
 python3 "$(dirname "$0")/../slayer-legend/test_soul_weapon.py" Tag ActualNativeCaptures Readers NativeReaders \
   Sequence.test_after_a_relaunch_no_detached_repair_or_notification \
