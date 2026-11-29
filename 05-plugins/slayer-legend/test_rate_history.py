@@ -473,6 +473,26 @@ class History(unittest.TestCase):
                 self.sample('cubes', 210, 1021)
                 self.assertEqual(self.row('cubes')['rate_per_hour'], 3600)
 
+    def test_a_proof_published_inside_its_own_repair_starts_the_rates(self):
+        # Production: the watchdog's repair confirms the setup while the
+        # overlay still reads "setup"; no rate was recorded for 18 days.
+        self.state['tone'] = 'setup'
+        self.watch.update(symptom='verification_due', repairing='loadout')
+        self.proof()
+        self.state['tone'] = 'ok'
+        self.watch.update(symptom=None, repairing=None)
+        self.assertTrue(self.built['api']['state']()['active'])
+        self.now = 1001
+        self.sample('cubes', 100, 1001)
+        self.sample('cubes', 110, 1301)
+        self.assertEqual(self.row('cubes')['rate_per_hour'], 120)
+
+    def test_a_blocked_or_held_mode_still_refuses_the_proof(self):
+        for tone in ('error', 'hold'):
+            self.state['tone'] = tone
+            self.proof()
+            self.assertFalse(self.built['api']['state']()['active'], tone)
+
     def test_periodic_readonly_renewal_keeps_sparse_cube_and_l3_samples(self):
         self.proof()
         for field in ('cubes', 'weapon_l3'):

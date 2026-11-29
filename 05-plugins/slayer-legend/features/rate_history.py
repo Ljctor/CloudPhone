@@ -171,7 +171,12 @@ def rate_history(ports, rules, modes, loadouts, game, watchdog, table, screens=N
                 or not 0 <= at <= ports.clock.wall() or not ports.enabled()
                 or input_mark() is not None and input_mark().get('wall', float('inf')) > at
                 or state.get('mode') != mode or state.get('state') != 'farming'
-                or state.get('hold') or state.get('mine', {}).get('enabled') or state.get('tone') != 'ok'):
+                or state.get('hold') or state.get('mine', {}).get('enabled')
+                # The receipt is published from inside the repair that made
+                # it: the overlay still reads "setup" then (2026-11-29: no
+                # rate recorded since 11-09). Only a blocked or held mode
+                # refuses it.
+                or state.get('tone') not in ('ok', 'setup')):
             return
         proof = (mode, revision, at, generation)
         if active and (active['mode'] == mode and active['target'] == target
