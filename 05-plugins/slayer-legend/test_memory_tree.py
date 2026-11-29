@@ -22,6 +22,15 @@ class MemoryTree(unittest.TestCase):
             if key != 'memory_tree' and screens.REGISTRY[key].get('fixtures'):
                 self.assertFalse(screens.memory_tree(model.made(key)), key)
 
+    def test_the_level_label_moves_with_the_level_digits(self):
+        # 2026-11-29: "Lv. 14" sat 10 px left of the calibrated "Lv. 9"
+        # (right-aligned on the bar); the screen was unknown and farming
+        # blocked. The label is searched along its row; nothing else moves.
+        image = model.screen('memory_tree_title_480', 'memory_tree_level_label_lv14_480', 'memory_tree_close_480')
+        self.assertTrue(screens.memory_tree(image))
+        self.assertEqual(screens.look(image)['screen'], 'memory_tree')
+        self.assertFalse(screens.memory_tree(model.screen('memory_tree_title_480', 'memory_tree_close_480')))
+
     def test_close_requires_identity_and_obtain_stays_forbidden(self):
         seen = {'look': {'screen': 'memory_tree', 'overlays': [], 'plain': False}}
         self.assertIsNone(soul.nav.guard('memory_tree', 'close', *screens.MEMORY_TREE_CLOSE, verified=True, seen=seen))

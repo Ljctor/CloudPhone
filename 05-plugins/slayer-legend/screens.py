@@ -409,6 +409,18 @@ class Patch:
     def margin(self, shot):
         return max(-1.0, 1 - self.distance(shot) / self.limit)
 
+    def sliding_margin(self, shot, shifts):
+        """The best margin with the patch moved by each dx of shifts (480
+        pixels): for a label the game aligns on something that moves."""
+        cells, offsets, best = self.cells, self.offsets, -1.0
+        try:
+            for dx in shifts:
+                self.cells, self.offsets = [(x + dx, y) for x, y in cells], {}
+                best = max(best, self.margin(shot))
+        finally:
+            self.cells, self.offsets = cells, offsets
+        return best
+
 
 def _share_margin(value, level, above):
     """1 when the share is as far past its level as the level is from 0 or
@@ -496,6 +508,7 @@ def latent_power(shot):
 
 MEMORY_TREE_CALIBRATED = True
 MEMORY_TREE_CLOSE = (59 / 480, 969 / 1040)
+MEMORY_TREE_LEVEL_SHIFTS = range(-24, 3)
 _memory_tree_patches = None
 
 
@@ -507,7 +520,11 @@ def memory_tree(shot):
     if _memory_tree_patches is None:
         _memory_tree_patches = [Patch("memory_tree_" + name + "_480", limit=.45)
                                 for name in ("title", "level_label", "close")]
-    return all(patch.margin(shot) >= MARGIN for patch in _memory_tree_patches)
+    title, level, close = _memory_tree_patches
+    # "Lv. N" is right-aligned on the bar: it moves left with the level's
+    # digits (Lv. 9 at x=82, Lv. 14 at x=72 on 2026-11-29's capture).
+    return (title.margin(shot) >= MARGIN and close.margin(shot) >= MARGIN
+            and level.sliding_margin(shot, MEMORY_TREE_LEVEL_SHIFTS) >= MARGIN)
 
 
 # Bond of Friendship (Companion -> bond button), from the user's captures
