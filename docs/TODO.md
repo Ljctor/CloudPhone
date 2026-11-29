@@ -702,8 +702,8 @@ layers on item visuals, never baked into their base sprites or menu symbols.
   last completion was refused (031fae5). Live: green, blue and red soul rates
   measured over 1070–1250 s for mpw18 at 1019.
 - [ ] Gold at 23 digits (≥ 10^22) is unread on 480×1040: the game switches to
-  a 6-row font (5 % slimmer) where the source-font decoder's near-best
-  candidates differ even in the leading digits (22… vs 23…, scores 0 vs 9).
+  a 6-row font (5 % slimmer). Widened to it, the source-font decoder's best
+  candidate was wrong (…267,810,…,680,… for …267,880,…,660,… on screen).
   Reading it would invent a balance and a rate. Gold/h therefore only exists
   below 10^22 or after a spend. Needs real 23-digit crops with known values
   (none yet) before any reader; never change the emulator resolution.
