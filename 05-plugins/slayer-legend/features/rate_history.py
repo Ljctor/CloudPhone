@@ -60,13 +60,17 @@ def rate_history(ports, rules, modes, loadouts, game, watchdog, table, screens=N
     generation = 0
     unavailable = 'no_verified_episode'
     tracking = {'mode': None, 'index': None, 'active': False, 'gold_scroll_active': None,
-                'last_rejection': None}
+                'last_rejection': None, 'rejections': {}}
 
     def rejected(event, reason):
-        if event.get('reader') == 'cubes':
-            at = event.get('at')
-            tracking['last_rejection'] = {'reader': 'cubes', 'reason': reason,
-                                          'at': at if finite(at) else None}
+        # Each reader's last refused completion, for GET /rate-history: why a
+        # counter has no rate (2026-11-29: none recorded for 18 days).
+        reader, at = event.get('reader'), event.get('at')
+        row = {'reader': reader, 'reason': reason, 'at': at if finite(at) else None}
+        if reader in ('gold', 'souls', 'cubes', 'equipment_l3'):
+            tracking['rejections'][reader] = row
+        if reader == 'cubes':
+            tracking['last_rejection'] = row
 
     def fields_for(target):
         stage = (target or {}).get('stage')

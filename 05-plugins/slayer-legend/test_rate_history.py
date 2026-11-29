@@ -497,6 +497,13 @@ class History(unittest.TestCase):
         self.sample('cubes', 110, 1301)
         self.assertEqual(self.row('cubes')['rate_per_hour'], 120)
 
+    def test_each_reader_says_why_its_completion_was_refused(self):
+        self.event('gold', {'gold_reading': {'value': 1, 'text': '1', 'step': 1, 'full': True}})
+        self.event('souls', {'souls_reading': {}})
+        rejections = self.built['api']['get']()['tracking']['rejections']
+        self.assertEqual({k: v['reason'] for k, v in rejections.items()},
+                         {'gold': 'no_verified_episode', 'souls': 'no_verified_episode'})
+
     def test_a_blocked_or_held_mode_still_refuses_the_proof(self):
         for tone in ('error', 'hold'):
             self.state['tone'] = tone
