@@ -145,7 +145,11 @@ def rate_history(ports, rules, modes, loadouts, game, watchdog, table, screens=N
             close(reason=reason)
         if active is not None and (state.get('state') != 'farming' or state.get('tone') != 'ok'):
             watched = watchdog['look']()
-            checking = (state.get('state') in ('moving', 'waiting')
+            # The periodic resource refresh (about every 5 min) only reads
+            # other screens: like a check, it pauses the samples instead of
+            # ending the episode (2026-11-29: it closed every one).
+            refreshing = (state.get('intention') or {}).get('kind') == 'resource_refresh'
+            checking = (state.get('state') in ('moving', 'waiting') or refreshing
                         or watched.get('symptom') in ('verification_due', 'verification_overdue')
                         or watched.get('repairing') in ('loadout', 'stage_change', 'select_preset'))
             if not checking:

@@ -487,6 +487,16 @@ class History(unittest.TestCase):
         self.sample('cubes', 110, 1301)
         self.assertEqual(self.row('cubes')['rate_per_hour'], 120)
 
+    def test_the_resource_refresh_pauses_the_samples_without_ending_the_episode(self):
+        self.proof()
+        self.sample('cubes', 100, 1001)
+        self.state.update(tone='setup', intention={'kind': 'resource_refresh', 'destination': 'cubes'})
+        self.sample('cubes', 5000, 1100)  # read during the visit: not counted
+        self.assertTrue(self.built['api']['state']()['active'])
+        self.state.update(tone='ok', intention=None)
+        self.sample('cubes', 110, 1301)
+        self.assertEqual(self.row('cubes')['rate_per_hour'], 120)
+
     def test_a_blocked_or_held_mode_still_refuses_the_proof(self):
         for tone in ('error', 'hold'):
             self.state['tone'] = tone
