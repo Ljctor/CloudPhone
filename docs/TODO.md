@@ -691,6 +691,23 @@ layers on item visuals, never baked into their base sprites or menu symbols.
 - [x] Complete Equip calibration on the real owned Relax capture, including
   the bright owned-cell border and rejection of a clipped top cell.
 
+### Counters (2026-11-29)
+
+- [x] Memory Tree recognised again: its "Lv. N" label is right-aligned on the
+  bar and moves with the level's digits (277b267). It had blocked farming.
+- [x] Per-configuration rate history records again (none since 2026-11-09):
+  the setup proof published inside its own repair is accepted (c8c952e); the
+  resource refresh and our own checks pause the samples instead of ending the
+  episode (652dcb7, 46d0bc0). `tracking.rejections` says why each reader's
+  last completion was refused (031fae5). Live: green, blue and red soul rates
+  measured over 1070–1250 s for mpw18 at 1019.
+- [ ] Gold at 23 digits (≥ 10^22) is unread on 480×1040: the game switches to
+  a 6-row font (5 % slimmer) where the source-font decoder's near-best
+  candidates differ even in the leading digits (22… vs 23…, scores 0 vs 9).
+  Reading it would invent a balance and a rate. Gold/h therefore only exists
+  below 10^22 or after a spend. Needs real 23-digit crops with known values
+  (none yet) before any reader; never change the emulator resolution.
+
 ### Counter presentation and release evidence
 
 - [ ] Finish Cube display acceptance on full, reduced and dimmed combat:
