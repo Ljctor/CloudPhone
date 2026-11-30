@@ -110,6 +110,11 @@ def minigame(ports, reader, rules, mode_state, screens=None):
                         status["rounds"] += 1
                         status["last"] = (score, ports.clock.monotonic())
                     elif name == "start":
+                        # The start screen stays a moment after the tap:
+                        # wait for it to go, never a second Start
+                        # (2026-11-30: one game counted five times).
+                        if not await settle(lambda shot: reader.screen(shot) != "start"):
+                            return
                         status["games"] += 1
                         report("playing", t("Mini-jeu : partie {games}, {rounds} manches jouées",
                                             games=status["games"], rounds=status["rounds"]))

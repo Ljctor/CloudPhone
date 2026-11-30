@@ -130,6 +130,10 @@ class Game:
         self.state, self.taps, self.now = "start", [], 0.0
 
     def shot(self):
+        if self.state == "start_fading":
+            # Still the start screen on the first look after Start.
+            self.state = "round"
+            return (480, 1040, {"screen": "start"})
         if self.state == "round":
             opponent, score = self.rounds[0]
             return (480, 1040, {"screen": "round", "opponent": opponent, "score": score})
@@ -138,7 +142,8 @@ class Game:
     def tap(self, move):
         self.taps.append(move)
         if move == "start":
-            self.state = "round"
+            self.starts = getattr(self, "starts", 0) + 1
+            self.state = "start_fading"
         elif move.startswith("element_"):
             self.rounds.pop(0)
             if not self.rounds:
@@ -179,6 +184,7 @@ class Playing(unittest.TestCase):
         asyncio.run(part["api"]["game"]())
         self.assertEqual(game.taps, ["start", "element_fire", "element_fire", "element_wind", "confirm"])
         self.assertEqual(part["api"]["state"]()["rounds"], 3)
+        self.assertEqual(part["api"]["state"]()["games"], 1, "one Start per game")
 
 
 if __name__ == "__main__":
