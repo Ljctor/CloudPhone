@@ -691,17 +691,6 @@ layers on item visuals, never baked into their base sprites or menu symbols.
 - [x] Complete Equip calibration on the real owned Relax capture, including
   the bright owned-cell border and rejection of a clipped top cell.
 
-### Mini-jeu mode (2026-11-30)
-
-- [x] Mode `minigame` (page + server, holder `minigame`), deployed in 0046414.
-  Inert: no gesture while `minigame.py` is uncalibrated; it keeps up to 12
-  captures in `failures/minigame_<n>.png`.
-- [ ] Waiting on the user: real captures of the mini-game (round, answer
-  buttons, end screen), where it is, the element cycle (default fire > wind
-  > earth > water > fire), how a game restarts and whether that costs
-  anything. Then calibrate `minigame.read`/`button`, add its screen and
-  moves to `navigation.json` and `screen_registry.json`, and verify it live.
-
 ### Counters (2026-11-29)
 
 - [x] Memory Tree recognised again: its "Lv. N" label is right-aligned on the
