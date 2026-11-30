@@ -87,6 +87,36 @@ class Guard(unittest.TestCase):
         self.assertEqual(nav.check(), [])
 
 
+class Entering(unittest.TestCase):
+    def test_from_a_bottom_panel_through_adventure_and_the_guild(self):
+        taps, shots = [], iter(["promotion", "adventure", "guild", "minigame"])
+        current = {"screen": "promotion"}
+
+        async def capture(max_age=0):
+            return (480, 1040, dict(current))
+
+        async def tap(shot, screen, move, point, verified=False):
+            self.assertIsNone(nav.guard(screen, move, *point, verified=True), move)
+            taps.append((screen, move))
+            current["screen"] = {"menu_adventure": "adventure", "guild": "guild", "minigame": "minigame"}[move]
+
+        async def analyse(function, *args):
+            return function(*args)
+
+        async def sleep(seconds):
+            pass
+
+        fake = NS(guild=lambda s: s[2]["screen"] == "guild", adventure=lambda s: s[2]["screen"] == "adventure",
+                  in_minigame=lambda s: s[2]["screen"] == "minigame", GUILD_MINIGAME=reader.GUILD_MINIGAME)
+        look = lambda s: {"screen": "battle", "overlays": ["panel", "character_promotion"]} \
+            if s[2]["screen"] == "promotion" else {"screen": "other"}
+        ports = NS(t=lambda template, **params: {"template": template, "params": params}, capture=capture,
+                   analyse=analyse, tap=tap, Busy=Busy, clock=NS(monotonic=lambda: 0.0, sleep=sleep))
+        part = feature.minigame(ports, fake, rules, lambda: {"mode": "minigame"}, NS(look=look))
+        asyncio.run(part["api"]["enter"]())
+        self.assertEqual(taps, [("battle", "menu_adventure"), ("adventure_map", "guild"), ("guild", "minigame")])
+
+
 class Busy(Exception):
     def __init__(self, why):
         self.t = why

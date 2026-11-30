@@ -50,6 +50,13 @@ def minigame(ports, reader, rules, mode_state, screens=None):
                 return None
             await ports.clock.sleep(0.4)
 
+    def bottom_bar(shot):
+        """The battle screen, plain or under a bottom panel (Character,
+        Equipment…): the bottom bar's Adventure tab is there (2026-11-30:
+        the user left Character → Promotion open)."""
+        look = screens.look(shot)
+        return isinstance(look, dict) and look.get("screen") == "battle"
+
     async def enter():
         """To the mini-game from where the game is: the battle screen
         (Adventure first), Adventure (Guild) or the Guild (the die). The
@@ -59,7 +66,7 @@ def minigame(ports, reader, rules, mode_state, screens=None):
             pass
         elif shot and await ports.analyse(reader.adventure, shot):
             await ports.tap(shot, "adventure_map", "guild", (0.63, 0.249))
-        elif shot and screens is not None and await ports.analyse(screens.plain_battle, shot):
+        elif shot and screens is not None and await ports.analyse(bottom_bar, shot):
             await ports.tap(shot, "battle", "menu_adventure", (0.755, 0.966))
             shot = await settle(reader.adventure)
             if not shot:
@@ -173,4 +180,4 @@ def minigame(ports, reader, rules, mode_state, screens=None):
         return ports.respond(state())
 
     return {"routes": [("GET", "/minigame", handle)], "startup": [start],
-            "api": {"state": state, "game": game}}
+            "api": {"state": state, "game": game, "enter": enter}}
