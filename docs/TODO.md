@@ -696,6 +696,9 @@ layers on item visuals, never baked into their base sprites or menu symbols.
 - [x] Mode `minigame` (page + server, holder `minigame`), deployed in 0046414.
   Inert: no gesture while `minigame.py` is uncalibrated; it keeps up to 12
   captures in `failures/minigame_<n>.png`.
+- [ ] The mini-game opens from a die icon (user, 2026-11-30); not on the
+  battle screen captured that day. If it sits in the ≡ menu, that menu is
+  forbidden to the plugin (2026-10-26): the user opens it himself by default.
 - [ ] Waiting on the user: real captures of the mini-game (round, answer
   buttons, end screen), where it is, the element cycle (default fire > wind
   > earth > water > fire), how a game restarts and whether that costs
