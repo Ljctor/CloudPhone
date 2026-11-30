@@ -696,6 +696,10 @@ layers on item visuals, never baked into their base sprites or menu symbols.
 - [x] Found with the user: Adventure → Guild → Mini Game (die) = « Single-Log
   Bridge Battle »; Start is free. Screens, opponent and buttons calibrated
   on real captures; one answer per round (answering twice lost hearts).
+- [x] Live 2026-11-30 (e24196e): one Start per game, about 45 answers per
+  90 s game, three hearts kept at 1,430 points and combo 13 mid-game.
+- [ ] Faster rounds: the best manual score is 6,400; each answer waits for a
+  fresh capture (about 0.15 s) plus the tap.
 - [ ] Live: the Fever phase and Doto (the rules mention both) are not
   calibrated; a score that stops changing while rounds go on would be held
   as one round for 1 s.
