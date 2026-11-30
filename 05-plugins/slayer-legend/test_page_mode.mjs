@@ -35,7 +35,7 @@ const ui = modeFeature(api, { known: () => null, stage: null,
   watchdog: { line: () => '', retry: () => null, intention: () => watchdogIntent } });
 await flush();
 const modeDialogs = ui.options.filter((option) => option.type === 'dialog');
-assert.deepEqual(modeDialogs.map((option) => option.select.value), ['free', 'mpw18', 'mpw4', 'soul', 'mine']);
+assert.deepEqual(modeDialogs.map((option) => option.select.value), ['free', 'mpw18', 'mpw4', 'soul', 'mine', 'minigame']);
 for (const dialog of modeDialogs) {
   assert.equal(dialog.title, 'Configuration des modes');
   assert.equal(dialog.tabs, modeDialogs[0].tabs, 'all Configure buttons share the exact same tab definition');

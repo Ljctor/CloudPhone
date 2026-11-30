@@ -171,9 +171,9 @@ class SetupEvidence:
                     "total": len(required), "current": current["id"] if current else None,
                     "at": checked_at, "generated_at": now}
 
-        if mode in ("free", "agent"):
-            item("observation", "Observation du jeu", "Free play" if mode == "free" else "Agent mode",
-                 "Free play" if mode == "free" else "Agent mode", True)
+        if mode in ("free", "agent", "minigame"):
+            label = {"free": "Free play", "agent": "Agent mode", "minigame": "Mini-game"}[mode]
+            item("observation", "Observation du jeu", label, label, True)
             return finish()
         if mode == "mine":
             mine = mine or {}

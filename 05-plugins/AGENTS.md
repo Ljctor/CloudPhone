@@ -51,6 +51,10 @@ Rules:
   screen with the player's tab is on screen (the user's or a capture),
   the observation reader `bond_miho` notes `bond_miho_lictor` (gold / not
   gold) and alerts once when it becomes not gold.
+- Mode **Mini-jeu** (`minigame`, never a default): plays the element mini-game
+  in a loop (tap the element that beats the one shown, `features/minigame.py`,
+  holder `minigame`). Until `minigame.py` is calibrated on real captures it
+  makes no gesture and keeps up to 12 screens in `failures/minigame_<n>.png`.
 - When the plugin takes the game back after the user played (its first
   lease after a user input), it sends one critical phone alert (ntfy
   priority urgent), « Cloud Phone reprend la main ».
