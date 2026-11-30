@@ -19,7 +19,7 @@ def t(template, **params):
     return {"template": template, "params": params}
 
 
-MODES = ("free", "mpw18", "mpw4", "soul", "mine", "agent")
+MODES = ("free", "mpw18", "mpw4", "soul", "mine", "agent", "minigame")
 FARMED = ("mpw18", "mpw4", "soul")
 DEFAULT = "mpw18"
 # Agent mode is an explicit, timed takeover, never an automatic destination.
@@ -235,7 +235,8 @@ def retry_after(failures, elapsed):
 
 def mode_name(name):
     """User-facing names; persisted mode IDs and loadout keys stay unchanged."""
-    return {"mpw18": "Gear Farming", "mpw4": "Gold Farming", "soul": "Soul Farming"}.get(name, name)
+    return {"mpw18": "Gear Farming", "mpw4": "Gold Farming", "soul": "Soul Farming",
+            "minigame": "Mini-jeu"}.get(name, name)
 
 
 def ready_text(name, seconds, applied=False, alert=None, held=0.0):
