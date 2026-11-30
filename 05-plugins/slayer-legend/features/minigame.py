@@ -1,28 +1,28 @@
-"""The Mini-jeu mode (the user, 2026-11-30): plays the element mini-game in
-a loop, tapping as fast as possible the element that beats the one shown.
+"""The Mini-jeu mode (the user, 2026-11-30): plays Slayer Legend's
+« Single-Log Bridge Battle » (Guild → Mini Game, the die) in a loop.
 
-GET /minigame   {state, message_t, rounds, kept, calibrated}
+GET /minigame   {state, message_t, games, rounds, calibrated}
 
-Runs only while the mode is "minigame". Each round: a fresh capture, the
-opponent read (minigame.py), the answer (minigame_rules.py) tapped under
-the shared lease (holder "minigame": the user's input pauses it like every
-other holder) through the navigation guard. While the screen is not
-calibrated it makes no gesture at all: it keeps up to KEEP_MOST captures
-(failures/minigame_<n>.png, one per IDLE_LOOK) to calibrate it on, and says
-so in the mode's status.
+Runs only while the mode is "minigame". From the battle screen it goes to
+Adventure, Guild, then the die; on the mini-game it taps Start (free), then
+each round the element that beats the opponent's (once per round: the score
+tells a new round), Confirm at the end, and Start again. Every tap goes
+through the navigation guard, under the shared lease (holder "minigame"): a
+touch of the user pauses it. Mission rewards (Obtain) and the ranking are
+never tapped. Leaving the mode leaves the mini-game by its own red arrow.
 """
 
 import asyncio
-import os
 
 HOLDER = "minigame"
 
 
-def minigame(ports, reader, rules, mode_state, write_png=None):
+def minigame(ports, reader, rules, mode_state, screens=None):
     """reader: minigame.py; rules: minigame_rules.py; mode_state(): the mode
-    feature's state ({mode, ...}); write_png(path, shot): keeps a capture."""
+    feature's state ({mode, ...}); screens: screens.py (the battle screen)."""
     t = ports.t
-    status = {"state": "off", "message": None, "rounds": 0, "kept": 0, "last_kept": None, "task": None}
+    status = {"state": "off", "message": None, "games": 0, "rounds": 0, "last": None,
+              "entry_failures": 0, "task": None}
 
     def report(state, message):
         if (status["state"], status["message"]) != (state, message):
@@ -33,68 +33,132 @@ def minigame(ports, reader, rules, mode_state, write_png=None):
     def active():
         return mode_state().get("mode") == "minigame" and ports.enabled()
 
-    def keep(shot):
-        """One more screen for calibration, as rules.keep_due allows."""
-        now = ports.clock.monotonic()
-        if not rules.keep_due(status["kept"], status["last_kept"], now) or write_png is None:
-            return
-        path = ports.data_path(os.path.join("failures", f"minigame_{status['kept'] + 1}.png")) \
-            if callable(getattr(ports, "data_path", None)) else None
-        if path and write_png(path, shot):
-            status["kept"] += 1
-            status["last_kept"] = now
-            ports.log("normal", f"Mini-game: screen kept for calibration ({status['kept']}/{rules.KEEP_MOST})")
-
-    async def round_once():
-        """One look, and one answer when the round is read. The seconds to
-        the next look."""
-        if not await ports.focused():
-            report("waiting", t("Mini-jeu : le jeu n’est pas au premier plan"))
-            return rules.IDLE_LOOK
+    async def look():
         shot = await ports.capture()
         if not shot:
-            return rules.IDLE_LOOK
-        if not reader.CALIBRATED:
-            keep(shot)
-            report("blocked", t("Mini-jeu : écran pas encore calibré, aucun geste ({kept} captures gardées)",
-                                kept=status["kept"]))
-            return rules.IDLE_LOOK
-        seen = await ports.analyse(reader.read, shot)
-        if not seen:
-            keep(shot)
-            report("waiting", t("Mini-jeu : manche non reconnue"))
-            return 1.0
-        element = rules.answer(seen.get("opponent"))
-        point = reader.button(element) if element else None
-        if not point:
-            report("waiting", t("Mini-jeu : élément non reconnu"))
-            return rules.ROUND_LOOK
+            return None, None
+        return shot, await ports.analyse(reader.screen, shot)
+
+    async def settle(accept, timeout=6.0):
+        """Fresh looks until accept(shot) holds, at most timeout seconds."""
+        deadline = ports.clock.monotonic() + timeout
+        while True:
+            shot = await ports.capture()
+            if shot and await ports.analyse(accept, shot):
+                return shot
+            if ports.clock.monotonic() >= deadline:
+                return None
+            await ports.clock.sleep(0.4)
+
+    async def enter():
+        """To the mini-game from where the game is: the battle screen
+        (Adventure first), Adventure (Guild) or the Guild (the die). The
+        mode's entry already left the Soul Weapon parking."""
+        shot = await ports.capture()
+        if shot and await ports.analyse(reader.guild, shot):
+            pass
+        elif shot and await ports.analyse(reader.adventure, shot):
+            await ports.tap(shot, "adventure_map", "guild", (0.63, 0.249))
+        elif shot and screens is not None and await ports.analyse(screens.plain_battle, shot):
+            await ports.tap(shot, "battle", "menu_adventure", (0.755, 0.966))
+            shot = await settle(reader.adventure)
+            if not shot:
+                raise ports.Busy(t("Mini-jeu : Aventure non reconnue"))
+            await ports.tap(shot, "adventure_map", "guild", (0.63, 0.249))
+        else:
+            raise ports.Busy(t("Mini-jeu : écran de combat non reconnu"))
+        if not await ports.analyse(reader.guild, shot):
+            shot = await settle(reader.guild, timeout=10.0)
+            if not shot:
+                raise ports.Busy(t("Mini-jeu : Guilde non reconnue"))
+        await ports.tap(shot, "guild", "minigame", reader.GUILD_MINIGAME, verified=True)
+        if not await settle(reader.in_minigame):
+            raise ports.Busy(t("Mini-jeu : mini-jeu non ouvert"))
+
+    async def game():
+        """One pass under the lease: enter if needed, then play while the
+        mode stays; returns at the end of a game or when the mode changes."""
+        async with ports.leased(HOLDER, "mini-game", rules.LEASE_SECONDS):
+            shot, seen = await look()
+            if seen is None:
+                await enter()
+                status["entry_failures"] = 0
+            while active():
+                shot, seen = await look()
+                if not shot:
+                    return
+                opponent = await ports.analyse(reader.opponent, shot) if seen == "round" else None
+                score = await ports.analyse(reader.score, shot) if seen == "round" else None
+                last = status["last"]
+                since = (last[0], ports.clock.monotonic() - last[1]) if last else None
+                move = rules.step(seen, opponent, score, since)
+                if move[0] == "enter":
+                    return
+                if move[0] == "tap":
+                    name = move[1]
+                    point = {"start": reader.START, "confirm": reader.CONFIRM}.get(name) \
+                        or reader.button(name[len("element_"):])
+                    await ports.tap(shot, "minigame", name, point, verified=True)
+                    if name.startswith("element_"):
+                        status["rounds"] += 1
+                        status["last"] = (score, ports.clock.monotonic())
+                    elif name == "start":
+                        status["games"] += 1
+                        report("playing", t("Mini-jeu : partie {games}, {rounds} manches jouées",
+                                            games=status["games"], rounds=status["rounds"]))
+                    elif name == "confirm":
+                        ports.log("normal", f"Mini-game: game {status['games']} over "
+                                  f"({status['rounds']} rounds answered so far)")
+                        await ports.clock.sleep(1.0)
+                        return
+                await ports.clock.sleep(rules.ROUND_LOOK)
+
+    async def leave():
+        """The mode changed while the mini-game shows: its own red arrow,
+        only on its start screen (never during a game)."""
+        shot, seen = await look()
+        if seen != "start":
+            return
         try:
-            async with ports.leased(HOLDER, "mini-game round", rules.LEASE_SECONDS):
-                await ports.tap(shot, "minigame", f"element_{element}", point, verified=True)
-        except ports.Busy as e:
-            report("waiting", t("Mini-jeu : en attente ({why})", why=e.t))
-            return 1.0
-        status["rounds"] += 1
-        report("playing", t("Mini-jeu : {rounds} manches jouées", rounds=status["rounds"]))
-        return rules.ROUND_LOOK
+            async with ports.leased(HOLDER, "leave the mini-game", 30):
+                await ports.tap(shot, "minigame", "back", reader.BACK, verified=True)
+        except ports.Busy:
+            pass
 
     async def loop():
+        was_active = False
         try:
             while True:
                 if not active():
-                    if status["state"] != "off":
+                    if was_active:
+                        await leave()
                         report("off", None)
-                    await ports.clock.sleep(2)
+                        was_active = False
+                    await ports.clock.sleep(rules.IDLE_LOOK)
+                    continue
+                was_active = True
+                if not await ports.focused():
+                    report("waiting", t("Mini-jeu : le jeu n’est pas au premier plan"))
+                    await ports.clock.sleep(rules.IDLE_LOOK)
                     continue
                 try:
-                    wait = await round_once()
+                    await game()
+                except ports.Busy as e:
+                    why = getattr(e, "t", None) or t("{why}", why=str(e))
+                    if isinstance(why, dict) and why.get("template", "").startswith("Mini-jeu"):
+                        status["entry_failures"] += 1
+                        if status["entry_failures"] >= rules.ENTRY_TRIES:
+                            report("blocked", why)
+                            await ports.notify(f"Mini-game stopped: {ports.english(why)}")
+                            await ports.clock.sleep(60)
+                            status["entry_failures"] = 0
+                            continue
+                    report("waiting", t("Mini-jeu : en attente ({why})", why=why))
                 except asyncio.CancelledError:
                     raise
                 except Exception as e:
-                    ports.log("warning", f"Mini-game: round failed: {e!r}"[:300])
-                    wait = rules.IDLE_LOOK
-                await ports.clock.sleep(wait)
+                    ports.log("warning", f"Mini-game: pass failed: {e!r}"[:300])
+                await ports.clock.sleep(rules.IDLE_LOOK)
         finally:
             status["task"] = None
 
@@ -102,11 +166,11 @@ def minigame(ports, reader, rules, mode_state, write_png=None):
         status["task"] = ports.spawn(loop())
 
     def state():
-        return {"state": status["state"], "message_t": status["message"], "rounds": status["rounds"],
-                "kept": status["kept"], "calibrated": bool(reader.CALIBRATED)}
+        return {"state": status["state"], "message_t": status["message"], "games": status["games"],
+                "rounds": status["rounds"], "calibrated": bool(reader.CALIBRATED)}
 
     async def handle(request):
         return ports.respond(state())
 
     return {"routes": [("GET", "/minigame", handle)], "startup": [start],
-            "api": {"state": state, "round_once": round_once}}
+            "api": {"state": state, "game": game}}

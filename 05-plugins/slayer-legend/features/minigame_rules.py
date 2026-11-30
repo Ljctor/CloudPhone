@@ -1,26 +1,28 @@
-"""The element mini-game (the user, 2026-11-30): the game shows an element,
-the player taps as fast as possible the element that beats it, round after
-round. Pure: what to answer, and when to keep a screen for calibration.
+"""The Mini-jeu mode (the user, 2026-11-30): Slayer Legend's « Single-Log
+Bridge Battle » (Guild → Mini Game, the die) in a loop. Pure: what to do on
+each screen minigame.py reads.
 
-The cycle is the game's four elements. Until real captures calibrate the
-screen (minigame.py), CYCLE is the default the user was asked to confirm,
-and the feature makes no gesture at all.
+The game's own diagram (real capture): fire → earth → wind → water → fire,
+each beating the next, so the answer to an opponent is the element before it.
 """
 
-ELEMENTS = ("fire", "water", "wind", "earth")
-# Who beats whom: CYCLE[x] beats x. Default (to confirm on real captures):
-# fire > wind > earth > water > fire.
-BEATEN_BY = {"wind": "fire", "earth": "wind", "water": "earth", "fire": "water"}
-# Seconds between two looks while the mode runs and nothing is calibrated.
-IDLE_LOOK = 20
-# Screens kept for calibration while uncalibrated: at most this many, one
-# per IDLE_LOOK at most, each a distinct file (failures/minigame_<n>.png).
-KEEP_MOST = 12
-# Seconds between two rounds' looks once calibrated (as fast as possible:
-# the capture itself is the bound).
-ROUND_LOOK = 0.15
-# The lease for one round's tap (seconds).
-LEASE_SECONDS = 10
+# BEATEN_BY[x]: the element that beats x.
+BEATEN_BY = {"earth": "fire", "wind": "earth", "water": "wind", "fire": "water"}
+ELEMENTS = tuple(BEATEN_BY)
+# Seconds between two looks during a game (the capture itself is the bound).
+ROUND_LOOK = 0.1
+# A screen still showing the score of the round just answered is the same
+# round for this long (seconds): never answered twice (2026-11-30: answering
+# twice lost hearts).
+SAME_ROUND = 1.0
+# Seconds between two looks off the mini-game (getting there, waiting).
+IDLE_LOOK = 2.0
+# The lease for one game (seconds): renewed by each game; the user's touch
+# still pauses it (holder "minigame").
+LEASE_SECONDS = 120
+# Getting to the mini-game from the battle screen fails after this many
+# tries in a row: it stops, one alert.
+ENTRY_TRIES = 3
 
 
 def answer(opponent):
@@ -28,7 +30,22 @@ def answer(opponent):
     return BEATEN_BY.get(opponent)
 
 
-def keep_due(kept, last, now):
-    """Whether to keep one more screen for calibration: kept so far, last
-    (monotonic seconds of the last one, None: never), now."""
-    return kept < KEEP_MOST and (last is None or now - last >= IDLE_LOOK)
+def step(screen, opponent, score, last):
+    """What to do now: ("tap", move) or ("wait",) or ("enter",) to get to
+    the mini-game. screen: minigame.screen's; opponent: its element; score:
+    minigame.score's pixels; last: (score, monotonic seconds ago) of the
+    round last answered, or None."""
+    if screen is None:
+        return ("enter",)
+    if screen == "start":
+        return ("tap", "start")
+    if screen == "end":
+        return ("tap", "confirm")
+    if screen == "round":
+        element = answer(opponent)
+        if element is None:
+            return ("wait",)
+        if last and last[0] == score and last[1] < SAME_ROUND:
+            return ("wait",)
+        return ("tap", f"element_{element}")
+    return ("wait",)

@@ -116,7 +116,7 @@ def setup(context):
                                         and mode["api"]["state"]()["state"] not in ("moving", "waiting")
                                         and not mine["api"]["state"]()["enabled"])
     minigame = feature("minigame").minigame(ports, module("minigame"), feature("minigame_rules"),
-                                            mode["api"]["state"], write_png=feature("soul_weapon").write_png)
+                                            mode["api"]["state"], screens)
     gold = feature("gold").gold(ports, screens, stage, module("gold"), feature("gold_rules"),
                                 module("soul_counters"), table, module("gold_scroll"))
     refresh = feature("resource_refresh").resource_refresh(

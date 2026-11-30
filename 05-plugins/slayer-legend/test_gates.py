@@ -26,6 +26,7 @@ def load(name):
 # (module, flag, the fixtures of every state its reading tells apart, the
 # test reading them).
 GATES = [
+    ("minigame", "CALIBRATED", ["minigame_title_480", "minigame_start_480", "minigame_title_end_480", "minigame_confirm_480", "minigame_fire_dark_480", "minigame_fire_lit_480", "minigame_opp_wind_480", "minigame_opp_earth_480", "minigame_opp_water_480", "minigame_opp_fire_480", "guild_minigame_480", "adventure_title_480"], "test_minigame"),
     ("screens", "MEMORY_TREE_CALIBRATED", ["memory_tree_title_480", "memory_tree_level_label_480", "memory_tree_close_480", "latent_power_title_480"], "test_memory_tree"),
     ("battle_controls", "BADGE_CONTEXT_CALIBRATED", ["controls_iii_auto_on", "controls_iv",
         "controls_iv_live_480", "controls_android_volume_480"], "test_fixtures"),

@@ -149,6 +149,9 @@ ENGRAVING_ACTIONS = frozenset({
 
 SOUL_WEAPON_ACTIONS = frozenset({("soul_weapon", "equip")})
 PRESET_ACTIONS = frozenset({("battle_settings", "preset")})
+# The Mini-jeu mode (the user, 2026-11-30): free Start/Confirm and the answers.
+MINIGAME_ACTIONS = frozenset({("minigame", "start"), ("minigame", "confirm")}
+                             | {("minigame", f"element_{e}") for e in ("water", "earth", "fire", "wind")})
 
 def action_allowed(screen, move_id):
     """Policy preflight only; never substitutes for guard's fresh geometry."""
@@ -156,7 +159,7 @@ def action_allowed(screen, move_id):
     return bool(move and not move.get("forbidden")
                 and (move.get("semantic_kind") in ("navigation", "draggable")
                      or (move.get("semantic_kind") == "action"
-                         and (screen, move_id) in ENGRAVING_ACTIONS | SOUL_WEAPON_ACTIONS | PRESET_ACTIONS)))
+                         and (screen, move_id) in ENGRAVING_ACTIONS | SOUL_WEAPON_ACTIONS | PRESET_ACTIONS | MINIGAME_ACTIONS)))
 
 
 def guard(screen, move_id, x=None, y=None, kind="tap", verified=False, seen=None):
