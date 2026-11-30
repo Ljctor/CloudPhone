@@ -14,7 +14,7 @@ const TECHNICAL = [
 ];
 const MODULES = [...PRIMARY, ...TECHNICAL];
 const MODES = {soul: 'Soul Farming', mpw18: 'Gear Farming', mpw4: 'Gold Farming',
-  free: 'Jeu libre', agent: 'Agent mode', mine: 'Mine fermée', minigame: 'Mini-jeu'};
+  free: 'Jeu libre', agent: 'Agent mode', mine: 'Mine fermée'};
 const STATES = {
   active: 'Actif', healthy: 'Observé', waiting: 'En attente', idle: 'Au repos', unknown: 'Non vérifié',
   error: 'Erreur', failed: 'Échec', blocked: 'Bloqué', selected: 'Mode sélectionné',

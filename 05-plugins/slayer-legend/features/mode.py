@@ -154,7 +154,7 @@ def mode(ports, rules, timer, values, mines, screens, scroll, loadouts, farming,
             answer["tone"] = "setup"
         answer["status_t"] = t({"ok": "Consigne atteinte", "hold": "Pause après ton dernier geste",
                                  "setup": "Retour en cours", "error": "Bloqué"}[answer["tone"]])
-        if answer["tone"] == "ok" and answer["mode"] in ("free", "agent", "minigame"):
+        if answer["tone"] == "ok" and answer["mode"] in ("free", "agent"):
             answer["status_t"] = t("Observation du jeu")
         if checking and answer["tone"] == "setup" and not answer["intention"] and not (look or {}).get("repairing"):
             answer["status_t"] = t("Vérification de la consigne")
@@ -611,11 +611,9 @@ def mode(ports, rules, timer, values, mines, screens, scroll, loadouts, farming,
                 report("idle", t("{name} : choisis le stage", name=rules.mode_name("soul" if move[1] == "soul" else f"mpw{move[1]}")))
             elif move[0] in ("free", "agent"):
                 report("free", free_text() if name == "free" else t("Agent mode : agent autorisé à jouer"))
-            elif move[0] == "minigame":
-                report("free", t("Mini-jeu : le mini-jeu en boucle"))
             else:
                 report("mine", t("Mine"))
-            if move[0] in ("free", "agent", "mine", "minigame") and "unpark" in farming:
+            if move[0] in ("free", "agent", "mine") and "unpark" in farming:
                 await leave_park(name)
 
         replace_change(start)
@@ -845,7 +843,6 @@ def mode(ports, rules, timer, values, mines, screens, scroll, loadouts, farming,
         """At the gateway's start: the timed mode state.json kept goes on."""
         if rules.watched(status["mode"], status["default"]):
             report(*{"free": ("free", free_text()), "agent": ("free", t("Agent mode : agent autorisé à jouer")),
-                     "minigame": ("free", t("Mini-jeu : le mini-jeu en boucle")),
                      "mine": ("mine", t("Mine"))}.get(status["mode"], ("idle", t("{name}", name=rules.mode_name(status["mode"])))))
             status["task"] = ports.spawn(watch())
 

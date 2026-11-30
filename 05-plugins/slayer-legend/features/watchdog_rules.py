@@ -423,7 +423,6 @@ def paused(mode, last_input, now, moving=False):
     the mode's entry sequence runs (it holds the lease)."""
     if mode not in MODE_NAMES:
         return ("Agent mode : automatisation en pause" if mode == "agent"
-                else "Mini-jeu : la surveillance du farming est en pause" if mode == "minigame"
                 else "Jeu libre : rien n’est surveillé")
     if moving:
         return "En pause : entrée dans le mode {mode}"

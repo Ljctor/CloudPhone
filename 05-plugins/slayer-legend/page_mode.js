@@ -25,7 +25,7 @@ const UNTIL = 'cloudphone-slayer-legend-mode-until';
 const TIMED_MINUTES = 15;
 const DOTS = { green: '🟢', blue: '🔵', red: '🔴' };
 const MODE_NAMES = { mpw18: 'Gear Farming', mpw4: 'Gold Farming', soul: 'Soul Farming', free: 'Jeu libre',
-  agent: 'Agent mode', mine: 'Mine fermée', minigame: 'Mini-jeu' };
+  agent: 'Agent mode', mine: 'Mine fermée' };
 // The overlay's colour per tone (GET /mode).
 const TONES = { ok: '#ffffff', hold: '#409cff', error: '#ff4040', setup: '#ffa31a' };
 const TIMER_COLOUR = '#4be04b';
@@ -226,7 +226,7 @@ export default function modeFeature(api, { known, watchdog, stage }) {
 
   // All Configure buttons share the same tabs; opening or switching one is
   // read-only. The mode radios alone choose the active mode.
-  const configuredModes = ['free', 'mpw18', 'mpw4', 'soul', 'mine', 'minigame'];
+  const configuredModes = ['free', 'mpw18', 'mpw4', 'soul', 'mine'];
   const modeTabs = configuredModes.map((name) => ({ id: name, label: MODE_NAMES[name], options: [
     ...(name === 'mine' ? [
       { type: 'number', key: 'mineFloor', label: 'Étage à farmer', placeholder: '161' },
@@ -234,7 +234,7 @@ export default function modeFeature(api, { known, watchdog, stage }) {
         { value: '', label: api.tr('— choisir —') },
         ...[1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: String(n) })),
       ] },
-    ] : ['free', 'minigame'].includes(name) ? [] : loadouts.options(name, () => stageChoices(name), { configurationOnly: true })),
+    ] : name === 'free' ? [] : loadouts.options(name, () => stageChoices(name), { configurationOnly: true })),
     ...loadouts.rateOptions(name),
   ] }));
 
