@@ -15,6 +15,7 @@ never tapped. Leaving the mode leaves the mini-game by its own red arrow.
 """
 
 import asyncio
+import collections
 import random
 
 HOLDER = "minigame"
@@ -25,7 +26,10 @@ def minigame(ports, reader, rules, mode_state, screens=None, rng=None):
     feature's state ({mode, ...}); screens: screens.py (the battle screen)."""
     t = ports.t
     rng = rng or random.Random()
-    status = {"boss": None, "state": "off", "message": None, "games": 0, "rounds": 0, "last": None,
+    # The last decisions (diagnostics, GET /minigame): what was read, what
+    # was tapped, and when (seconds since the game started).
+    recent = collections.deque(maxlen=120)
+    status = {"boss": None, "began": 0.0, "hearts": None, "state": "off", "message": None, "games": 0, "rounds": 0, "last": None,
               "entry_failures": 0, "task": None}
 
     def report(state, message):
@@ -103,6 +107,13 @@ def minigame(ports, reader, rules, mode_state, screens=None, rng=None):
                 last = status["last"]
                 since = (last[0], ports.clock.monotonic() - last[1]) if last else None
                 move = rules.step(seen, opponent, score, since)
+                if seen in ("round", "boss", "fever"):
+                    left = await ports.analyse(reader.hearts, shot)
+                    if status.get("hearts") is not None and left < status["hearts"]:
+                        recent.append((round(ports.clock.monotonic() - status["began"], 2), "heart lost", left))
+                    status["hearts"] = left
+                recent.append((round(ports.clock.monotonic() - status["began"], 2), seen, opponent,
+                               await ports.analyse(reader.scroll, shot) if seen == "boss" else None, move))
                 if move[0] == "enter":
                     return
                 if seen != "boss":
@@ -154,6 +165,8 @@ def minigame(ports, reader, rules, mode_state, screens=None, rng=None):
                         if not await settle(lambda shot: reader.screen(shot) != "start"):
                             return
                         status["games"] += 1
+                        status["began"], status["hearts"] = ports.clock.monotonic(), None
+                        recent.clear()
                         report("playing", t("Mini-jeu : partie {games}, {rounds} manches jouées",
                                             games=status["games"], rounds=status["rounds"]))
                     elif name == "confirm":
@@ -221,7 +234,8 @@ def minigame(ports, reader, rules, mode_state, screens=None, rng=None):
 
     def state():
         return {"state": status["state"], "message_t": status["message"], "games": status["games"],
-                "rounds": status["rounds"], "calibrated": bool(reader.CALIBRATED)}
+                "rounds": status["rounds"], "calibrated": bool(reader.CALIBRATED),
+                "recent": list(recent)}
 
     async def handle(request):
         return ports.respond(state())

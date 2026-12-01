@@ -83,6 +83,16 @@ class BossAndRage(unittest.TestCase):
         self.assertFalse(reader.fever(screen("minigame_buttons_480")))
         self.assertFalse(reader.fever(screen("minigame_fire_dark_480")))
 
+    def test_the_hearts_left(self):
+        shot = screen("minigame_title_480")
+        width, height, pixels = shot
+        pixels = bytearray(pixels)
+        for count in range(4):
+            for x, y in reader.HEARTS[:count]:
+                i = (round(y * height) * width + round(x * width)) * 3
+                pixels[i:i + 3] = bytes((226, 30, 40))
+            self.assertEqual(reader.hearts((width, height, bytes(pixels))), count)
+
     def test_the_queue_on_the_log(self):
         self.assertEqual(reader.queue(screen("minigame_queue_480")), ("earth", "fire", "earth"))
         shot = screen("minigame_title_480", "minigame_queue_480", "minigame_buttons_480")
@@ -278,6 +288,7 @@ class Playing(unittest.TestCase):
         import random
         fake = NS(screen=lambda s: s[2]["screen"], opponent=lambda s: s[2].get("opponent"),
                   score=lambda s: s[2].get("score"), scroll=lambda s: s[2].get("scroll"),
+                  hearts=lambda s: s[2].get("hearts", 3),
                   START=reader.START, CONFIRM=reader.CONFIRM, ELEMENTS=reader.ELEMENTS,
                   button=reader.button, CALIBRATED=True, in_minigame=lambda s: True)
 

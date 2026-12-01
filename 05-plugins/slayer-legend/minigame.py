@@ -126,6 +126,20 @@ def queue(shot):
     return tuple(seen)
 
 
+# The hearts left, top left (real captures of 2026-12-01: red where one is).
+HEARTS = tuple((x / 480, 262 / 1040) for x in (36, 80, 124))
+
+
+def hearts(shot):
+    """How many hearts are left (0 to 3)."""
+    width, height, pixels = shot
+    count = 0
+    for x, y in HEARTS:
+        i = (round(y * height) * width + round(x * width)) * 3
+        count += pixels[i] > 180 and pixels[i + 1] < 90
+    return count
+
+
 def in_minigame(shot):
     """The mini-game's title banner is shown (any of its screens)."""
     return CALIBRATED and _patch("minigame_title_480").margin(shot) >= screens.MARGIN
