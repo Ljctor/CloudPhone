@@ -116,6 +116,10 @@ def minigame(ports, reader, rules, mode_state, screens=None, rng=None, launch=No
                     return
                 opponent = await ports.analyse(reader.opponent, shot) if seen == "round" else None
                 score = await ports.analyse(reader.score, shot) if seen == "round" else None
+                if seen == "round":
+                    # The round answered is the same score and the same
+                    # opponents on the log: either changing is a new round.
+                    score = (score, await ports.analyse(reader.queue, shot))
                 last = status["last"]
                 since = (last[0], ports.clock.monotonic() - last[1], *last[2:]) if last else None
                 move = rules.step(seen, opponent, score, since)

@@ -29,7 +29,10 @@ FEVER_GAP = (0.06, 0.12)
 # ran out with one left, then a heart went) and its retry after 1 s tapped
 # an element being hit (it flashes over a second): a wrong colour. Again
 # only when nothing left changed for BOSS_WAIT seconds.
-BOSS_GAP = (0.07, 0.12)
+BOSS_GAP = (0.30, 0.40)
+# 2026-12-01 (2864d4d): at 70-120 ms the second tap came while the first
+# slot was still being hit and counted against it (a wrong colour, a heart
+# lost after a right scroll reading, twice in one game). A hit's pace.
 BOSS_WAIT = 2.5
 # The slot just hit flashes (real capture: a wind slot read as water while
 # hit): a scroll reading counts once it holds this long (seconds).
@@ -37,7 +40,11 @@ STEADY = 0.12
 # A screen still showing the score of the round just answered is the same
 # round for this long (seconds): never answered twice (2026-11-30: answering
 # twice lost hearts).
-SAME_ROUND = 1.0
+SAME_ROUND = 2.5
+# 2026-12-01: at 1 s the score had not changed yet after a right answer;
+# the same opponent was answered again and the tap landed on the next one
+# (wind answered twice, the next was earth: a heart). Same score and same
+# opponents on the log: the round just answered, for up to this long.
 # Seconds between two tries while the user plays (the lease is the
 # mini-game's again 0.5 s after their last touch: ports.HOLDER_PAUSE).
 USER_LOOK = 0.2
@@ -140,7 +147,7 @@ def step(screen, opponent, score, last):
         if element is None:
             return ("wait",)
         if last and last[0] == score and last[1] < SAME_ROUND:
-            return ("wait",)
+            return ("wait",)  # last[0]: the score and the queue answered
         if last and len(last) > 2 and last[1] < last[2]:
             return ("wait",)  # a burst's opponents still falling
         return ("tap", f"element_{element}")

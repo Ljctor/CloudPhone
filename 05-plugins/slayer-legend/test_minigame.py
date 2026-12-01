@@ -125,6 +125,10 @@ class Rules(unittest.TestCase):
         self.assertEqual(rules.step("round", "earth", b"a", None), ("tap", "element_fire"))
         self.assertEqual(rules.step("round", "earth", b"a", (b"a", 0.3)), ("wait",),
                          "the same score shortly after: the round just answered")
+        self.assertEqual(rules.step("round", "wind", (b"a", ("wind", "earth")), ((b"a", ("wind", "earth")), 1.14)),
+                         ("wait",), "2026-12-01: 1.1 s, nothing changed yet: never the same opponent twice")
+        self.assertEqual(rules.step("round", "earth", (b"a", ("earth",)), ((b"a", ("wind", "earth")), 0.4)),
+                         ("tap", "element_fire"), "the opponents moved on: a new round")
         self.assertEqual(rules.step("round", "earth", b"b", (b"a", 0.3)), ("tap", "element_fire"))
         self.assertEqual(rules.step("round", "earth", b"b", (b"a", 0.3, 0.6)), ("wait",),
                          "a burst's opponents still falling: no new answer")
@@ -388,6 +392,10 @@ class Playing(unittest.TestCase):
         self.assertEqual(game.taps[-1], "confirm")
         # wind wind water earth: earth earth wind fire, all four at once.
         self.assertEqual(game.bursts, [["element_earth", "element_earth", "element_wind", "element_fire"]])
+
+    def test_the_boss_taps_at_a_hits_pace(self):
+        # 2026-12-01: 70-120 ms apart counted against the slot being hit.
+        self.assertGreaterEqual(rules.BOSS_GAP[0], 0.3)
 
     def test_a_flashing_slot_is_never_answered_again(self):
         # Real captures of 2026-12-01: the slot being hit flashes for over a
