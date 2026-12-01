@@ -138,6 +138,15 @@ class Rules(unittest.TestCase):
         self.assertEqual(rules.step("countdown", None, None, None), ("wait",))
         self.assertEqual(rules.step(None, None, None, None), ("enter",))
 
+    def test_the_visible_queue_in_one_burst(self):
+        import random
+        self.assertEqual(rules.queue_run(("earth", "wind", "water"), "earth"), ["fire", "earth", "wind"])
+        self.assertEqual(rules.queue_run(("earth", "wind"), "earth"), ["fire", "earth"])
+        self.assertEqual(rules.queue_run(("fire", "wind"), "earth"), ["fire"], "the queue not read: one answer")
+        gaps = rules.queue_gaps(["fire", "fire", "earth"], random.Random(1))
+        self.assertTrue(rules.SAME_GAP[0] <= gaps[0] <= rules.SAME_GAP[1])
+        self.assertTrue(rules.QUEUE_GAP[0] <= gaps[1] <= rules.QUEUE_GAP[1])
+
     def test_same_colour_in_a_row(self):
         rules.SAME_MOST, most = 3, rules.SAME_MOST
         self.addCleanup(setattr, rules, "SAME_MOST", most)
@@ -440,8 +449,8 @@ class Playing(unittest.TestCase):
         game = Game()
         game.queue = True
         part = self.play(game)
-        # earth earth water: fire twice in one burst, then wind.
-        self.assertEqual(game.bursts, [["element_fire", "element_fire"]])
+        # earth earth water: the whole visible queue in one burst.
+        self.assertEqual(game.bursts, [["element_fire", "element_fire", "element_wind"]])
         self.assertEqual(game.taps, ["start", "element_fire", "element_fire", "element_wind", "confirm"])
         self.assertEqual(part["api"]["state"]()["rounds"], 3)
 

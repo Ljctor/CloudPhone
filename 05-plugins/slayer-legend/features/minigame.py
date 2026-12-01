@@ -181,19 +181,21 @@ def minigame(ports, reader, rules, mode_state, screens=None, rng=None, launch=No
                     name = move[1]
                     point = {"start": reader.START, "confirm": reader.CONFIRM}.get(name) \
                         or reader.button(name[len("element_"):])
-                    run = 1
+                    run, burst = 1, [name[len("element_"):]] if name.startswith("element_") else []
                     if name.startswith("element_") and seen == "round":
-                        run = rules.same_run(await ports.analyse(reader.queue, shot), opponent)
+                        burst = rules.queue_run(await ports.analyse(reader.queue, shot), opponent) or burst
+                        run = len(burst)
                     if name.startswith("element_"):
                         await ports.clock.sleep(rules.delay(rng))
                     if name.startswith("element_"):
                         decided.append((round(ports.clock.monotonic() - status["began"], 2), shot,
-                                        {"seen": seen, "opponent": opponent, "run": run, "tap": name}))
+                                        {"seen": seen, "opponent": opponent, "run": run, "tap": name,
+                                         "burst": burst}))
                     if run > 1:
-                        # Same colour in a row: one burst, one answer each.
-                        await ports.taps(shot, "minigame", [(name, rules.jitter(point, rng)) for _ in range(run)],
-                                         [rules.delay(rng, rules.SAME_GAP) for _ in range(run - 1)],
-                                         verified={name})
+                        # The visible opponents in one burst, one answer each.
+                        await ports.taps(shot, "minigame",
+                                         [(f"element_{e}", rules.jitter(reader.button(e), rng)) for e in burst],
+                                         rules.queue_gaps(burst, rng), verified={f"element_{e}" for e in burst})
                         recent.append((round(ports.clock.monotonic() - status["began"], 2), "same", run))
                         tally["bursts"] += 1
                     else:
