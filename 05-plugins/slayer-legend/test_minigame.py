@@ -134,7 +134,14 @@ class Rules(unittest.TestCase):
         self.assertEqual(rules.step("countdown", None, None, None), ("wait",))
         self.assertEqual(rules.step(None, None, None, None), ("enter",))
 
+    def test_no_burst_since_it_lost_hearts(self):
+        # 2026-12-01: a burst of two lost a heart; one answer at a time.
+        self.assertEqual(rules.SAME_MOST, 1)
+        self.assertEqual(rules.same_run(("earth", "earth", "fire"), "earth"), 1)
+
     def test_same_colour_in_a_row(self):
+        rules.SAME_MOST, most = 3, rules.SAME_MOST
+        self.addCleanup(setattr, rules, "SAME_MOST", most)
         self.assertEqual(rules.same_run(("earth", "earth", "fire"), "earth"), 2)
         self.assertEqual(rules.same_run(("wind", "wind", "wind"), "wind"), 3)
         self.assertEqual(rules.same_run(("earth", "fire", "earth"), "earth"), 1)
@@ -364,6 +371,8 @@ class Playing(unittest.TestCase):
         self.assertEqual(part["api"]["state"]()["games"], 1, "one Start per game")
 
     def test_same_colour_opponents_in_one_burst(self):
+        rules.SAME_MOST, most = 3, rules.SAME_MOST
+        self.addCleanup(setattr, rules, "SAME_MOST", most)
         game = Game()
         game.queue = True
         part = self.play(game)

@@ -64,8 +64,10 @@ def delay(rng, bounds=TAP_DELAY):
 
 # Opponents of the same colour in a row (the user, 2026-12-01: « va plus
 # vite quand c'est la même couleur que celui d'avant »): their answers in
-# one burst, at most SAME_MOST, these seconds apart.
-SAME_MOST = 3
+# one burst, at most SAME_MOST, these seconds apart. Off (1) since a live
+# game of 2026-12-01: 1,050 points, two of its three hearts lost right after
+# a burst (the next opponent is not hit until the first has fallen).
+SAME_MOST = 1
 SAME_GAP = (0.07, 0.13)
 # After a burst, the opponents it answered still stand a moment: no new
 # answer for this long per extra answer (seconds), never one twice.
