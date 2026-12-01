@@ -21,7 +21,7 @@ import random
 HOLDER = "minigame"
 
 
-def minigame(ports, reader, rules, mode_state, screens=None, rng=None):
+def minigame(ports, reader, rules, mode_state, screens=None, rng=None, launch=None):
     """reader: minigame.py; rules: minigame_rules.py; mode_state(): the mode
     feature's state ({mode, ...}); screens: screens.py (the battle screen)."""
     t = ports.t
@@ -105,7 +105,7 @@ def minigame(ports, reader, rules, mode_state, screens=None, rng=None):
                 opponent = await ports.analyse(reader.opponent, shot) if seen == "round" else None
                 score = await ports.analyse(reader.score, shot) if seen == "round" else None
                 last = status["last"]
-                since = (last[0], ports.clock.monotonic() - last[1]) if last else None
+                since = (last[0], ports.clock.monotonic() - last[1], *last[2:]) if last else None
                 move = rules.step(seen, opponent, score, since)
                 if seen in ("round", "boss", "fever"):
                     left = await ports.analyse(reader.hearts, shot)
@@ -151,13 +151,23 @@ def minigame(ports, reader, rules, mode_state, screens=None, rng=None):
                     name = move[1]
                     point = {"start": reader.START, "confirm": reader.CONFIRM}.get(name) \
                         or reader.button(name[len("element_"):])
+                    run = 1
+                    if name.startswith("element_") and seen == "round":
+                        run = rules.same_run(await ports.analyse(reader.queue, shot), opponent)
                     if name.startswith("element_"):
                         await ports.clock.sleep(rules.delay(rng))
-                    await ports.tap(shot, "minigame", name, rules.jitter(point, rng), verified=True)
+                    if run > 1:
+                        # Same colour in a row: one burst, one answer each.
+                        await ports.taps(shot, "minigame", [(name, rules.jitter(point, rng)) for _ in range(run)],
+                                         [rules.delay(rng, rules.SAME_GAP) for _ in range(run - 1)],
+                                         verified={name})
+                        recent.append((round(ports.clock.monotonic() - status["began"], 2), "same", run))
+                    else:
+                        await ports.tap(shot, "minigame", name, rules.jitter(point, rng), verified=True)
                     if name.startswith("element_"):
-                        status["rounds"] += 1
+                        status["rounds"] += run
                         if seen == "round":
-                            status["last"] = (score, ports.clock.monotonic())
+                            status["last"] = (score, ports.clock.monotonic(), rules.SAME_HOLD * (run - 1))
                     elif name == "start":
                         # The start screen stays a moment after the tap:
                         # wait for it to go, never a second Start
@@ -202,6 +212,13 @@ def minigame(ports, reader, rules, mode_state, screens=None, rng=None):
                 was_active = True
                 if not await ports.focused():
                     report("waiting", t("Mini-jeu : le jeu n’est pas au premier plan"))
+                    if launch is not None:
+                        # The game closed (2026-12-01: the home screen): the
+                        # plugin's own launch, which never kills the game.
+                        try:
+                            await launch["ensure"](HOLDER)
+                        except ports.Busy:
+                            pass
                     await ports.clock.sleep(rules.IDLE_LOOK)
                     continue
                 try:

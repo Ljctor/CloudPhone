@@ -126,10 +126,20 @@ class Rules(unittest.TestCase):
         self.assertEqual(rules.step("round", "earth", b"a", (b"a", 0.3)), ("wait",),
                          "the same score shortly after: the round just answered")
         self.assertEqual(rules.step("round", "earth", b"b", (b"a", 0.3)), ("tap", "element_fire"))
+        self.assertEqual(rules.step("round", "earth", b"b", (b"a", 0.3, 0.6)), ("wait",),
+                         "a burst's opponents still falling: no new answer")
+        self.assertEqual(rules.step("round", "earth", b"b", (b"a", 0.7, 0.6)), ("tap", "element_fire"))
         self.assertEqual(rules.step("start", None, None, None), ("tap", "start"))
         self.assertEqual(rules.step("end", None, None, None), ("tap", "confirm"))
         self.assertEqual(rules.step("countdown", None, None, None), ("wait",))
         self.assertEqual(rules.step(None, None, None, None), ("enter",))
+
+    def test_same_colour_in_a_row(self):
+        self.assertEqual(rules.same_run(("earth", "earth", "fire"), "earth"), 2)
+        self.assertEqual(rules.same_run(("wind", "wind", "wind"), "wind"), 3)
+        self.assertEqual(rules.same_run(("earth", "fire", "earth"), "earth"), 1)
+        self.assertEqual(rules.same_run(("fire",), "earth"), 1, "a queue not starting with it: one answer")
+        self.assertEqual(rules.same_run((), "earth"), 1)
 
     def test_the_lease_outlasts_a_long_game(self):
         # 2026-12-01: a game with rage and mini-boss ran past 120 s.
@@ -229,8 +239,14 @@ class Game:
             return (480, 1040, {"screen": "start"})
         if self.state == "round":
             opponent, score = self.rounds[0]
-            return (480, 1040, {"screen": "round", "opponent": opponent, "score": score})
+            queue = tuple(o for o, _ in self.rounds) if getattr(self, "queue", False) else ()
+            return (480, 1040, {"screen": "round", "opponent": opponent, "score": score, "queue": queue})
         return (480, 1040, {"screen": self.state})
+
+    def burst(self, moves):
+        self.bursts = getattr(self, "bursts", []) + [list(moves)]
+        for move in moves:
+            self.tap(move)
 
     def tap(self, move):
         self.taps.append(move)
@@ -288,7 +304,7 @@ class Playing(unittest.TestCase):
         import random
         fake = NS(screen=lambda s: s[2]["screen"], opponent=lambda s: s[2].get("opponent"),
                   score=lambda s: s[2].get("score"), scroll=lambda s: s[2].get("scroll"),
-                  hearts=lambda s: s[2].get("hearts", 3),
+                  hearts=lambda s: s[2].get("hearts", 3), queue=lambda s: s[2].get("queue", ()),
                   START=reader.START, CONFIRM=reader.CONFIRM, ELEMENTS=reader.ELEMENTS,
                   button=reader.button, CALIBRATED=True, in_minigame=lambda s: True)
 
@@ -346,6 +362,15 @@ class Playing(unittest.TestCase):
         self.assertEqual(game.taps, ["start", "element_fire", "element_fire", "element_wind", "confirm"])
         self.assertEqual(part["api"]["state"]()["rounds"], 3)
         self.assertEqual(part["api"]["state"]()["games"], 1, "one Start per game")
+
+    def test_same_colour_opponents_in_one_burst(self):
+        game = Game()
+        game.queue = True
+        part = self.play(game)
+        # earth earth water: fire twice in one burst, then wind.
+        self.assertEqual(game.bursts, [["element_fire", "element_fire"]])
+        self.assertEqual(game.taps, ["start", "element_fire", "element_fire", "element_wind", "confirm"])
+        self.assertEqual(part["api"]["state"]()["rounds"], 3)
 
 
 if __name__ == "__main__":

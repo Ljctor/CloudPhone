@@ -62,6 +62,29 @@ def delay(rng, bounds=TAP_DELAY):
     return rng.uniform(*bounds)
 
 
+# Opponents of the same colour in a row (the user, 2026-12-01: « va plus
+# vite quand c'est la même couleur que celui d'avant »): their answers in
+# one burst, at most SAME_MOST, these seconds apart.
+SAME_MOST = 3
+SAME_GAP = (0.07, 0.13)
+# After a burst, the opponents it answered still stand a moment: no new
+# answer for this long per extra answer (seconds), never one twice.
+SAME_HOLD = 0.3
+
+
+def same_run(queue, opponent):
+    """How many opponents in a row, from the first, have opponent's
+    colour (1 when the queue does not start with it)."""
+    if not queue or queue[0] != opponent:
+        return 1
+    run = 0
+    for element in queue:
+        if element != opponent or run == SAME_MOST:
+            break
+        run += 1
+    return run
+
+
 def boss_answer(left):
     """The move for the mini-boss's first element left, or None."""
     if not isinstance(left, tuple) or not left:
@@ -91,5 +114,7 @@ def step(screen, opponent, score, last):
             return ("wait",)
         if last and last[0] == score and last[1] < SAME_ROUND:
             return ("wait",)
+        if last and len(last) > 2 and last[1] < last[2]:
+            return ("wait",)  # a burst's opponents still falling
         return ("tap", f"element_{element}")
     return ("wait",)
