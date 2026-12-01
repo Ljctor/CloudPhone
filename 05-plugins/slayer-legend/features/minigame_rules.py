@@ -67,8 +67,12 @@ def delay(rng, bounds=TAP_DELAY):
 # one burst, at most SAME_MOST, these seconds apart. Off (1) since a live
 # game of 2026-12-01: 1,050 points, two of its three hearts lost right after
 # a burst (the next opponent is not hit until the first has fallen).
-SAME_MOST = 1
+SAME_MOST = 3
 SAME_GAP = (0.07, 0.13)
+# A heart lost keeps the screens of the last LOST_FRAMES answers, for at
+# most LOST_KEPT losses per game (failures/minigame_lost_*).
+LOST_FRAMES = 4
+LOST_KEPT = 6
 # After a burst, the opponents it answered still stand a moment: no new
 # answer for this long per extra answer (seconds), never one twice.
 SAME_HOLD = 0.3

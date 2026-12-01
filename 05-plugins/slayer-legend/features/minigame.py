@@ -33,6 +33,11 @@ def minigame(ports, reader, rules, mode_state, screens=None, rng=None, launch=No
     # Per game (GET /minigame "last_game"): taps, same-colour bursts, hearts
     # lost (seconds into the game, and what showed then).
     tally = {"answers": 0, "bursts": 0, "lost": []}
+    # The screens the last answers were decided on (seconds into the game,
+    # the capture, what was read): kept as PNGs when a heart goes, to see
+    # which reading gave the wrong colour (the user, 2026-12-01: « tu perds
+    # des cœurs que quand tu ne choisis pas la bonne couleur »).
+    decided = collections.deque(maxlen=rules.LOST_FRAMES)
     status = {"boss": None, "began": 0.0, "hearts": None, "state": "off", "message": None, "games": 0, "rounds": 0, "last": None,
               "entry_failures": 0, "task": None}
 
@@ -120,6 +125,7 @@ def minigame(ports, reader, rules, mode_state, screens=None, rng=None, launch=No
                         recent.append((round(ports.clock.monotonic() - status["began"], 2), "heart lost", left))
                         tally["lost"].append((round(ports.clock.monotonic() - status["began"], 1), seen,
                                               list(recent)[-6:-1]))
+                        keep_lost(shot)
                     status["hearts"] = left
                 recent.append((round(ports.clock.monotonic() - status["began"], 2), seen, opponent,
                                await ports.analyse(reader.scroll, shot) if seen == "boss" else None, move))
@@ -165,6 +171,9 @@ def minigame(ports, reader, rules, mode_state, screens=None, rng=None, launch=No
                         run = rules.same_run(await ports.analyse(reader.queue, shot), opponent)
                     if name.startswith("element_"):
                         await ports.clock.sleep(rules.delay(rng))
+                    if name.startswith("element_"):
+                        decided.append((round(ports.clock.monotonic() - status["began"], 2), shot,
+                                        {"seen": seen, "opponent": opponent, "run": run, "tap": name}))
                     if run > 1:
                         # Same colour in a row: one burst, one answer each.
                         await ports.taps(shot, "minigame", [(name, rules.jitter(point, rng)) for _ in range(run)],
@@ -188,6 +197,7 @@ def minigame(ports, reader, rules, mode_state, screens=None, rng=None, launch=No
                         status["games"] += 1
                         status["began"], status["hearts"] = ports.clock.monotonic(), None
                         recent.clear()
+                        decided.clear()
                         tally.update(answers=0, bursts=0, lost=[])
                         report("playing", t("Mini-jeu : partie {games}, {rounds} manches jouées",
                                             games=status["games"], rounds=status["rounds"]))
@@ -204,6 +214,21 @@ def minigame(ports, reader, rules, mode_state, screens=None, rng=None, launch=No
                         await ports.clock.sleep(1.0)
                         return
                 await ports.clock.sleep(rules.ROUND_LOOK)
+
+    def keep_lost(shot):
+        """The screens behind a heart lost: failures/minigame_lost_<k>_<i>.png
+        (k: the loss, at most LOST_KEPT per game, overwritten next game; i:
+        oldest first, the last one the screen where the heart was seen
+        gone) and what was read on each (GET /minigame last_game)."""
+        k = len(tally["lost"]) - 1
+        if not write_png or k >= rules.LOST_KEPT:
+            return
+        frames = list(decided) + [(round(ports.clock.monotonic() - status["began"], 2), shot, {"seen": "lost"})]
+        for i, (_, frame, _) in enumerate(frames):
+            path = ports.data_path(f"failures/minigame_lost_{k}_{i}.png")
+            if path:
+                write_png(path, frame)
+        tally["lost"][-1] = (*tally["lost"][-1], [(when, read) for when, _, read in frames])
 
     async def leave():
         """The mode changed while the mini-game shows: its own red arrow,

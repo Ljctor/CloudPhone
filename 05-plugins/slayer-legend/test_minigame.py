@@ -134,11 +134,6 @@ class Rules(unittest.TestCase):
         self.assertEqual(rules.step("countdown", None, None, None), ("wait",))
         self.assertEqual(rules.step(None, None, None, None), ("enter",))
 
-    def test_no_burst_since_it_lost_hearts(self):
-        # 2026-12-01: a burst of two lost a heart; one answer at a time.
-        self.assertEqual(rules.SAME_MOST, 1)
-        self.assertEqual(rules.same_run(("earth", "earth", "fire"), "earth"), 1)
-
     def test_same_colour_in_a_row(self):
         rules.SAME_MOST, most = 3, rules.SAME_MOST
         self.addCleanup(setattr, rules, "SAME_MOST", most)
@@ -318,6 +313,15 @@ class Boss(Game):
         super().tap(move)
 
 
+class Loses(Game):
+    """Three rounds; a heart goes after the second answer."""
+
+    def shot(self):
+        shot = super().shot()
+        shot[2]["hearts"] = 3 if len(self.taps) < 3 else 2
+        return shot
+
+
 class Rage(Game):
     def shot(self):
         if self.state == "round" and not getattr(self, "raged", False):
@@ -330,7 +334,7 @@ class Rage(Game):
 
 
 class Playing(unittest.TestCase):
-    def play(self, game):
+    def play(self, game, write_png=None):
         import random
         fake = NS(screen=lambda s: s[2]["screen"], opponent=lambda s: s[2].get("opponent"),
                   score=lambda s: s[2].get("score"), scroll=lambda s: s[2].get("scroll"),
@@ -365,7 +369,9 @@ class Playing(unittest.TestCase):
                    english=lambda value: value, log=lambda *a, **k: None, enabled=lambda: True,
                    capture=capture, analyse=analyse, tap=tap, taps=taps, leased=leased, Busy=Busy,
                    clock=NS(monotonic=lambda: game.now, sleep=sleep))
-        part = feature.minigame(ports, fake, rules, lambda: {"mode": "minigame"}, rng=random.Random(3))
+        ports.data_path = lambda name: "/data/" + name
+        part = feature.minigame(ports, fake, rules, lambda: {"mode": "minigame"}, rng=random.Random(3),
+                                write_png=write_png)
         asyncio.run(part["api"]["game"]())
         return part
 
@@ -392,6 +398,17 @@ class Playing(unittest.TestCase):
         self.assertEqual(game.taps, ["start", "element_fire", "element_fire", "element_wind", "confirm"])
         self.assertEqual(part["api"]["state"]()["rounds"], 3)
         self.assertEqual(part["api"]["state"]()["games"], 1, "one Start per game")
+
+    def test_the_screens_behind_a_heart_lost_are_kept(self):
+        game, written = Loses(), {}
+        part = self.play(game, write_png=lambda path, shot: written.__setitem__(path, shot))
+        lost = part["api"]["state"]()["last_game"]["lost"]
+        self.assertEqual(len(lost), 1)
+        reads = lost[0][-1]
+        self.assertEqual([read.get("tap") for _, read in reads], ["element_fire", "element_fire", None])
+        self.assertEqual(sorted(path for path in written if "lost" in path),
+                         [f"/data/failures/minigame_lost_0_{i}.png" for i in range(3)])
+        self.assertIn("/data/failures/minigame_end.png", written)
 
     def test_same_colour_opponents_in_one_burst(self):
         rules.SAME_MOST, most = 3, rules.SAME_MOST
