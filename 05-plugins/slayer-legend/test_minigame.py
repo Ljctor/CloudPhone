@@ -121,6 +121,10 @@ class Rules(unittest.TestCase):
         self.assertEqual(rules.step("countdown", None, None, None), ("wait",))
         self.assertEqual(rules.step(None, None, None, None), ("enter",))
 
+    def test_the_lease_outlasts_a_long_game(self):
+        # 2026-12-01: a game with rage and mini-boss ran past 120 s.
+        self.assertGreaterEqual(rules.LEASE_SECONDS, 600)
+
     def test_a_mode_of_its_own_never_a_default(self):
         self.assertIn("minigame", mode_rules.MODES)
         self.assertNotIn("minigame", mode_rules.DEFAULTS)

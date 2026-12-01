@@ -39,9 +39,10 @@ SAME_ROUND = 1.0
 USER_LOOK = 0.2
 # Seconds between two looks off the mini-game (getting there, waiting).
 IDLE_LOOK = 2.0
-# The lease for one game (seconds): renewed by each game; the user's touch
-# still pauses it (holder "minigame").
-LEASE_SECONDS = 120
+# The lease for one game (seconds), released at its end; the user's touch
+# still pauses it. 2026-12-01: with the rage and the mini-boss a game runs
+# past 120 s (the lease expired mid-game).
+LEASE_SECONDS = 600
 # Getting to the mini-game from the battle screen fails after this many
 # tries in a row: it stops, one alert.
 ENTRY_TRIES = 3
