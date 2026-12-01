@@ -23,10 +23,14 @@ TAP_DELAY = (0.02, 0.09)
 # would answer the next opponent).
 FEVER_BURST = 2
 FEVER_GAP = (0.06, 0.12)
-# The mini-boss's scroll: one element at a time, the next once the scroll
-# reads what is left (the hit slot flashes); a tap lost (nothing left
-# changed after this, seconds) is made again.
-BOSS_WAIT = 1.0
+# The mini-boss's scroll: its elements answered in one burst (the user,
+# 2026-11-30: « 4 touches à la suite »), these seconds apart. One at a time
+# was too slow (real captures of 2026-12-01: ~1 s per element, the boss
+# ran out with one left, then a heart went) and its retry after 1 s tapped
+# an element being hit (it flashes over a second): a wrong colour. Again
+# only when nothing left changed for BOSS_WAIT seconds.
+BOSS_GAP = (0.07, 0.12)
+BOSS_WAIT = 2.5
 # The slot just hit flashes (real capture: a wind slot read as water while
 # hit): a scroll reading counts once it holds this long (seconds).
 STEADY = 0.12
@@ -93,10 +97,27 @@ def same_run(queue, opponent):
 
 def boss_answer(left):
     """The move for the mini-boss's first element left, or None."""
+    moves = boss_answers(left)
+    return moves[0] if moves else None
+
+
+def boss_answers(left):
+    """The moves for every element left on the scroll, in order, or ()
+    when one cannot be answered."""
     if not isinstance(left, tuple) or not left:
-        return None
-    element = answer(left[0])
-    return f"element_{element}" if element else None
+        return ()
+    moves = tuple(f"element_{answer(element)}" for element in left if answer(element))
+    return moves if len(moves) == len(left) else ()
+
+
+def boss_due(left, pending, now):
+    """A burst is due on this scroll reading: none made yet for this boss,
+    or nothing left has changed for BOSS_WAIT since (pending: (elements
+    left, monotonic time of the last change)). Never on fewer left than
+    before: the burst is still landing."""
+    if pending is None:
+        return True
+    return len(left) == pending[0] and now - pending[1] >= BOSS_WAIT
 
 
 def step(screen, opponent, score, last):

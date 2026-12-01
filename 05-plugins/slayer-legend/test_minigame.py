@@ -300,6 +300,11 @@ class Boss(Game):
             return (480, 1040, {"screen": "boss", "scroll": tuple(self.left)})
         return super().shot()
 
+    def burst(self, moves):
+        self.bursts = getattr(self, "bursts", []) + [list(moves)]
+        for move in moves:
+            self.tap(move)
+
     def tap(self, move):
         if self.state == "boss":
             self.taps.append(move)
@@ -375,15 +380,26 @@ class Playing(unittest.TestCase):
         asyncio.run(part["api"]["game"]())
         return part
 
-    def test_the_mini_boss_one_element_at_a_time_a_lost_tap_made_again(self):
+    def test_the_mini_boss_in_one_burst(self):
         game = Boss()
+        game.lost = 0
         self.play(game)
-        boss = game.taps[1:-1]
         self.assertEqual(game.taps[0], "start")
         self.assertEqual(game.taps[-1], "confirm")
-        # wind wind water earth: earth earth wind fire, the first one twice
-        # (lost), never faster than the scroll shows.
-        self.assertEqual(boss, ["element_earth", "element_earth", "element_earth", "element_wind", "element_fire"])
+        # wind wind water earth: earth earth wind fire, all four at once.
+        self.assertEqual(game.bursts, [["element_earth", "element_earth", "element_wind", "element_fire"]])
+
+    def test_a_flashing_slot_is_never_answered_again(self):
+        # Real captures of 2026-12-01: the slot being hit flashes for over a
+        # second and still reads as its element; answering it again after
+        # 1 s was a wrong colour. Again only after BOSS_WAIT, nothing changed.
+        self.assertFalse(rules.boss_due(("earth", "wind", "water"), (3, 10.0), 11.1))
+        self.assertTrue(rules.boss_due(("earth", "wind", "water"), (3, 10.0), 10.0 + rules.BOSS_WAIT))
+        self.assertFalse(rules.boss_due(("wind", "water"), (3, 10.0), 20.0), "fewer left: still landing")
+        self.assertTrue(rules.boss_due(("fire",), None, 0.0))
+        self.assertEqual(rules.boss_answers(("water", "earth", "wind", "water")),
+                         ("element_wind", "element_fire", "element_earth", "element_wind"))
+        self.assertEqual(rules.boss_answers("unclear"), ())
 
     def test_the_rage_taps_in_short_bursts(self):
         game = Rage()

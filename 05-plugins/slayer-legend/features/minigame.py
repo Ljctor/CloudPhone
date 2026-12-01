@@ -145,23 +145,34 @@ def minigame(ports, reader, rules, mode_state, screens=None, rng=None, launch=No
                     status["last"] = None
                     continue
                 if move[0] == "boss":
-                    # The mini-boss: its scroll's first element left, once
-                    # the last hit shows (fewer left), or again after
-                    # BOSS_WAIT when it did not land.
+                    # The mini-boss: every element left in one burst, once
+                    # the reading holds STEADY s; again only when nothing
+                    # changed for BOSS_WAIT (rules.boss_due).
                     left = await ports.analyse(reader.scroll, shot)
                     pending, now = status["boss"], ports.clock.monotonic()
-                    name = rules.boss_answer(left)
-                    # The slot just hit flashes and reads as an element for a
-                    # moment: act on a reading only once it holds STEADY s.
+                    moves = rules.boss_answers(left)
                     read = status.get("boss_read")
                     if not read or read[0] != left:
                         status["boss_read"] = read = (left, now)
-                    if name is None or now - read[1] < rules.STEADY or (
-                            pending and len(left) >= pending[0] and now - pending[1] < rules.BOSS_WAIT):
+                    if pending and moves and len(left) < pending[0]:
+                        status["boss"] = pending = (len(left), now)
+                    if not moves or now - read[1] < rules.STEADY or not rules.boss_due(left, pending, now):
                         await ports.clock.sleep(rules.ROUND_LOOK)
                         continue
-                    move = ("tap", name)
-                    status["boss"] = (len(left), now)
+                    await ports.clock.sleep(rules.delay(rng))
+                    points = [(name, rules.jitter(reader.button(name[len("element_"):]), rng)) for name in moves]
+                    decided.append((round(now - status["began"], 2), shot,
+                                    {"seen": seen, "scroll": list(left), "taps": list(moves)}))
+                    if len(points) > 1:
+                        await ports.taps(shot, "minigame", points,
+                                         [rules.delay(rng, rules.BOSS_GAP) for _ in points[1:]],
+                                         verified=set(moves))
+                    else:
+                        await ports.tap(shot, "minigame", points[0][0], points[0][1], verified=True)
+                    status["boss"] = (len(left), ports.clock.monotonic())
+                    status["rounds"] += len(moves)
+                    tally["answers"] += len(moves)
+                    continue
                 if move[0] == "tap":
                     name = move[1]
                     point = {"start": reader.START, "confirm": reader.CONFIRM}.get(name) \
