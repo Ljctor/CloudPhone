@@ -702,6 +702,12 @@ layers on item visuals, never baked into their base sprites or menu symbols.
   back 0.5 s after the user, no notification on take-back, jittered taps.
 - [ ] Faster rounds: the best manual score is 6,400; each answer waits for a
   fresh capture (about 0.15 s) plus the tap.
+- [x] 2026-12-01 (80ded16), one answer at a time: 100,540 points, Time Over
+  with the 3 hearts kept, combo 914, 6 min 16 s. The same-colour burst lost
+  hearts (1,050 points) and is off. The game relaunches itself when closed
+  and leaves the Soul Weapon parking first.
+- [ ] 500,000 (the user, 2026-12-01): about 5 times as many points in the
+  same time. Hearts no longer limit it; the time does.
 - [ ] Twice as fast (the user, 2026-12-01). Measured: a game ended at 10,040
   (Battle Completed) after the 3 hearts went during and right after a
   mini-boss; between two answers about 1.3 s, of which ~0.9 s the same
