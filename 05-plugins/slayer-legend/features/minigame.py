@@ -21,7 +21,8 @@ import random
 HOLDER = "minigame"
 
 
-def minigame(ports, reader, rules, mode_state, screens=None, rng=None, launch=None, write_png=None):
+def minigame(ports, reader, rules, mode_state, screens=None, rng=None, launch=None, write_png=None,
+             parked=None, unpark=None):
     """reader: minigame.py; rules: minigame_rules.py; mode_state(): the mode
     feature's state ({mode, ...}); screens: screens.py (the battle screen)."""
     t = ports.t
@@ -66,7 +67,10 @@ def minigame(ports, reader, rules, mode_state, screens=None, rng=None, launch=No
         Equipment…): the bottom bar's Adventure tab is there (2026-11-30:
         the user left Character → Promotion open)."""
         look = screens.look(shot)
-        return isinstance(look, dict) and look.get("screen") == "battle"
+        # Not under the Soul Weapon screen: its panel hides the bottom bar
+        # (2026-12-01: the Adventure tap landed on nothing, every minute).
+        return (isinstance(look, dict) and look.get("screen") == "battle"
+                and "soul_weapon" not in look.get("overlays", ()))
 
     async def enter():
         """To the mini-game from where the game is: the battle screen
@@ -236,6 +240,17 @@ def minigame(ports, reader, rules, mode_state, screens=None, rng=None, launch=No
                             pass
                     await ports.clock.sleep(rules.IDLE_LOOK)
                     continue
+                if parked is not None and unpark is not None:
+                    shot = await ports.capture()
+                    if shot and await ports.analyse(parked, shot):
+                        # The farming modes' parking: left by its own red X
+                        # (the stage change's unpark, its own lease).
+                        try:
+                            await unpark("minigame")
+                        except ports.Busy:
+                            pass
+                        await ports.clock.sleep(rules.IDLE_LOOK)
+                        continue
                 try:
                     await game()
                 except ports.Busy as e:

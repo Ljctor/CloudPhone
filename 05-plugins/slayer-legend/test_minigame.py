@@ -226,6 +226,29 @@ class Entering(unittest.TestCase):
         asyncio.run(part["api"]["enter"]())
         self.assertEqual(taps, [("battle", "menu_adventure"), ("adventure_map", "guild"), ("guild", "minigame")])
 
+    def test_never_the_adventure_tab_under_the_soul_weapon_screen(self):
+        # 2026-12-01: the parking's panel hides the bottom bar.
+        taps = []
+
+        async def capture(max_age=0):
+            return (480, 1040, {"screen": "parked"})
+
+        async def tap(*args, **kwargs):
+            taps.append(args[1:3])
+
+        async def analyse(function, *args):
+            return function(*args)
+
+        fake = NS(guild=lambda s: False, adventure=lambda s: False, in_minigame=lambda s: False,
+                  GUILD_MINIGAME=reader.GUILD_MINIGAME)
+        look = lambda s: {"screen": "battle", "overlays": ["panel", "soul_weapon", "equipment_weapon"]}
+        ports = NS(t=lambda template, **params: {"template": template, "params": params}, capture=capture,
+                   analyse=analyse, tap=tap, Busy=Busy, clock=NS(monotonic=lambda: 0.0, sleep=None))
+        part = feature.minigame(ports, fake, rules, lambda: {"mode": "minigame"}, NS(look=look))
+        with self.assertRaises(Busy):
+            asyncio.run(part["api"]["enter"]())
+        self.assertEqual(taps, [])
+
 
 class Busy(Exception):
     def __init__(self, why):
