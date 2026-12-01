@@ -23,6 +23,13 @@ assert all(isinstance(row["depends_on"], list) and isinstance(row["refreshable"]
 assert all("at" in row and "stale" in row for row in modules.values())
 print("Six functional modules and technical status: OK")
 '
+# The plugin loaded whole (2026-12-01: a wiring error left it unloaded).
+curl -fsS "${base%/}/api/v1/plugins/slayer-legend/minigame" | python3 -c '
+import json, sys
+state = json.load(sys.stdin)
+assert state["calibrated"] is True and "last_game" in state
+print("Mini-jeu loaded: OK")
+'
 curl -fsS "${base%/}/api/v1/plugins/slayer-legend/progression" | python3 -c '
 import json,sys
 state=json.load(sys.stdin)
