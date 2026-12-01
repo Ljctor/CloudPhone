@@ -712,6 +712,8 @@ layers on item visuals, never baked into their base sprites or menu symbols.
   screens (failures/minigame_lost_*): boss taps 70-120 ms apart hit the slot
   still being hit (now 300-400 ms); one opponent answered twice 1.1 s apart
   (the round is now the score and the opponents on the log).
+- [x] Tried and reverted (b5bbcb9): the visible queue of different colours
+  in one burst (300-400 ms between colours) lost 2 hearts in under 30 s.
 - [ ] 500,000 (the user, 2026-12-01): about 5 times as many points in the
   same time. Hearts no longer limit it; the time does.
 - [ ] Twice as fast (the user, 2026-12-01). Measured: a game ended at 10,040
