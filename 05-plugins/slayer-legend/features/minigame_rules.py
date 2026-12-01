@@ -102,34 +102,6 @@ def same_run(queue, opponent):
     return run
 
 
-# The visible opponents of any colours in one burst (toward 500,000, the
-# user 2026-12-01): at most QUEUE_MOST, a same colour SAME_GAP apart, a
-# change of colour QUEUE_GAP apart (the boss's pace, no heart lost there).
-QUEUE_MOST = 3
-QUEUE_GAP = (0.30, 0.40)
-
-
-def queue_run(queue, opponent):
-    """The answers for the opponents on the log from the first, up to
-    QUEUE_MOST, stopping at an unknown one; [answer for opponent] when the
-    queue does not start with it."""
-    if not queue or queue[0] != opponent:
-        element = answer(opponent)
-        return [element] if element else []
-    moves = []
-    for element in queue[:QUEUE_MOST]:
-        beat = answer(element)
-        if not beat:
-            break
-        moves.append(beat)
-    return moves
-
-
-def queue_gaps(moves, rng):
-    """The pauses between the burst's taps: shorter on the same colour."""
-    return [delay(rng, SAME_GAP if a == b else QUEUE_GAP) for a, b in zip(moves, moves[1:])]
-
-
 def boss_answer(left):
     """The move for the mini-boss's first element left, or None."""
     moves = boss_answers(left)
