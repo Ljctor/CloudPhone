@@ -21,7 +21,7 @@ import random
 HOLDER = "minigame"
 
 
-def minigame(ports, reader, rules, mode_state, screens=None, rng=None, launch=None):
+def minigame(ports, reader, rules, mode_state, screens=None, rng=None, launch=None, write_png=None):
     """reader: minigame.py; rules: minigame_rules.py; mode_state(): the mode
     feature's state ({mode, ...}); screens: screens.py (the battle screen)."""
     t = ports.t
@@ -29,6 +29,9 @@ def minigame(ports, reader, rules, mode_state, screens=None, rng=None, launch=No
     # The last decisions (diagnostics, GET /minigame): what was read, what
     # was tapped, and when (seconds since the game started).
     recent = collections.deque(maxlen=120)
+    # Per game (GET /minigame "last_game"): taps, same-colour bursts, hearts
+    # lost (seconds into the game, and what showed then).
+    tally = {"answers": 0, "bursts": 0, "lost": []}
     status = {"boss": None, "began": 0.0, "hearts": None, "state": "off", "message": None, "games": 0, "rounds": 0, "last": None,
               "entry_failures": 0, "task": None}
 
@@ -111,6 +114,8 @@ def minigame(ports, reader, rules, mode_state, screens=None, rng=None, launch=No
                     left = await ports.analyse(reader.hearts, shot)
                     if status.get("hearts") is not None and left < status["hearts"]:
                         recent.append((round(ports.clock.monotonic() - status["began"], 2), "heart lost", left))
+                        tally["lost"].append((round(ports.clock.monotonic() - status["began"], 1), seen,
+                                              list(recent)[-6:-1]))
                     status["hearts"] = left
                 recent.append((round(ports.clock.monotonic() - status["began"], 2), seen, opponent,
                                await ports.analyse(reader.scroll, shot) if seen == "boss" else None, move))
@@ -162,10 +167,12 @@ def minigame(ports, reader, rules, mode_state, screens=None, rng=None, launch=No
                                          [rules.delay(rng, rules.SAME_GAP) for _ in range(run - 1)],
                                          verified={name})
                         recent.append((round(ports.clock.monotonic() - status["began"], 2), "same", run))
+                        tally["bursts"] += 1
                     else:
                         await ports.tap(shot, "minigame", name, rules.jitter(point, rng), verified=True)
                     if name.startswith("element_"):
                         status["rounds"] += run
+                        tally["answers"] += run
                         if seen == "round":
                             status["last"] = (score, ports.clock.monotonic(), rules.SAME_HOLD * (run - 1))
                     elif name == "start":
@@ -177,9 +184,17 @@ def minigame(ports, reader, rules, mode_state, screens=None, rng=None, launch=No
                         status["games"] += 1
                         status["began"], status["hearts"] = ports.clock.monotonic(), None
                         recent.clear()
+                        tally.update(answers=0, bursts=0, lost=[])
                         report("playing", t("Mini-jeu : partie {games}, {rounds} manches jouées",
                                             games=status["games"], rounds=status["rounds"]))
                     elif name == "confirm":
+                        # Its end screen, kept for the score (overwritten
+                        # each game: failures/minigame_end.png).
+                        path = ports.data_path("failures/minigame_end.png") if write_png else None
+                        if path:
+                            write_png(path, shot)
+                        status["last_game"] = {"seconds": round(ports.clock.monotonic() - status["began"]),
+                                               **{key: value for key, value in tally.items()}}
                         ports.log("normal", f"Mini-game: game {status['games']} over "
                                   f"({status['rounds']} rounds answered so far)")
                         await ports.clock.sleep(1.0)
@@ -252,7 +267,7 @@ def minigame(ports, reader, rules, mode_state, screens=None, rng=None, launch=No
     def state():
         return {"state": status["state"], "message_t": status["message"], "games": status["games"],
                 "rounds": status["rounds"], "calibrated": bool(reader.CALIBRATED),
-                "recent": list(recent)}
+                "recent": list(recent), "last_game": status.get("last_game")}
 
     async def handle(request):
         return ports.respond(state())
