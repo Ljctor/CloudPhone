@@ -60,13 +60,80 @@ def _disc(shot, point, radius=9):
     return tuple(value / count for value in total)
 
 
+# The mini-boss (Doto, real captures of 2026-12-01): a scroll over the log
+# with four elements, hit left to right (a hit slot turns to plain paper,
+# flashing white while it is hit). Two points of its frame tell it is there.
+SCROLL_MARKS = (((152 / 480, 441 / 1040), (223, 188, 140)), ((358 / 480, 441 / 1040), (172, 129, 91)))
+SCROLL_SLOTS = tuple((x / 480, 441 / 1040) for x in (185, 230, 275, 320))
+# Each slot's colour share (r, g, b over their sum): the same icon,
+# highlighted or not, keeps its share; plain paper has its own.
+SLOT_SHARES = {"fire": (.60, .31, .085), "wind": (.165, .43, .405), "water": (.265, .36, .375),
+               "earth": (.45, .35, .20), "paper": (.40, .34, .26)}
+SLOT_MOST = .06
+# The rage (Fever, real captures of 2026-12-01): the four buttons turn to
+# the same element; any of them wins. Their colour shares within this.
+FEVER_SPREAD = .1
+
+
+def _share(colour):
+    total = sum(colour) or 1
+    return tuple(value / total for value in colour)
+
+
+def scroll(shot):
+    """The mini-boss's scroll: the elements still to hit, left to right
+    (a tuple), "unclear" while a slot cannot be read, or None: no scroll.
+    The slot just hit flashes white-cyan, read as water for a moment: the
+    caller waits for two equal readings before acting on what is left."""
+    for point, colour in SCROLL_MARKS:
+        if sum(abs(a - b) for a, b in zip(_disc(shot, point, 2), colour)) > 45:
+            return None
+    left = []
+    for point in SCROLL_SLOTS:
+        colour = _disc(shot, point, 4)
+        share = _share(colour)
+        ranked = sorted(SLOT_SHARES, key=lambda name: sum(abs(a - b) for a, b in zip(SLOT_SHARES[name], share)))
+        if sum(abs(a - b) for a, b in zip(SLOT_SHARES[ranked[0]], share)) > SLOT_MOST:
+            return "unclear"
+        if ranked[0] == "paper":
+            if left:
+                return "unclear"  # hit slots are always the first ones
+            continue
+        left.append(ranked[0])
+    # Hit slots come first: once one is left, none after it is paper.
+    return tuple(left)
+
+
+def fever(shot):
+    """The rage: the four buttons show the same element and are lit."""
+    colours = [_disc(shot, BUTTONS[element]) for element in ELEMENTS]
+    if min(max(colour) for colour in colours) < 90:
+        return False
+    shares = [_share(colour) for colour in colours]
+    return max(sum(abs(a - b) for a, b in zip(x, y)) for x in shares for y in shares) < FEVER_SPREAD
+
+
+def queue(shot):
+    """The opponents' elements on the log, nearest first, up to the first
+    unclear one (a « ? » or one passing by)."""
+    seen = []
+    for x in (236, 340, 444):
+        colour = _disc(shot, (x / 480, OPPONENT[1]))
+        best = min(COLOURS, key=lambda name: sum((a - b) ** 2 for a, b in zip(COLOURS[name], colour)))
+        if sum((a - b) ** 2 for a, b in zip(COLOURS[best], colour)) ** .5 > MOST:
+            break
+        seen.append(best)
+    return tuple(seen)
+
+
 def in_minigame(shot):
     """The mini-game's title banner is shown (any of its screens)."""
     return CALIBRATED and _patch("minigame_title_480").margin(shot) >= screens.MARGIN
 
 
 def screen(shot):
-    """"start", "round" (an opponent to answer), "countdown", "end" (Time
+    """"start", "round" (an opponent to answer), "boss" (the mini-boss's
+    scroll), "fever" (the rage: any button wins), "countdown", "end" (Time
     Over / Battle Completed, Confirm), or None: not the mini-game."""
     if not in_minigame(shot):
         return None
@@ -74,6 +141,10 @@ def screen(shot):
         return "end"
     if _patch("minigame_start_480").margin(shot) >= screens.MARGIN:
         return "start"
+    if scroll(shot) is not None:
+        return "boss"
+    if fever(shot):
+        return "fever"
     lit = max(_disc(shot, BUTTONS["fire"])) >= LIT
     return "round" if lit and opponent(shot) else "countdown"
 

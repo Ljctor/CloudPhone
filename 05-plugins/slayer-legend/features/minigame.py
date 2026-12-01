@@ -6,22 +6,26 @@ GET /minigame   {state, message_t, games, rounds, calibrated}
 Runs only while the mode is "minigame". From the battle screen it goes to
 Adventure, Guild, then the die; on the mini-game it taps Start (free), then
 each round the element that beats the opponent's (once per round: the score
-tells a new round), Confirm at the end, and Start again. Every tap goes
+tells a new round), the mini-boss's scroll one element at a time, the rage
+in short bursts (any button wins), Confirm at the end, and Start again.
+Taps land a little off centre after a short random pause. Every tap goes
 through the navigation guard, under the shared lease (holder "minigame"): a
-touch of the user pauses it. Mission rewards (Obtain) and the ranking are
+touch of the user pauses it, 0.5 s after it the mini-game goes on. Mission rewards (Obtain) and the ranking are
 never tapped. Leaving the mode leaves the mini-game by its own red arrow.
 """
 
 import asyncio
+import random
 
 HOLDER = "minigame"
 
 
-def minigame(ports, reader, rules, mode_state, screens=None):
+def minigame(ports, reader, rules, mode_state, screens=None, rng=None):
     """reader: minigame.py; rules: minigame_rules.py; mode_state(): the mode
     feature's state ({mode, ...}); screens: screens.py (the battle screen)."""
     t = ports.t
-    status = {"state": "off", "message": None, "games": 0, "rounds": 0, "last": None,
+    rng = rng or random.Random()
+    status = {"boss": None, "state": "off", "message": None, "games": 0, "rounds": 0, "last": None,
               "entry_failures": 0, "task": None}
 
     def report(state, message):
@@ -101,14 +105,48 @@ def minigame(ports, reader, rules, mode_state, screens=None):
                 move = rules.step(seen, opponent, score, since)
                 if move[0] == "enter":
                     return
+                if seen != "boss":
+                    status["boss"] = status["boss_read"] = None
+                if move[0] == "fever":
+                    # The rage: any button wins, a short burst at random.
+                    picks = [rng.choice(reader.ELEMENTS) for _ in range(rules.FEVER_BURST)]
+                    await ports.clock.sleep(rules.delay(rng))
+                    await ports.taps(shot, "minigame",
+                                     [(f"element_{e}", rules.jitter(reader.button(e), rng)) for e in picks],
+                                     [rules.delay(rng, rules.FEVER_GAP) for _ in picks[1:]],
+                                     verified={f"element_{e}" for e in picks})
+                    status["rounds"] += len(picks)
+                    status["last"] = None
+                    continue
+                if move[0] == "boss":
+                    # The mini-boss: its scroll's first element left, once
+                    # the last hit shows (fewer left), or again after
+                    # BOSS_WAIT when it did not land.
+                    left = await ports.analyse(reader.scroll, shot)
+                    pending, now = status["boss"], ports.clock.monotonic()
+                    name = rules.boss_answer(left)
+                    # The slot just hit flashes and reads as an element for a
+                    # moment: act on a reading only once it holds STEADY s.
+                    read = status.get("boss_read")
+                    if not read or read[0] != left:
+                        status["boss_read"] = read = (left, now)
+                    if name is None or now - read[1] < rules.STEADY or (
+                            pending and len(left) >= pending[0] and now - pending[1] < rules.BOSS_WAIT):
+                        await ports.clock.sleep(rules.ROUND_LOOK)
+                        continue
+                    move = ("tap", name)
+                    status["boss"] = (len(left), now)
                 if move[0] == "tap":
                     name = move[1]
                     point = {"start": reader.START, "confirm": reader.CONFIRM}.get(name) \
                         or reader.button(name[len("element_"):])
-                    await ports.tap(shot, "minigame", name, point, verified=True)
+                    if name.startswith("element_"):
+                        await ports.clock.sleep(rules.delay(rng))
+                    await ports.tap(shot, "minigame", name, rules.jitter(point, rng), verified=True)
                     if name.startswith("element_"):
                         status["rounds"] += 1
-                        status["last"] = (score, ports.clock.monotonic())
+                        if seen == "round":
+                            status["last"] = (score, ports.clock.monotonic())
                     elif name == "start":
                         # The start screen stays a moment after the tap:
                         # wait for it to go, never a second Start
@@ -166,6 +204,10 @@ def minigame(ports, reader, rules, mode_state, screens=None):
                             status["entry_failures"] = 0
                             continue
                     report("waiting", t("Mini-jeu : en attente ({why})", why=why))
+                    if isinstance(why, dict) and why.get("template") == "l’utilisateur joue":
+                        # Back 0.5 s after the user's last touch: look often.
+                        await ports.clock.sleep(rules.USER_LOOK)
+                        continue
                 except asyncio.CancelledError:
                     raise
                 except Exception as e:

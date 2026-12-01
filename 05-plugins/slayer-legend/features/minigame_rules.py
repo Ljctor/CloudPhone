@@ -10,11 +10,33 @@ each beating the next, so the answer to an opponent is the element before it.
 BEATEN_BY = {"earth": "fire", "wind": "earth", "water": "wind", "fire": "water"}
 ELEMENTS = tuple(BEATEN_BY)
 # Seconds between two looks during a game (the capture itself is the bound).
-ROUND_LOOK = 0.1
+ROUND_LOOK = 0.05
+# A human touch (the user, 2026-12-01: « un peu aléatoire dans le timing et
+# la position tout en restant robuste »): each tap lands within this of the
+# button's centre (fractions of the screen: 8 px and 10 px at 480x1040,
+# well inside the guard's tolerance and the 80 px buttons), after a pause
+# drawn in TAP_DELAY (seconds).
+JITTER = (8 / 480, 10 / 1040)
+TAP_DELAY = (0.02, 0.09)
+# The rage: any button wins; a short burst of taps on random buttons, this
+# many per look, these seconds apart (short: a tap after the rage ends
+# would answer the next opponent).
+FEVER_BURST = 2
+FEVER_GAP = (0.06, 0.12)
+# The mini-boss's scroll: one element at a time, the next once the scroll
+# reads what is left (the hit slot flashes); a tap lost (nothing left
+# changed after this, seconds) is made again.
+BOSS_WAIT = 1.0
+# The slot just hit flashes (real capture: a wind slot read as water while
+# hit): a scroll reading counts once it holds this long (seconds).
+STEADY = 0.12
 # A screen still showing the score of the round just answered is the same
 # round for this long (seconds): never answered twice (2026-11-30: answering
 # twice lost hearts).
 SAME_ROUND = 1.0
+# Seconds between two tries while the user plays (the lease is the
+# mini-game's again 0.5 s after their last touch: ports.HOLDER_PAUSE).
+USER_LOOK = 0.2
 # Seconds between two looks off the mini-game (getting there, waiting).
 IDLE_LOOK = 2.0
 # The lease for one game (seconds): renewed by each game; the user's touch
@@ -30,6 +52,23 @@ def answer(opponent):
     return BEATEN_BY.get(opponent)
 
 
+def jitter(point, rng):
+    """point moved by a random amount within JITTER (rng: random.Random)."""
+    return (point[0] + rng.uniform(-JITTER[0], JITTER[0]), point[1] + rng.uniform(-JITTER[1], JITTER[1]))
+
+
+def delay(rng, bounds=TAP_DELAY):
+    return rng.uniform(*bounds)
+
+
+def boss_answer(left):
+    """The move for the mini-boss's first element left, or None."""
+    if not isinstance(left, tuple) or not left:
+        return None
+    element = answer(left[0])
+    return f"element_{element}" if element else None
+
+
 def step(screen, opponent, score, last):
     """What to do now: ("tap", move) or ("wait",) or ("enter",) to get to
     the mini-game. screen: minigame.screen's; opponent: its element; score:
@@ -41,6 +80,10 @@ def step(screen, opponent, score, last):
         return ("tap", "start")
     if screen == "end":
         return ("tap", "confirm")
+    if screen == "fever":
+        return ("fever",)
+    if screen == "boss":
+        return ("boss",)
     if screen == "round":
         element = answer(opponent)
         if element is None:

@@ -56,6 +56,56 @@ class Reading(unittest.TestCase):
         self.assertIsNone(reader.opponent(screen("minigame_title_480")), "no opponent: nothing read")
 
 
+class BossAndRage(unittest.TestCase):
+    """Real captures of 2026-12-01: the mini-boss's scroll of four elements
+    and the rage's four same buttons."""
+
+    def test_the_scroll_reads_what_is_left_to_hit(self):
+        title = "minigame_title_480"
+        cases = {"minigame_boss_full_480": ("wind", "wind", "water", "earth"),
+                 "minigame_boss_full2_480": ("water", "fire", "wind", "earth"),
+                 "minigame_boss_full3_480": ("fire", "wind", "earth", "water"),
+                 "minigame_boss_half_480": ("water", "earth"),
+                 "minigame_boss_last_480": ("earth",)}
+        for name, left in cases.items():
+            shot = screen(title, name, "minigame_buttons_480")
+            self.assertEqual(reader.screen(shot), "boss", name)
+            self.assertEqual(reader.scroll(shot), left, name)
+        # The slot being hit flashes cyan-white: read as water for a moment,
+        # so the next tap waits for fewer elements left (BOSS_WAIT).
+        self.assertEqual(reader.scroll(screen(title, "minigame_boss_flash_480")), ("water", "water", "earth"))
+        self.assertIsNone(reader.scroll(screen(title, "minigame_queue_480", "minigame_buttons_480")))
+
+    def test_the_rage_is_four_same_buttons(self):
+        for name in ("minigame_fever_earth_480", "minigame_fever_water_480", "minigame_fever_wind_480"):
+            self.assertTrue(reader.fever(screen(name)), name)
+            self.assertEqual(reader.screen(screen("minigame_title_480", name)), "fever", name)
+        self.assertFalse(reader.fever(screen("minigame_buttons_480")))
+        self.assertFalse(reader.fever(screen("minigame_fire_dark_480")))
+
+    def test_the_queue_on_the_log(self):
+        self.assertEqual(reader.queue(screen("minigame_queue_480")), ("earth", "fire", "earth"))
+        shot = screen("minigame_title_480", "minigame_queue_480", "minigame_buttons_480")
+        self.assertEqual((reader.screen(shot), reader.opponent(shot)), ("round", "earth"))
+
+
+class Human(unittest.TestCase):
+    def test_taps_land_near_the_centre_after_a_short_pause(self):
+        import random
+        rng = random.Random(7)
+        for element in reader.ELEMENTS:
+            centre = reader.BUTTONS[element]
+            points = [rules.jitter(centre, rng) for _ in range(200)]
+            self.assertTrue(all(abs(x - centre[0]) <= rules.JITTER[0] and abs(y - centre[1]) <= rules.JITTER[1]
+                                for x, y in points))
+            self.assertGreater(len({round(x * 480) for x, _ in points}), 8, "not always the same pixel")
+            for point in points:
+                self.assertIsNone(nav.guard("minigame", f"element_{element}", *point, verified=True))
+        pauses = [rules.delay(rng) for _ in range(200)]
+        self.assertTrue(all(rules.TAP_DELAY[0] <= d <= rules.TAP_DELAY[1] for d in pauses))
+        self.assertGreater(len({round(d, 3) for d in pauses}), 50)
+
+
 class Rules(unittest.TestCase):
     def test_the_games_own_cycle(self):
         # Diagram on screen: fire → earth → wind → water → fire.
@@ -75,6 +125,35 @@ class Rules(unittest.TestCase):
         self.assertIn("minigame", mode_rules.MODES)
         self.assertNotIn("minigame", mode_rules.DEFAULTS)
         self.assertEqual(mode_rules.mode_name("minigame"), "Mini-jeu")
+
+
+class Resume(unittest.TestCase):
+    """The user, 2026-12-01: the mini-game back 0.5 s after their touch,
+    and no notification when Cloud Phone takes the game back."""
+
+    def test_the_mini_game_back_half_a_second_after_the_user(self):
+        ports = load("features/ports")
+        clock = NS(now=100.0)
+        clock.monotonic = lambda: clock.now
+        clock.wall = lambda: clock.now
+        last = {"monotonic": 100.0, "wall": 100.0}
+        lease = ports.Lease(clock, lambda: last)
+        clock.now = 100.3
+        self.assertIsNotNone(lease.take("minigame", "mini-game", 60), "0.3 s after: still the user's")
+        self.assertIsNotNone(lease.take("stage_change", "farm", 60))
+        clock.now = 100.6
+        self.assertIsNone(lease.take("minigame", "mini-game", 60))
+        lease.release("minigame")
+        self.assertIsNotNone(lease.take("stage_change", "farm", 60), "the other modes keep their 8 s")
+        clock.now = 108.1
+        self.assertIsNone(lease.take("stage_change", "farm", 60))
+
+    def test_taking_the_game_back_sends_no_notification(self):
+        source = (HERE / "features" / "ports.py").read_text()
+        body = source[source.index("    def resumed(holder, reason, idle):"):]
+        body = body[:body.index("    lease = Lease(")]
+        self.assertNotIn("notify(", body)
+        self.assertNotIn("urgent", body)
 
 
 class Guard(unittest.TestCase):
@@ -152,11 +231,50 @@ class Game:
             self.state = "start"
 
 
+class Boss(Game):
+    """A mini-boss of four elements; the first tap does not land."""
+
+    def __init__(self):
+        super().__init__()
+        self.left, self.lost = ["wind", "wind", "water", "earth"], 1
+
+    def shot(self):
+        if self.state == "round":
+            self.state = "boss"
+        if self.state == "boss":
+            return (480, 1040, {"screen": "boss", "scroll": tuple(self.left)})
+        return super().shot()
+
+    def tap(self, move):
+        if self.state == "boss":
+            self.taps.append(move)
+            if self.lost:
+                self.lost -= 1
+            elif move == f"element_{rules.answer(self.left[0])}":
+                self.left.pop(0)
+            if not self.left:
+                self.state = "end"
+            return
+        super().tap(move)
+
+
+class Rage(Game):
+    def shot(self):
+        if self.state == "round" and not getattr(self, "raged", False):
+            return (480, 1040, {"screen": "fever"})
+        return super().shot()
+
+    def burst(self, moves):
+        self.taps.extend(moves)
+        self.raged = True
+
+
 class Playing(unittest.TestCase):
-    def test_a_game_is_started_answered_once_per_round_and_confirmed(self):
-        game = Game()
+    def play(self, game):
+        import random
         fake = NS(screen=lambda s: s[2]["screen"], opponent=lambda s: s[2].get("opponent"),
-                  score=lambda s: s[2].get("score"), START=reader.START, CONFIRM=reader.CONFIRM,
+                  score=lambda s: s[2].get("score"), scroll=lambda s: s[2].get("scroll"),
+                  START=reader.START, CONFIRM=reader.CONFIRM, ELEMENTS=reader.ELEMENTS,
                   button=reader.button, CALIBRATED=True, in_minigame=lambda s: True)
 
         @__import__("contextlib").asynccontextmanager
@@ -166,6 +284,12 @@ class Playing(unittest.TestCase):
         async def tap(shot, screen, move, point, verified=False):
             self.assertIsNone(nav.guard(screen, move, *point, verified=verified), move)
             game.tap(move)
+
+        async def taps(shot, screen, moves, gaps, verified=()):
+            for move, point in moves:
+                self.assertIsNone(nav.guard(screen, move, *point, verified=move in verified), move)
+            self.assertEqual(len(gaps), len(moves) - 1)
+            game.burst([move for move, _ in moves])
 
         async def capture(max_age=0):
             return game.shot()
@@ -178,10 +302,32 @@ class Playing(unittest.TestCase):
 
         ports = NS(t=lambda template, **params: {"template": template, "params": params},
                    english=lambda value: value, log=lambda *a, **k: None, enabled=lambda: True,
-                   capture=capture, analyse=analyse, tap=tap, leased=leased, Busy=Busy,
+                   capture=capture, analyse=analyse, tap=tap, taps=taps, leased=leased, Busy=Busy,
                    clock=NS(monotonic=lambda: game.now, sleep=sleep))
-        part = feature.minigame(ports, fake, rules, lambda: {"mode": "minigame"})
+        part = feature.minigame(ports, fake, rules, lambda: {"mode": "minigame"}, rng=random.Random(3))
         asyncio.run(part["api"]["game"]())
+        return part
+
+    def test_the_mini_boss_one_element_at_a_time_a_lost_tap_made_again(self):
+        game = Boss()
+        self.play(game)
+        boss = game.taps[1:-1]
+        self.assertEqual(game.taps[0], "start")
+        self.assertEqual(game.taps[-1], "confirm")
+        # wind wind water earth: earth earth wind fire, the first one twice
+        # (lost), never faster than the scroll shows.
+        self.assertEqual(boss, ["element_earth", "element_earth", "element_earth", "element_wind", "element_fire"])
+
+    def test_the_rage_taps_in_short_bursts(self):
+        game = Rage()
+        self.play(game)
+        burst = game.taps[1:1 + rules.FEVER_BURST]
+        self.assertTrue(all(move.startswith("element_") for move in burst), game.taps)
+        self.assertEqual(game.taps[1 + rules.FEVER_BURST:], ["element_fire", "element_fire", "element_wind", "confirm"])
+
+    def test_a_game_is_started_answered_once_per_round_and_confirmed(self):
+        game = Game()
+        part = self.play(game)
         self.assertEqual(game.taps, ["start", "element_fire", "element_fire", "element_wind", "confirm"])
         self.assertEqual(part["api"]["state"]()["rounds"], 3)
         self.assertEqual(part["api"]["state"]()["games"], 1, "one Start per game")

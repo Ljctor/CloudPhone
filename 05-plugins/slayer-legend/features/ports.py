@@ -313,6 +313,9 @@ class State:
 # holder that did not come from the user's own press (seconds).
 LEASE_MAX = 15 * 60
 INPUT_PAUSE = 8
+# Holders that take the game back sooner after the user's input (seconds):
+# the mini-game, 0.5 s after (the user, 2026-12-01).
+HOLDER_PAUSE = {"minigame": 0.5}
 # The holder's display name in this task; inherited context alone grants no
 # action authority to spawned tasks (LEASE_OWNER also checks task identity).
 HOLDER = contextvars.ContextVar("slayer_legend_lease_holder", default=None)
@@ -399,14 +402,14 @@ class Lease:
         last = self.last_input()
         return last is not None and last["monotonic"] > mark
 
-    def recent(self):
-        """An input in the last INPUT_PAUSE seconds, wherever it went."""
-        return self.input_since(self.clock.monotonic() - INPUT_PAUSE)
+    def recent(self, seconds=INPUT_PAUSE):
+        """An input in the last seconds (INPUT_PAUSE), wherever it went."""
+        return self.input_since(self.clock.monotonic() - seconds)
 
-    def playing(self):
+    def playing(self, seconds=INPUT_PAUSE):
         """The user plays: a recent input, and the game not seen away at
         the last look (the callers look first: leased, user_input)."""
-        return self.recent() and self.front is not False
+        return self.recent(seconds) and self.front is not False
 
     def pause_left(self):
         """Seconds before the user-input pause ends (0: none)."""
@@ -424,7 +427,7 @@ class Lease:
         held = self.current()
         if held and (held["holder"] != holder or held.get("owner") is not owner):
             return texts.t(HELD, holder=held["holder"])
-        if not user and pause and self.playing():
+        if not user and pause and self.playing(HOLDER_PAUSE.get(holder, INPUT_PAUSE)):
             return texts.t(PLAYING)
         now = self.clock.wall()
         self.held = {"holder": holder, "reason": reason, "since": held["since"] if held else now,
@@ -488,15 +491,11 @@ def build(context, nav):
     last_input = getattr(context, "last_input", None) or (lambda: None)
     power = {"on": True}
     def resumed(holder, reason, idle):
-        """A critical phone alert: Cloud Phone takes the game back after the
-        user played (the time keeps two take-backs from being deduplicated)."""
-        text = (f"Cloud Phone reprend la main à {time.strftime('%H:%M')} "
-                f"({reason}, {int(idle // 60)} min {int(idle % 60)} s après ta dernière action)")
-        log("warning", text)
-        try:
-            spawn(notify(text, priority="urgent"))
-        except RuntimeError:
-            pass
+        """Cloud Phone takes the game back after the user played: a log
+        line only, no phone alert (the user, 2026-12-01: « pas besoin de
+        faire une notif quand tu reprends la main »)."""
+        log("normal", f"Cloud Phone takes the game back ({reason}, "
+                      f"{int(idle // 60)} min {int(idle % 60)} s after the user's last input)")
 
     lease = Lease(clock, last_input, lambda: power["on"], log, resumed=resumed)
     viewers = getattr(context, "viewers", None) or (lambda: None)
@@ -542,17 +541,22 @@ def build(context, nav):
         await adb("shell", "input", "tap", str(round(point[0] * width)), str(round(point[1] * height)))
 
     async def taps(shot, screen, moves, gap, verified=()):
-        """moves: [(move, point)], tapped gap seconds apart in one adb call;
-        verified: the moves whose precondition the caller checked."""
+        """moves: [(move, point)], tapped gap seconds apart in one adb call
+        (gap: one number, or one per pause between two taps); verified:
+        the moves whose precondition the caller checked."""
         check_lease()
         for move, point in moves:
             allowed(screen, move, point, verified=move in verified)
         for move, _ in moves:
             observed_action(screen, move)
         width, height, _ = shot
-        script = f"; sleep {gap}; ".join(f"input tap {round(point[0] * width)} {round(point[1] * height)}"
-                                         for _, point in moves)
-        await adb("shell", script, timeout=gap * len(moves) + 10)
+        gaps = list(gap) if isinstance(gap, (list, tuple)) else [gap] * max(0, len(moves) - 1)
+        script = ""
+        for index, (_, point) in enumerate(moves):
+            if index:
+                script += f"; sleep {gaps[index - 1]:.3f}; "
+            script += f"input tap {round(point[0] * width)} {round(point[1] * height)}"
+        await adb("shell", script, timeout=sum(gaps) + 10)
 
     async def hold(shot, screen, move, point, milliseconds):
         check_lease()

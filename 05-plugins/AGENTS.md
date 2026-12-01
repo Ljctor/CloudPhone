@@ -54,12 +54,15 @@ Rules:
 - Mode **Mini-jeu** (`minigame`, never a default): plays « Single-Log Bridge
   Battle » (Adventure → Guild → Mini Game, the die) in a loop: Start (free),
   one answer per round (the element that beats the opponent's, the game's
-  cycle fire → earth → wind → water → fire), Confirm, again; holder
+  cycle fire → earth → wind → water → fire), the mini-boss's scroll of four
+  one at a time, the rage in short bursts (any button wins), Confirm,
+  again; taps a little off centre after a short random pause; holder
   `minigame`, every tap guarded; Obtain and the ranking stay forbidden
   (`features/minigame.py`, `minigame.py`, real captures of 2026-11-30).
 - When the plugin takes the game back after the user played (its first
-  lease after a user input), it sends one critical phone alert (ntfy
-  priority urgent), « Cloud Phone reprend la main ».
+  lease after a user input), it logs it; no phone alert (the user,
+  2026-12-01). The mini-game takes it back 0.5 s after the user's last
+  input (`ports.HOLDER_PAUSE`), the other holders after 8 s.
 - What Slayer Legend's plugin taps by itself: this list is exhaustive.
   Every move goes through the navigation guard (`navigation.json`) under
   the shared lease, on a fresh capture showing that screen; anything else

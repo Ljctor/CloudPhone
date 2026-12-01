@@ -99,9 +99,11 @@ python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_engra
 # Includes: one blind preview move to the target anchor when the preview
 # position is ambiguous (never two), and notched gold list borders.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_engraving_recovery.py -q
-# Mini-jeu: the element that beats the one shown; no gesture uncalibrated.
+# Mini-jeu: the element that beats the one shown, the mini-boss's scroll and
+# the rage on real captures, jittered taps, back 0.5 s after the user.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_minigame.py -q
-# One critical alert when the plugin takes the game back after the user.
+# Taking the game back after the user: one callback, no phone alert; the
+# mini-game 0.5 s after the user's input (test_minigame Resume).
 python3 "$(dirname "$0")/../slayer-legend/test_mode_rules.py" Pause
 # A mode change without an end time runs 15 minutes (the user, 2026-11-28).
 grep -q "^const TIMED_MINUTES = 15;" "$(dirname "$0")/../slayer-legend/page_mode.js"
