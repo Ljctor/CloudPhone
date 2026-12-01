@@ -702,6 +702,13 @@ layers on item visuals, never baked into their base sprites or menu symbols.
   back 0.5 s after the user, no notification on take-back, jittered taps.
 - [ ] Faster rounds: the best manual score is 6,400; each answer waits for a
   fresh capture (about 0.15 s) plus the tap.
+- [ ] Twice as fast (the user, 2026-12-01). Measured: a game ended at 10,040
+  (Battle Completed) after the 3 hearts went during and right after a
+  mini-boss; between two answers about 1.3 s, of which ~0.9 s the same
+  opponent still shows; a capture costs ~0.5 s by adb screencap. Next, live
+  only when the user is not playing: read GET /minigame `recent` around a
+  heart lost, then answer the next opponents from `queue()` without waiting
+  for each capture.
 - [ ] A score that stops changing while rounds go on would be held as one
   round for 1 s.
 
