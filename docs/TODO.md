@@ -706,6 +706,12 @@ layers on item visuals, never baked into their base sprites or menu symbols.
   with the 3 hearts kept, combo 914, 6 min 16 s. The same-colour burst lost
   hearts (1,050 points) and is off. The game relaunches itself when closed
   and leaves the Soul Weapon parking first.
+- [x] 2026-12-01 (da1fa6b): no heart lost in a whole game: 145,310, Time
+  Over, combo 1,321, 415 answers in 448 s, 53 same-colour bursts. Before it
+  (2864d4d): 169,960 (BEST) with 3 hearts lost, each traced on its kept
+  screens (failures/minigame_lost_*): boss taps 70-120 ms apart hit the slot
+  still being hit (now 300-400 ms); one opponent answered twice 1.1 s apart
+  (the round is now the score and the opponents on the log).
 - [ ] 500,000 (the user, 2026-12-01): about 5 times as many points in the
   same time. Hearts no longer limit it; the time does.
 - [ ] Twice as fast (the user, 2026-12-01). Measured: a game ended at 10,040
