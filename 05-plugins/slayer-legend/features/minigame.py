@@ -126,11 +126,14 @@ def minigame(ports, reader, rules, mode_state, screens=None, rng=None, launch=No
                 since = (last[0], ports.clock.monotonic() - last[1], *last[2:]) if last else None
                 move = rules.step(seen, opponent, score, since)
                 now = ports.clock.monotonic()
-                owed = rules.owed_left(status.get("owed"), now) if seen in ("round", "countdown") else None
-                if owed and seen == "countdown" and status.get("front"):
-                    # One answered opponent gone from the front of the log.
-                    owed = (owed[0] - 1, owed[1]) if owed[0] > 1 else None
-                status["owed"], status["front"] = owed, seen == "round"
+                owed = status.get("owed") if seen in ("round", "countdown") else None
+                if owed and seen == "round":
+                    points = await ports.analyse(reader.score_value, shot) \
+                        if hasattr(reader, "score_value") else None
+                    owed = rules.owed_left(owed, now, score[1], points)
+                elif owed:
+                    owed = rules.owed_left(owed, now)
+                status["owed"] = owed
                 if owed and move[0] == "tap" and move[1].startswith("element_"):
                     move = ("wait",)  # this one was answered in the burst
                 if seen == "round" and rules.SPRINT and status.get("sprint_t") is None \
@@ -236,8 +239,12 @@ def minigame(ports, reader, rules, mode_state, screens=None, rng=None, launch=No
                     else:
                         await ports.tap(shot, "minigame", name, rules.jitter(point, rng), verified=True)
                     if name.startswith("element_") and seen == "round":
-                        # Each answered opponent leaves the front in turn.
-                        status["owed"], status["front"] = (run, ports.clock.monotonic()), True
+                        # These opponents stand until hit: none answered
+                        # again (rules.owed_left).
+                        base = await ports.analyse(reader.score_value, shot) \
+                            if hasattr(reader, "score_value") else None
+                        answered = tuple(score[1][:run]) if score[1] and len(score[1]) >= run else (opponent,) * run
+                        status["owed"] = (run, ports.clock.monotonic(), answered, base)
                     if name.startswith("element_"):
                         status["rounds"] += run
                         tally["answers"] += run

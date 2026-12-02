@@ -189,9 +189,15 @@ class Rules(unittest.TestCase):
         self.assertTrue(all(0.1 <= g <= 0.142 for g in gaps))
         self.assertGreaterEqual(rules.FEVER_FAST_GAP[0], 0.1)
 
-    def test_a_burst_owes_its_opponents_until_they_leave(self):
-        self.assertEqual(rules.owed_left((3, 10.0), 12.0), (3, 10.0))
-        self.assertIsNone(rules.owed_left((3, 10.0), 10.0 + 3 * rules.OWED_EACH + rules.OWED_SPARE + 0.1))
+    def test_a_burst_owes_its_opponents_until_a_new_one_is_in_front(self):
+        owed = (3, 10.0, ("wind", "earth", "wind"), 5000)
+        self.assertEqual(rules.owed_left(owed, 10.5, ("wind", "earth", "wind"), 5000), owed, "not hit yet")
+        self.assertEqual(rules.owed_left(owed, 10.6, ("earth", "wind"), 5110), owed, "one hit")
+        self.assertEqual(rules.owed_left(owed, 10.7, ("wind",), 5220), owed, "two hits, the last alone")
+        # Live 2026-12-02: 0.74 s after a burst on wind earth wind, fire in front.
+        self.assertIsNone(rules.owed_left(owed, 10.74, ("fire", "water"), 5220), "a new one")
+        self.assertIsNone(rules.owed_left(owed, 10.8, ("wind", "earth"), 5000 + 3 * rules.OWED_POINTS))
+        self.assertIsNone(rules.owed_left(owed, 10.0 + 3 * rules.OWED_EACH + rules.OWED_SPARE + 0.1, ()))
         self.assertIsNone(rules.owed_left(None, 1.0))
 
     def test_same_colour_in_a_row(self):

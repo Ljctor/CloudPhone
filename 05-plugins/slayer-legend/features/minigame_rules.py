@@ -141,12 +141,14 @@ def same_run(queue, opponent):
 # most SAME_ROUND: never one opponent answered twice.
 QUEUE_MOST = 3
 QUEUE_GAP = TAP_DELAY
-# After a burst of k, the k opponents it answered leave one by one: each
-# one gone shows the log's front empty (a "countdown" look) before the
-# next steps up. No answer until k have gone, or for at most this long
-# per answer plus OWED_SPARE (an ejection missed between two looks).
-OWED_EACH = 1.5
-OWED_SPARE = 1.0
+# After a burst, the opponents it answered stand until hit. A new one is
+# in front once the log no longer reads as what is left of the burst's
+# queue (live 2026-12-02: ~0.7 s after a burst of three; waiting for the
+# log to empty missed it and cost ~3 s a burst), or the score has grown by
+# OWED_POINTS a hit (~110 measured), or after OWED_EACH a hit + OWED_SPARE.
+OWED_EACH = 0.6
+OWED_SPARE = 0.6
+OWED_POINTS = 80
 # The test the user asked for (2026-12-02: « calculer plutôt ton meilleur
 # temps pour atteindre 20000 », « tu peux reset avec la flèche rouge »):
 # at SPRINT points the game is ended by its red arrow and the time kept
@@ -172,10 +174,30 @@ def reaction(rng, age):
     return max(0.0, delay(rng) - max(0.0, age))
 
 
-def owed_left(owed, now):
-    """owed: (answers still standing, monotonic time of the burst) or None;
-    None once they may all have gone (OWED_EACH each, OWED_SPARE more)."""
-    if not owed or owed[0] <= 0 or now - owed[1] > owed[0] * OWED_EACH + OWED_SPARE:
+def leftover(queue, answered):
+    """queue (read now) can still be the burst's own opponents: what is
+    left of answered after some hits, the unread ones behind them."""
+    if not queue:
+        return True
+    for hits in range(len(answered)):
+        rest = answered[hits:]
+        n = min(len(rest), len(queue))
+        if tuple(queue[:n]) == tuple(rest[:n]):
+            return True
+    return False
+
+
+def owed_left(owed, now, queue=None, points=None):
+    """owed: (answers, monotonic time of the burst, the queue answered, the
+    score then) or None; None once a new opponent is in front."""
+    if not owed:
+        return None
+    count, at, answered, base = owed
+    if now - at > count * OWED_EACH + OWED_SPARE:
+        return None
+    if queue is not None and answered and not leftover(queue, answered):
+        return None
+    if points is not None and base is not None and points >= base + count * OWED_POINTS:
         return None
     return owed
 
