@@ -722,6 +722,16 @@ layers on item visuals, never baked into their base sprites or menu symbols.
   give ~2,000 (about one opponent a second: after a right answer the
   opponent stays ~0.9 s, then the buttons go dark ~0.3 s). 500,000 needs
   ~4,500 hits, about 10 a second over the whole game.
+- [x] 2026-12-02, the time bar (y 684, red up to x ~400) measured each
+  second over a whole game (159,830, no heart lost, 498 s): full for the
+  first ~2.5 min, frozen during the rage, then empties in ~5.5 min with
+  small refills (~15 px; cause not yet tied to the boss, the combo or the
+  pace). Our reads take 0.07-0.15 s; the ~0.85 s per opponent is the
+  game's own animation (~0.5 s) and dark buttons (~0.3 s). Lost-heart
+  screens show a tap during that animation still counts: why the
+  mixed-colour burst lost hearts. A user said a player made 430,000.
+- [ ] Next: tie the bar's refills to their cause (log the bar next to
+  `recent`), then play to last longer rather than tap faster.
 - [ ] 500,000 (the user, 2026-12-01): about 5 times as many points in the
   same time. Hearts no longer limit it; the time does.
 - [ ] Twice as fast (the user, 2026-12-01). Measured: a game ended at 10,040
