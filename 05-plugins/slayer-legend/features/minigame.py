@@ -138,12 +138,18 @@ def minigame(ports, reader, rules, mode_state, screens=None, rng=None, launch=No
                 if seen != "boss":
                     status["boss"] = status["boss_read"] = None
                 if move[0] == "fever":
-                    # The rage: any button wins, a short burst at random.
-                    picks = [rng.choice(reader.ELEMENTS) for _ in range(rules.FEVER_BURST)]
-                    await ports.clock.sleep(rules.delay(rng))
+                    # The rage: any button wins; as many taps as its gauge
+                    # leaves time for (rules.fever_burst), at random.
+                    rows = await ports.analyse(reader.fever_rows, shot) if hasattr(reader, "fever_rows") else None
+                    count = rules.fever_burst(rows) if rows else rules.FEVER_BURST
+                    if count == 0:
+                        await ports.clock.sleep(rules.ROUND_LOOK)
+                        continue
+                    picks = [rng.choice(reader.ELEMENTS) for _ in range(count)]
                     await ports.taps(shot, "minigame",
                                      [(f"element_{e}", rules.jitter(reader.button(e), rng)) for e in picks],
-                                     [rules.delay(rng, rules.FEVER_GAP) for _ in picks[1:]],
+                                     [rules.delay(rng, rules.FEVER_FAST_GAP if rows else rules.FEVER_GAP)
+                                      for _ in picks[1:]],
                                      verified={f"element_{e}" for e in picks})
                     status["rounds"] += len(picks)
                     status["last"] = None

@@ -130,6 +130,23 @@ def queue(shot):
 HEARTS = tuple((x / 480, 262 / 1040) for x in (36, 80, 124))
 
 
+# The rage gauge, left of the log (real captures of 2026-12-02): yellow
+# while the rage lasts, its top going down from row 480 to about 556 at
+# 480x1040, when the rage ends (8 s). Sampled every 2 px at x 42.
+GAUGE_X, GAUGE_ROWS = 42 / 480, tuple(y / 1040 for y in range(480, 620, 2))
+
+
+def fever_rows(shot):
+    """How many rows of the gauge are rage-yellow (0 outside the rage)."""
+    width, height, pixels = shot
+    x = round(GAUGE_X * width)
+    count = 0
+    for y in GAUGE_ROWS:
+        i = (round(y * height) * width + x) * 3
+        count += pixels[i] > 200 and pixels[i + 1] > 180 and pixels[i + 2] < 90
+    return count
+
+
 def hearts(shot):
     """How many hearts are left (0 to 3)."""
     width, height, pixels = shot

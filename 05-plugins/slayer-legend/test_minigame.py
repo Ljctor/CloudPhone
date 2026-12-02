@@ -76,6 +76,28 @@ class BossAndRage(unittest.TestCase):
         self.assertEqual(reader.scroll(screen(title, "minigame_boss_flash_480")), ("water", "water", "earth"))
         self.assertIsNone(reader.scroll(screen(title, "minigame_queue_480", "minigame_buttons_480")))
 
+    def test_the_rage_bursts_fit_in_the_time_left(self):
+        # Live 2026-12-02: 66 rows at the start, 4.4 a second, ends near 31.
+        self.assertEqual(rules.fever_burst(66), rules.FEVER_MOST)
+        self.assertEqual(rules.fever_burst(rules.FEVER_END), 0)
+        self.assertEqual(rules.fever_burst(30), 0)
+        near = rules.fever_burst(rules.FEVER_END + 4)
+        per_tap = rules.TAP_COST + sum(rules.FEVER_FAST_GAP) / 2
+        self.assertLessEqual(near * per_tap, 4 / rules.FEVER_RATE - rules.FEVER_MARGIN + per_tap)
+
+    def test_the_rage_gauge(self):
+        shot = screen("minigame_title_480")
+        width, height, pixels = shot
+        pixels = bytearray(pixels)
+        for y in reader.GAUGE_ROWS[10:]:
+            i = (round(y * height) * width + round(reader.GAUGE_X * width)) * 3
+            pixels[i:i + 3] = bytes((255, 209, 31))
+        self.assertEqual(reader.fever_rows((width, height, bytes(pixels))), len(reader.GAUGE_ROWS) - 10)
+        for y in reader.GAUGE_ROWS:
+            i = (round(y * height) * width + round(reader.GAUGE_X * width)) * 3
+            pixels[i:i + 3] = bytes((255, 140, 26))  # filling, not the rage
+        self.assertEqual(reader.fever_rows((width, height, bytes(pixels))), 0)
+
     def test_the_rage_is_four_same_buttons(self):
         for name in ("minigame_fever_earth_480", "minigame_fever_water_480", "minigame_fever_wind_480"):
             self.assertTrue(reader.fever(screen(name)), name)

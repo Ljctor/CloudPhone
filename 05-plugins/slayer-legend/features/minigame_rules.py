@@ -23,6 +23,29 @@ TAP_DELAY = (0.02, 0.09)
 # would answer the next opponent).
 FEVER_BURST = 2
 FEVER_GAP = (0.06, 0.12)
+# Toward 500,000 (the user, 2026-12-02: « tu peux adapter les timings »).
+# Measured live: points come per hit (~110 each); the rage lasts ~8 s every
+# ~25 s and every tap in it is a hit, so its bursts are as long as the rage
+# has time left. Its gauge (minigame.fever_rows) has 66 yellow rows at the
+# start, loses 4.4 a second and the rage ends near 31: no tap is planned
+# after FEVER_END rows, with FEVER_MARGIN seconds to spare (a tap after the
+# rage would answer a normal opponent at random).
+FEVER_END = 33
+FEVER_RATE = 4.4
+FEVER_MARGIN = 0.7  # the capture itself is ~0.5 s old when read
+FEVER_MOST = 14
+FEVER_FAST_GAP = (0.025, 0.055)
+# Seconds one « input tap » takes on the phone (measured 46-73 ms).
+TAP_COST = 0.065
+
+
+def fever_burst(rows):
+    """How many taps the rage still has time for (0: let it end)."""
+    left = (rows - FEVER_END) / FEVER_RATE - FEVER_MARGIN
+    if left <= 0:
+        return 0
+    per_tap = TAP_COST + sum(FEVER_FAST_GAP) / 2
+    return max(1, min(FEVER_MOST, int(left / per_tap)))
 # The mini-boss's scroll: its elements answered in one burst (the user,
 # 2026-11-30: « 4 touches à la suite »), these seconds apart. One at a time
 # was too slow (real captures of 2026-12-01: ~1 s per element, the boss
