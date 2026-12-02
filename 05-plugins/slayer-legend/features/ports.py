@@ -680,10 +680,11 @@ def build(context, nav):
         finally:
             invalidate_capture()
 
-    async def stop_game():
-        """The user's exception (2026-11-21): the stuck-farming fallback
-        alone stops the game (am force-stop) before its relaunch. Only
-        under the lease; True when Android took it."""
+    async def stop_game(why="stuck-farming fallback"):
+        """The user's exceptions: the stuck-farming fallback (2026-11-21)
+        and a launch stuck 5 min (2026-12-02) stop the game (am force-stop)
+        before its relaunch. Only under the lease; True when Android took
+        it."""
         check_lease()
         invalidate_capture()
         try:
@@ -691,7 +692,7 @@ def build(context, nav):
             return code == 0
         finally:
             invalidate_capture()
-            relaunched("stopped by the stuck-farming fallback")
+            relaunched(f"stopped by the {why}")
 
     async def dialog():
         code, out = await adb("shell", "dumpsys", "window")

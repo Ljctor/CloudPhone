@@ -17,6 +17,10 @@ seen.
 
 # The whole launch gives up after this long (seconds).
 DEADLINE = 180
+# A game still short of the battle screen this long after the launch began
+# (its process alive) is stopped and opened again, once per launch (the
+# user, 2026-12-02: 5 min; a launch froze on LOADING 99 % for 20 min).
+STUCK_RESTART = 300
 # Seconds between two looks at the screen.
 LOOK_EVERY = 3
 # After Confirm, the save loads for a while before the next look.

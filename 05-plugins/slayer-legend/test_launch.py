@@ -145,6 +145,12 @@ class Ports:
         self.starts += 1
         return True
 
+    async def stop_game(self, why=""):
+        self.stops = getattr(self, "stops", 0) + 1
+        if getattr(self, "after_stop", None) is not None:
+            self.looks = list(self.after_stop)
+        return True
+
     async def running(self):
         return self.process(self) if callable(self.process) else self.process
 
@@ -196,9 +202,11 @@ class Ports:
     exception = staticmethod(ports_module.exception_log(log))
 
 
-def launched(looks, *, process=True, inspect=None):
-    """(taps, alerts, the launch's last state) for screens seen look by look."""
+def launched(looks, *, process=True, inspect=None, after_stop=None):
+    """(taps, alerts, the launch's last state) for screens seen look by look
+    (after_stop: the looks once the game is force-stopped)."""
     fake = Ports(looks, process)
+    fake.after_stop = after_stop
     fake_screens = types.SimpleNamespace(**{name: getattr(screens, name) for name in dir(screens)
                                             if name.isupper()})
     fake_screens.classify = lambda shot: shot[2]
@@ -244,19 +252,45 @@ class SignInLaunch(unittest.TestCase):
         self.assertEqual(seen[0].starts, 1)
         self.assertLessEqual(seen[0].now, rules.DEADLINE)
 
-    def test_unknown_popup_with_live_process_never_reopens(self):
+    def test_unknown_popup_with_live_process_stopped_once_then_blocked(self):
+        # Never tapped; stopped and opened again once after STUCK_RESTART
+        # (the user, 2026-12-02), then blocked if it stays.
         seen = []
-        _, _, state = launched(["other"] * 100, process=True, inspect=seen.append)
-        self.assertEqual(state["state"], "blocked")
-        self.assertEqual(seen[0].starts, 1)
+        taps, _, state = launched(["other"] * 1000, process=True, inspect=seen.append)
+        self.assertEqual((taps, state["state"]), ([], "blocked"))
+        self.assertEqual((seen[0].starts, seen[0].stops), (2, 1))
+
     def test_real_loading_state_can_last_over_a_minute_then_reach_battle(self):
         taps, alerts, state = launched(["save"] + ["loading"] * 25 + ["battle"])
         self.assertEqual(taps, [("save_notice", "confirm")])
         self.assertEqual((alerts, state["state"]), ([], "done"))
 
     def test_loading_wait_is_bounded_by_launch_deadline(self):
-        taps, alerts, state = launched(["loading"] * 100)
+        seen = []
+        taps, alerts, state = launched(["loading"] * 1000, inspect=seen.append)
         self.assertEqual((taps, alerts, state["state"]), ([], [], "blocked"))
+        self.assertEqual((seen[0].stops, seen[0].starts), (1, 2), "stopped and opened again once")
+
+    def test_a_launch_stuck_five_minutes_is_force_stopped_once_then_reaches_battle(self):
+        # 2026-12-02: frozen on LOADING 99 % for 20 min; the user: kill it
+        # after 5 min, the plugin may do it too.
+        seen = []
+        _, _, state = launched(["loading"] * 1000, after_stop=["loading"] * 5 + ["battle"],
+                               inspect=seen.append)
+        self.assertEqual(state["state"], "done")
+        self.assertEqual((seen[0].stops, seen[0].starts), (1, 2))
+        self.assertGreaterEqual(seen[0].now, rules.STUCK_RESTART)
+        self.assertEqual(rules.STUCK_RESTART, 300)
+
+    def test_an_unknown_screen_waits_for_the_stop_instead_of_blocking(self):
+        seen = []
+        _, _, state = launched(["other"] * 1000, after_stop=["battle"], inspect=seen.append)
+        self.assertEqual((state["state"], seen[0].stops), ("done", 1))
+
+    def test_a_quick_launch_is_never_stopped(self):
+        seen = []
+        launched(["loading"] * 20 + ["battle"], inspect=seen.append)
+        self.assertEqual(getattr(seen[0], "stops", 0), 0)
 
     def test_google_then_the_one_account_then_confirm_then_battle(self):
         taps, alerts, state = launched(["sign_in", "chooser:1", "other", "save", "battle"])

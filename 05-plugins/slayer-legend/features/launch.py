@@ -1,6 +1,10 @@
 """Starts the game and brings it to the battle screen, on the user's press
-or serially before farming setup or as the watchdog's relaunch. It never
-kills the game: Android brings a running one to the front.
+or serially before farming setup or as the watchdog's relaunch. Android
+brings a running game to the front. A game still short of the battle screen
+STUCK_RESTART after the launch began (2026-12-02: frozen on LOADING 99 %)
+is stopped (am force-stop) and opened again, once per launch (the user,
+2026-12-02: « tu peux tuer le jeu au bout de 5 min même si c'est bloqué
+(même le plugin peut) »).
 
 GET  /launch   {state, message_t} of the last launch (message_t: a status text)
 POST /launch   starts one (409 while one runs)
@@ -40,7 +44,11 @@ def launch(ports, screens, rules):
 
     async def steps():
         report("starting", t("Ouverture du jeu"))
-        deadline = ports.clock.monotonic() + rules.DEADLINE
+        began = ports.clock.monotonic()
+        # The first try may last until STUCK_RESTART (then its stop and
+        # one more try of the usual DEADLINE).
+        deadline = began + rules.STUCK_RESTART + rules.DEADLINE
+        restarted = False
         if not await ports.start_game():
             report("failed", t("Android ne répond pas"))
             return
@@ -57,6 +65,8 @@ def launch(ports, screens, rules):
                 missing = missing + 1 if running is False else 0
                 if running is None:
                     report("loading", t("Lancement non vérifié : état du processus du jeu inconnu"))
+                    if ports.clock.monotonic() - began >= rules.DEADLINE:
+                        break  # never stopped on an unknown process state
                     continue
                 if missing >= PROCESS_LOST_LOOKS:
                     if reopens >= PROCESS_RETRIES:
@@ -76,6 +86,20 @@ def launch(ports, screens, rules):
                 if running is False:
                     # A first absent reading is not enough to reopen or tap.
                     continue
+            if not restarted and running and ports.clock.monotonic() - began >= rules.STUCK_RESTART:
+                restarted = True
+                report("starting", t("Jeu bloqué {minutes} min sans écran de combat : arrêt forcé et réouverture",
+                                     minutes=rules.STUCK_RESTART // 60))
+                if not await ports.stop_game("stuck launch"):
+                    report("failed", t("Android ne répond pas"))
+                    return
+                await ports.clock.sleep(rules.AFTER_CRASH)
+                if not await ports.start_game():
+                    report("failed", t("Android ne répond pas"))
+                    return
+                started, missing, memory = ports.clock.monotonic(), 0, rules.fresh()
+                deadline = started + rules.DEADLINE
+                continue
             shot = await ports.capture()
             if not shot:
                 continue
@@ -139,6 +163,10 @@ def launch(ports, screens, rules):
                                         count=chooser["count"]))
                     await ports.notify(f"Google sign-in failed: the chooser listed {chooser['count']} accounts")
                 return
+            elif move == "blocked_other" and not restarted and running:
+                # Never tapped; the game stopped and opened again once it
+                # has stayed STUCK_RESTART short of the battle screen.
+                continue
             elif move == "blocked_other":
                 # Never tapped: a known screen by its name, another by its text, as read.
                 known = await ports.analyse(screens.known_name, shot)
@@ -149,7 +177,8 @@ def launch(ports, screens, rules):
                 report("blocked", t("Lancement arrêté : écran inconnu {screen}", screen=name))
                 return
         report("blocked", t("Lancement non vérifié : état du processus du jeu inconnu") if running is None
-               else t("Le jeu n’a pas atteint l’écran de combat en 3 minutes"))
+               else t("Le jeu n’a pas atteint l’écran de combat en {minutes} minutes",
+                      minutes=rules.DEADLINE // 60))
 
     async def run(holder="launch", user=True, guard=None):
         """The launch under the shared lease: holder "launch" on the user's
@@ -158,7 +187,7 @@ def launch(ports, screens, rules):
         try:
             if guard:
                 guard()
-            async with ports.leased(holder, "Game launch", rules.DEADLINE + 60, user=user):
+            async with ports.leased(holder, "Game launch", rules.STUCK_RESTART + rules.DEADLINE + 60, user=user):
                 if guard:
                     guard()
                 await steps()

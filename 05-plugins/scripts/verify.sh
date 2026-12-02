@@ -73,7 +73,8 @@ python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_menu_
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_weapon_card.py -q
 # A failed Soul Weapon list reading keeps its screen (private PNG, hourly).
 python3 "$(dirname "$0")/../slayer-legend/test_soul_weapon.py" FailureScreen
-# Silent process loss, bounded reopen attempts, and the original launch deadline.
+# Silent process loss, bounded reopen attempts, the launch deadline, and a
+# launch stuck 5 min (e.g. LOADING 99 %) force-stopped and opened again once.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_launch.py -q
 # Farming entry joins/resumes launch before its farm lease, including focused startup
 # after loadout cancellation and a retry that encounters Sign In.
