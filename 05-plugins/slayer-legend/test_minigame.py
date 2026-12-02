@@ -168,8 +168,9 @@ class Rules(unittest.TestCase):
     def test_three_by_three_unless_one_is_hidden(self):
         # The user, 2026-12-02: three by three, never with a « ? » among them.
         self.assertEqual(rules.burst_moves(("earth", "wind", "water"), "earth"), ["fire", "earth", "wind"])
-        self.assertEqual(rules.burst_moves(("earth", "wind"), "earth"), ["fire"], "the third a « ? »")
-        self.assertEqual(rules.burst_moves(("earth", "earth"), "earth"), ["fire", "fire"], "same colour still")
+        self.assertEqual(rules.burst_moves(("earth", "wind"), "earth"), ["fire", "earth"],
+                         "the third a « ? »: the two read ones, never the hidden one")
+        self.assertEqual(rules.burst_moves(("earth",), "earth"), ["fire"], "the second a « ? »")
         self.assertEqual(rules.burst_moves((), "earth"), ["fire"])
         self.assertEqual(rules.burst_moves(("wind", "earth", "fire"), "earth"), ["fire"], "the queue misread")
 
@@ -183,7 +184,8 @@ class Rules(unittest.TestCase):
         self.assertTrue(all(rules.reaction(rng, 0.03) <= 0.112 for _ in range(100)), "counted from the capture")
         self.assertEqual(rules.reaction(rng, 0.5), 0.0, "an old capture: no more wait")
         gaps = rules.burst_gaps(["fire", "fire", "earth"], rng)
-        self.assertTrue(all(0.1 <= g <= 0.142 for g in gaps))
+        # Start to start: the sleep plus the quickest tap is never under 100 ms.
+        self.assertTrue(all(0.1 <= g + rules.TAP_MIN_COST <= 0.142 for g in gaps))
         self.assertGreaterEqual(rules.FEVER_GAP[0], 0.1)
 
     def test_a_burst_owes_its_opponents_until_a_new_one_is_in_front(self):

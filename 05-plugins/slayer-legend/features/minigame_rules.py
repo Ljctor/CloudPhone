@@ -141,15 +141,22 @@ SPRINT = None
 
 
 def burst_moves(queue, opponent):
-    """The elements to tap now for the opponent in front: the three on the
-    log when all three are read and the first is it, else its colour for
-    each same-colour one in a row (same_run)."""
-    if queue and len(queue) >= QUEUE_MOST and queue[0] == opponent:
-        moves = [answer(element) for element in queue[:QUEUE_MOST]]
-        if all(moves):
+    """The elements to tap now for the opponent in front: every opponent
+    on the log read from the front, up to QUEUE_MOST, stopping before the
+    first hidden one (« ? »: queue() stops there) — 2026-12-02, live: with
+    a « ? » third, one answer at a time took ~0.6 s each; the two read ones
+    now go in one burst. The front must be opponent (the queue agrees)."""
+    if queue and queue[0] == opponent:
+        moves = []
+        for element in queue[:QUEUE_MOST]:
+            beat = answer(element)
+            if not beat:
+                break
+            moves.append(beat)
+        if moves:
             return moves
     element = answer(opponent)
-    return [element] * same_run(queue, opponent) if element else []
+    return [element] if element else []
 
 
 def reaction(rng, age):
@@ -186,10 +193,17 @@ def owed_left(owed, now, queue=None, points=None):
     return owed
 
 
+# The shortest « input tap » measured (seconds): a burst's pause is counted
+# from one tap's start to the next (2026-12-02, the user: « enchaîner les
+# frappes asap »), so the pause after a tap is the gap less this, and two
+# taps never start under REACTION apart.
+TAP_MIN_COST = 0.045
+
+
 def burst_gaps(moves, rng):
-    """The pauses between a burst's taps: the same button SAME_GAP apart,
-    another one QUEUE_GAP apart (the finger moves)."""
-    return [delay(rng, SAME_GAP if a == b else QUEUE_GAP) for a, b in zip(moves, moves[1:])]
+    """The sleeps between a burst's taps: 100-142 ms start to start."""
+    return [max(0.0, delay(rng, SAME_GAP if a == b else QUEUE_GAP) - TAP_MIN_COST)
+            for a, b in zip(moves, moves[1:])]
 
 
 def boss_answer(left):
