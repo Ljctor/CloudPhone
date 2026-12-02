@@ -739,10 +739,31 @@ layers on item visuals, never baked into their base sprites or menu symbols.
   rounds and the ejection of the opponents hit. The rage's length is the
   game's; its points came out the same at 25-55 ms and 100-142 ms gaps.
   The launch force-stop after 5 min worked live at 22:15.
-- [ ] Next: tie the bar's refills to their cause (log the bar next to
-  `recent`), then play to last longer rather than tap faster.
-- [ ] 500,000 (the user, 2026-12-01): about 5 times as many points in the
-  same time. Hearts no longer limit it; the time does.
+- [x] The time bar (the user, 2026-12-02): only a right answer refills
+  it and it falls faster and faster; past ~2.5 min we were too slow.
+- [x] 2026-12-02 (0b18ab9), the rage played to its end: the end guessed
+  from its gauge stopped the taps 4-5 s early (« ça arrête de frapper d'un
+  coup »). Now bursts of 3 at a person's pace while the screen shows it;
+  live: 6 rages of 7-8 s played whole, no heart lost.
+- [x] 2026-12-02 (99ad9ff), every read opponent in one burst (up to three,
+  never past a « ? »), 100-142 ms start to start. Live over 2 min: 40
+  bursts of 2-3 in ~48 decisions, ~1.8 opponents a second outside the
+  rage, no heart lost. Whole game (SPRINT None, 09d4a38): 130,020, Time
+  Over after 387 s, max combo 1,182, 0 heart lost (best so far 169,960 at
+  2864d4d; that game lasted longer).
+- [x] 2026-12-02 (23e40b8), a launch stuck 5 min short of the battle
+  screen (LOADING 99 % for 20 min) is force-stopped and opened again, once
+  per launch (the user: « même le plugin peut »). Worked live at 22:15.
+- [x] 2026-12-02, an « Allow USB debugging? » dialog with a new key each
+  time opened over the game (14:38, ~21:00): another program connects to
+  our emulator's adb. Not ours; reported to the user, nothing touched.
+- [ ] Faster between bursts (the user, 2026-12-02: « les triplets doivent
+  s'enchaîner, streamer l'arrivée de l'information »): ~1 s between two
+  bursts is the game ejecting the opponents hit; the next ones are read
+  only once they step up. Taps during the ejection cost hearts before
+  (b5bbcb9): only with a reading that tracks each opponent.
+- [ ] 500,000 (the user, 2026-12-01; a player made 430,000): hearts no
+  longer limit it; the time bar does. Last whole game 130,020.
 - [ ] Twice as fast (the user, 2026-12-01). Measured: a game ended at 10,040
   (Battle Completed) after the 3 hearts went during and right after a
   mini-boss; between two answers about 1.3 s, of which ~0.9 s the same
