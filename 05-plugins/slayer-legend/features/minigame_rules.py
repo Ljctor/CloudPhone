@@ -9,15 +9,18 @@ each beating the next, so the answer to an opponent is the element before it.
 # BEATEN_BY[x]: the element that beats x.
 BEATEN_BY = {"earth": "fire", "wind": "earth", "water": "wind", "fire": "water"}
 ELEMENTS = tuple(BEATEN_BY)
-# Seconds between two looks during a game (the capture itself is the bound).
-ROUND_LOOK = 0.05
+# Seconds between two looks during a game (the capture itself is the bound;
+# the user, 2026-12-02: « diminuer le temps max de réaction »).
+ROUND_LOOK = 0.02
 # A human touch (the user, 2026-12-01: « un peu aléatoire dans le timing et
 # la position tout en restant robuste »): each tap lands within this of the
 # button's centre (fractions of the screen: 8 px and 10 px at 480x1040,
 # well inside the guard's tolerance and the 80 px buttons), after a pause
 # drawn in TAP_DELAY (seconds).
 JITTER = (8 / 480, 10 / 1040)
-TAP_DELAY = (0.02, 0.09)
+# 2026-12-02: (0.02, 0.09) → (0.0, 0.03): the time bar falls faster and
+# faster and only a hit refills it; past ~2.5 min we were too slow.
+TAP_DELAY = (0.0, 0.03)
 # The rage: any button wins; a short burst of taps on random buttons, this
 # many per look, these seconds apart (short: a tap after the rage ends
 # would answer the next opponent).

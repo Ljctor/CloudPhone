@@ -135,7 +135,7 @@ class Human(unittest.TestCase):
                 self.assertIsNone(nav.guard("minigame", f"element_{element}", *point, verified=True))
         pauses = [rules.delay(rng) for _ in range(200)]
         self.assertTrue(all(rules.TAP_DELAY[0] <= d <= rules.TAP_DELAY[1] for d in pauses))
-        self.assertGreater(len({round(d, 3) for d in pauses}), 50)
+        self.assertGreater(len({round(d, 4) for d in pauses}), 50)
 
 
 class Rules(unittest.TestCase):
