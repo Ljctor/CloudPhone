@@ -730,6 +730,15 @@ layers on item visuals, never baked into their base sprites or menu symbols.
   game's own animation (~0.5 s) and dark buttons (~0.3 s). Lost-heart
   screens show a tap during that animation still counts: why the
   mixed-colour burst lost hearts. A user said a player made 430,000.
+- [x] 2026-12-02 (6427a9e, 1fc1900), the time to 20,000 points (game
+  ended by its red arrow, GET /minigame sprints): three by three when the
+  three opponents read, 100-142 ms after the capture (the user's minimum),
+  a new answer as soon as a new opponent is in front. 132-143 s before the
+  last fix, then 80-107 s, no heart lost in 8 runs. Where the time goes in
+  a sprint (recent, 3 games): rage 20-35 %, the boss ~2 s a time, the rest
+  rounds and the ejection of the opponents hit. The rage's length is the
+  game's; its points came out the same at 25-55 ms and 100-142 ms gaps.
+  The launch force-stop after 5 min worked live at 22:15.
 - [ ] Next: tie the bar's refills to their cause (log the bar next to
   `recent`), then play to last longer rather than tap faster.
 - [ ] 500,000 (the user, 2026-12-01): about 5 times as many points in the
