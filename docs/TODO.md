@@ -714,6 +714,14 @@ layers on item visuals, never baked into their base sprites or menu symbols.
   (the round is now the score and the opponents on the log).
 - [x] Tried and reverted (b5bbcb9): the visible queue of different colours
   in one burst (300-400 ms between colours) lost 2 hearts in under 30 s.
+- [x] 2026-12-02 (e7b4e0a), the rage in bursts as long as its gauge allows:
+  161,040, Time Over, no heart lost, 464 answers in 454 s. Measured live
+  on one game: ~110 points a hit whatever the combo; a rage (~6 s every
+  ~25 s) gives ~5,500 points, the same as before the faster bursts
+  (5,170): the game, not the taps, limits it; the ~18 s between two rages
+  give ~2,000 (about one opponent a second: after a right answer the
+  opponent stays ~0.9 s, then the buttons go dark ~0.3 s). 500,000 needs
+  ~4,500 hits, about 10 a second over the whole game.
 - [ ] 500,000 (the user, 2026-12-01): about 5 times as many points in the
   same time. Hearts no longer limit it; the time does.
 - [ ] Twice as fast (the user, 2026-12-01). Measured: a game ended at 10,040
