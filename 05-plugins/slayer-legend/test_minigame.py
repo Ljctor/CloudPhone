@@ -76,14 +76,11 @@ class BossAndRage(unittest.TestCase):
         self.assertEqual(reader.scroll(screen(title, "minigame_boss_flash_480")), ("water", "water", "earth"))
         self.assertIsNone(reader.scroll(screen(title, "minigame_queue_480", "minigame_buttons_480")))
 
-    def test_the_rage_bursts_fit_in_the_time_left(self):
-        # Live 2026-12-02: 66 rows at the start, 4.4 a second, ends near 31.
-        self.assertEqual(rules.fever_burst(66), rules.FEVER_MOST)
-        self.assertEqual(rules.fever_burst(rules.FEVER_END), 0)
-        self.assertEqual(rules.fever_burst(30), 0)
-        near = rules.fever_burst(rules.FEVER_END + 4)
-        per_tap = rules.TAP_COST + sum(rules.FEVER_FAST_GAP) / 2
-        self.assertLessEqual(near * per_tap, 4 / rules.FEVER_RATE - rules.FEVER_MARGIN + per_tap)
+    def test_the_rage_is_played_to_its_end_at_a_persons_pace(self):
+        # The user, 2026-12-02: the taps stopped ~5 s before the rage's end.
+        self.assertFalse(hasattr(rules, "fever_burst"), "no end guessed from the gauge")
+        self.assertGreaterEqual(rules.FEVER_GAP[0], rules.REACTION)
+        self.assertLessEqual(rules.FEVER_BURST, 3, "a fresh look every few taps")
 
     def test_the_rage_gauge(self):
         shot = screen("minigame_title_480")
@@ -187,7 +184,7 @@ class Rules(unittest.TestCase):
         self.assertEqual(rules.reaction(rng, 0.5), 0.0, "an old capture: no more wait")
         gaps = rules.burst_gaps(["fire", "fire", "earth"], rng)
         self.assertTrue(all(0.1 <= g <= 0.142 for g in gaps))
-        self.assertGreaterEqual(rules.FEVER_FAST_GAP[0], 0.1)
+        self.assertGreaterEqual(rules.FEVER_GAP[0], 0.1)
 
     def test_a_burst_owes_its_opponents_until_a_new_one_is_in_front(self):
         owed = (3, 10.0, ("wind", "earth", "wind"), 5000)
