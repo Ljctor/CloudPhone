@@ -502,6 +502,8 @@ class Playing(unittest.TestCase):
 
     def test_at_the_sprint_score_the_time_is_kept_and_the_game_ended(self):
         # The user, 2026-12-02: the best time to 20,000, reset by the red arrow.
+        rules.SPRINT, sprint = 20000, rules.SPRINT
+        self.addCleanup(setattr, rules, "SPRINT", sprint)
         game = Game()
         game.points = 25000
         part = self.play(game)
@@ -509,7 +511,14 @@ class Playing(unittest.TestCase):
         sprints = part["api"]["state"]()["sprints"]
         self.assertEqual(len(sprints), 1)
         self.assertEqual(sprints[0]["score"], 25000)
-        self.assertEqual(part["api"]["state"]()["sprint"], rules.SPRINT)
+        self.assertEqual(part["api"]["state"]()["sprint"], 20000)
+
+    def test_whole_games_for_the_high_score(self):
+        self.assertIsNone(rules.SPRINT, "never ended at a score: whole games")
+        game = Game()
+        game.points = 25000
+        self.play(game)
+        self.assertNotIn("quit", game.taps)
 
     def test_same_colour_opponents_in_one_burst(self):
         rules.SAME_MOST, most = 3, rules.SAME_MOST

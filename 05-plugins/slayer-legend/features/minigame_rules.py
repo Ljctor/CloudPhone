@@ -152,8 +152,9 @@ OWED_POINTS = 80
 # The test the user asked for (2026-12-02: « calculer plutôt ton meilleur
 # temps pour atteindre 20000 », « tu peux reset avec la flèche rouge »):
 # at SPRINT points the game is ended by its red arrow and the time kept
-# (GET /minigame "sprints"). None: whole games.
-SPRINT = 20000
+# (GET /minigame "sprints"). None: whole games (2026-12-02, the user:
+# « relancer le mini jeu sans t'arrêter à 20000, tente un high score »).
+SPRINT = None
 
 
 def burst_moves(queue, opponent):
