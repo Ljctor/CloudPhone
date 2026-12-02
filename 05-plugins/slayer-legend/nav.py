@@ -150,7 +150,7 @@ ENGRAVING_ACTIONS = frozenset({
 SOUL_WEAPON_ACTIONS = frozenset({("soul_weapon", "equip")})
 PRESET_ACTIONS = frozenset({("battle_settings", "preset")})
 # The Mini-jeu mode (the user, 2026-11-30): free Start/Confirm and the answers.
-MINIGAME_ACTIONS = frozenset({("minigame", "start"), ("minigame", "confirm")}
+MINIGAME_ACTIONS = frozenset({("minigame", "start"), ("minigame", "confirm"), ("minigame", "quit")}
                              | {("minigame", f"element_{e}") for e in ("water", "earth", "fire", "wind")})
 
 def action_allowed(screen, move_id):

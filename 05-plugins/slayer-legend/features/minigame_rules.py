@@ -18,9 +18,12 @@ ROUND_LOOK = 0.02
 # well inside the guard's tolerance and the 80 px buttons), after a pause
 # drawn in TAP_DELAY (seconds).
 JITTER = (8 / 480, 10 / 1040)
-# 2026-12-02: (0.02, 0.09) → (0.0, 0.03): the time bar falls faster and
-# faster and only a hit refills it; past ~2.5 min we were too slow.
-TAP_DELAY = (0.0, 0.03)
+# 2026-12-02: the time bar falls faster and faster and only a hit refills
+# it; but never quicker than a person (the user: « la réponse minimale après
+# que l'information soit visuellement dispo c'est 100ms », the most 42 %
+# more): counted from the capture the answer was read on (reaction()).
+REACTION = 0.100
+TAP_DELAY = (REACTION, REACTION * 1.42)
 # The rage: any button wins; a short burst of taps on random buttons, this
 # many per look, these seconds apart (short: a tap after the rage ends
 # would answer the next opponent).
@@ -37,7 +40,9 @@ FEVER_END = 33
 FEVER_RATE = 4.4
 FEVER_MARGIN = 0.7  # the capture itself is ~0.5 s old when read
 FEVER_MOST = 14
-FEVER_FAST_GAP = (0.025, 0.055)
+# Never quicker than a person between two taps either (2026-12-02: 25-55 ms
+# looked like a bot; the rage gave the same points either way).
+FEVER_FAST_GAP = TAP_DELAY
 # Seconds one « input tap » takes on the phone (measured 46-73 ms).
 TAP_COST = 0.065
 
@@ -105,7 +110,7 @@ def delay(rng, bounds=TAP_DELAY):
 # game of 2026-12-01: 1,050 points, two of its three hearts lost right after
 # a burst (the next opponent is not hit until the first has fallen).
 SAME_MOST = 3
-SAME_GAP = (0.07, 0.13)
+SAME_GAP = TAP_DELAY  # 2026-12-02: never under REACTION
 # A heart lost keeps the screens of the last LOST_FRAMES answers, for at
 # most LOST_KEPT losses per game (failures/minigame_lost_*).
 LOST_FRAMES = 4
@@ -126,6 +131,59 @@ def same_run(queue, opponent):
             break
         run += 1
     return run
+
+
+# Three by three (the user, 2026-12-02: « tu peux lire 3 par 3 pour aller
+# plus vite, sauf quand un des trois a élément caché ou est mini boss »):
+# the three opponents on the log all read (no « ? »; the mini-boss is its
+# own screen) are answered in one burst, a person's pace apart. After a
+# burst no answer until the log has emptied once (a countdown seen), at
+# most SAME_ROUND: never one opponent answered twice.
+QUEUE_MOST = 3
+QUEUE_GAP = TAP_DELAY
+# After a burst of k, the k opponents it answered leave one by one: each
+# one gone shows the log's front empty (a "countdown" look) before the
+# next steps up. No answer until k have gone, or for at most this long
+# per answer plus OWED_SPARE (an ejection missed between two looks).
+OWED_EACH = 1.5
+OWED_SPARE = 1.0
+# The test the user asked for (2026-12-02: « calculer plutôt ton meilleur
+# temps pour atteindre 20000 », « tu peux reset avec la flèche rouge »):
+# at SPRINT points the game is ended by its red arrow and the time kept
+# (GET /minigame "sprints"). None: whole games.
+SPRINT = 20000
+
+
+def burst_moves(queue, opponent):
+    """The elements to tap now for the opponent in front: the three on the
+    log when all three are read and the first is it, else its colour for
+    each same-colour one in a row (same_run)."""
+    if queue and len(queue) >= QUEUE_MOST and queue[0] == opponent:
+        moves = [answer(element) for element in queue[:QUEUE_MOST]]
+        if all(moves):
+            return moves
+    element = answer(opponent)
+    return [element] * same_run(queue, opponent) if element else []
+
+
+def reaction(rng, age):
+    """Seconds to wait before a tap read on a capture age seconds old: a
+    person's REACTION (to 42 % more), counted from when it showed."""
+    return max(0.0, delay(rng) - max(0.0, age))
+
+
+def owed_left(owed, now):
+    """owed: (answers still standing, monotonic time of the burst) or None;
+    None once they may all have gone (OWED_EACH each, OWED_SPARE more)."""
+    if not owed or owed[0] <= 0 or now - owed[1] > owed[0] * OWED_EACH + OWED_SPARE:
+        return None
+    return owed
+
+
+def burst_gaps(moves, rng):
+    """The pauses between a burst's taps: the same button SAME_GAP apart,
+    another one QUEUE_GAP apart (the finger moves)."""
+    return [delay(rng, SAME_GAP if a == b else QUEUE_GAP) for a, b in zip(moves, moves[1:])]
 
 
 def boss_answer(left):

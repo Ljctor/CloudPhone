@@ -27,6 +27,9 @@ START = (240 / 480, 895 / 1040)
 CONFIRM = (240 / 480, 835 / 1040)
 # The mini-game's own way back (red arrow, bottom left of its start screen).
 BACK = (54 / 480, 1000 / 1040)
+# The red arrow top right during a game: ends it at once (« Battle
+# Completed », then Confirm; tried live 2026-12-02 at 37,180).
+QUIT = (436 / 480, 46 / 1040)
 # Guild bar: the die « Mini Game » (2026-11-30: between Airfield and Info).
 GUILD_MINIGAME = (379 / 480, 997 / 1040)
 # The opponent's icon: its centre and the mean colour of its inner disc
@@ -209,3 +212,81 @@ def adventure(shot):
 
 def button(element):
     return BUTTONS.get(element) if CALIBRATED else None
+
+
+# The score's digits (white, top centre: rows 245-265, real captures of
+# 2026-12-02, fixtures/minigame_score_<value>_480.txt, labelled by eye):
+# each digit cut out by its columns (the comma is lower), shrunk to a
+# SCORE_GRID of white shares and matched to the nearest real digit.
+SCORE_ROWS = (245, 265)
+SCORE_COLUMNS = (150, 330)
+SCORE_GRID = (5, 10)
+_score_digits = []
+
+
+def _cut_digits(width, white):
+    """[(digit width, cells)] left to right; white(x, y) at 480x1040."""
+    top, bottom = SCORE_ROWS
+    columns = [x for x in range(*SCORE_COLUMNS) if any(white(x, y) for y in range(top, bottom))]
+    groups, run = [], []
+    for x in columns:
+        if run and x != run[-1] + 1:
+            groups.append(run)
+            run = []
+        run.append(x)
+    if run:
+        groups.append(run)
+    gw, gh = SCORE_GRID
+    digits = []
+    for group in groups:
+        if not any(white(x, y) for x in group for y in range(top, top + 10)):
+            continue  # the comma
+        x0, x1 = group[0], group[-1] + 1
+        cells = []
+        for gy in range(gh):
+            for gx in range(gw):
+                xa = int(x0 + (x1 - x0) * gx / gw)
+                xb = max(xa + 1, int(x0 + (x1 - x0) * (gx + 1) / gw))
+                ya = int(top + (bottom - top) * gy / gh)
+                yb = max(ya + 1, int(top + (bottom - top) * (gy + 1) / gh))
+                points = [(x, y) for x in range(xa, xb) for y in range(ya, yb)]
+                cells.append(sum(white(x, y) for x, y in points) / len(points))
+        digits.append((x1 - x0, cells))
+    return digits
+
+
+def _score_templates():
+    if not _score_digits:
+        folder = os.path.join(os.path.dirname(__file__), "fixtures")
+        for name in sorted(os.listdir(folder)):
+            if not (name.startswith("minigame_score_") and name.endswith("_480.txt")):
+                continue
+            value = name[len("minigame_score_"):-len("_480.txt")]
+            width, height, x, y, w, h, data = screens.fixture(name[:-len(".txt")])
+
+            def white(px, py, x=x, y=y, w=w, h=h, data=data):
+                if not (x <= px < x + w and y <= py < y + h):
+                    return False
+                i = ((py - y) * w + px - x) * 3
+                return data[i] > 200 and data[i + 1] > 200 and data[i + 2] > 200
+            cut = _cut_digits(width, white)
+            if len(cut) == len(value):
+                _score_digits.extend((digit, size, cells) for digit, (size, cells) in zip(value, cut))
+    return _score_digits
+
+
+def score_value(shot):
+    """The score as a number, or None when no digit is read."""
+    width, height, pixels = shot
+    sx, sy = width / 480, height / 1040
+
+    def white(x, y):
+        i = (round(y * sy) * width + round(x * sx)) * 3
+        return pixels[i] > 200 and pixels[i + 1] > 200 and pixels[i + 2] > 200
+    templates = _score_templates()
+    digits = _cut_digits(width, white)
+    if not digits or not templates or len(digits) > 7:
+        return None
+    text = "".join(min(templates, key=lambda t: sum(abs(a - b) for a, b in zip(t[2], cells))
+                       + 0.3 * abs(t[1] - size))[0] for size, cells in digits)
+    return int(text)

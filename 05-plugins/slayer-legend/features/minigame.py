@@ -38,6 +38,8 @@ def minigame(ports, reader, rules, mode_state, screens=None, rng=None, launch=No
     # which reading gave the wrong colour (the user, 2026-12-01: « tu perds
     # des cœurs que quand tu ne choisis pas la bonne couleur »).
     decided = collections.deque(maxlen=rules.LOST_FRAMES)
+    # The test runs (rules.SPRINT): seconds to that score, hearts lost.
+    sprints = collections.deque(maxlen=50)
     status = {"boss": None, "began": 0.0, "hearts": None, "state": "off", "message": None, "games": 0, "rounds": 0, "last": None,
               "entry_failures": 0, "task": None}
 
@@ -123,6 +125,29 @@ def minigame(ports, reader, rules, mode_state, screens=None, rng=None, launch=No
                 last = status["last"]
                 since = (last[0], ports.clock.monotonic() - last[1], *last[2:]) if last else None
                 move = rules.step(seen, opponent, score, since)
+                now = ports.clock.monotonic()
+                owed = rules.owed_left(status.get("owed"), now) if seen in ("round", "countdown") else None
+                if owed and seen == "countdown" and status.get("front"):
+                    # One answered opponent gone from the front of the log.
+                    owed = (owed[0] - 1, owed[1]) if owed[0] > 1 else None
+                status["owed"], status["front"] = owed, seen == "round"
+                if owed and move[0] == "tap" and move[1].startswith("element_"):
+                    move = ("wait",)  # this one was answered in the burst
+                if seen == "round" and rules.SPRINT and status.get("sprint_t") is None \
+                        and hasattr(reader, "score_value"):
+                    points = await ports.analyse(reader.score_value, shot)
+                    if points is not None and points >= rules.SPRINT:
+                        # The test: the time to SPRINT points, then the
+                        # game ended by its red arrow (Battle Completed).
+                        status["sprint_t"] = round(now - status["began"], 1)
+                        sprints.append({"seconds": status["sprint_t"], "score": points,
+                                        "lost": len(tally["lost"]), "answers": tally["answers"],
+                                        "bursts": tally["bursts"]})
+                        ports.log("normal", f"Mini-game: {points} points in {status['sprint_t']} s "
+                                  f"({len(tally['lost'])} heart(s) lost); game ended by its red arrow")
+                        await ports.tap(shot, "minigame", "quit", rules.jitter(reader.QUIT, rng), verified=True)
+                        await ports.clock.sleep(1.0)
+                        continue
                 if seen in ("round", "boss", "fever"):
                     left = await ports.analyse(reader.hearts, shot)
                     if status.get("hearts") is not None and left < status["hearts"]:
@@ -187,28 +212,37 @@ def minigame(ports, reader, rules, mode_state, screens=None, rng=None, launch=No
                     name = move[1]
                     point = {"start": reader.START, "confirm": reader.CONFIRM}.get(name) \
                         or reader.button(name[len("element_"):])
-                    run = 1
+                    run, burst = 1, [name[len("element_"):]]
                     if name.startswith("element_") and seen == "round":
-                        run = rules.same_run(await ports.analyse(reader.queue, shot), opponent)
+                        burst = rules.burst_moves(await ports.analyse(reader.queue, shot), opponent) or burst
+                        run = len(burst)
                     if name.startswith("element_"):
-                        await ports.clock.sleep(rules.delay(rng))
+                        # A person's reaction, counted from the capture.
+                        stamp = ports.capture_time(shot) if hasattr(ports, "capture_time") else None
+                        age = ports.clock.wall() - stamp if stamp is not None and hasattr(ports.clock, "wall") else 0
+                        await ports.clock.sleep(rules.reaction(rng, age))
                     if name.startswith("element_"):
                         decided.append((round(ports.clock.monotonic() - status["began"], 2), shot,
-                                        {"seen": seen, "opponent": opponent, "run": run, "tap": name}))
+                                        {"seen": seen, "opponent": opponent, "run": run, "tap": name,
+                                         "burst": burst}))
                     if run > 1:
-                        # Same colour in a row: one burst, one answer each.
-                        await ports.taps(shot, "minigame", [(name, rules.jitter(point, rng)) for _ in range(run)],
-                                         [rules.delay(rng, rules.SAME_GAP) for _ in range(run - 1)],
-                                         verified={name})
-                        recent.append((round(ports.clock.monotonic() - status["began"], 2), "same", run))
+                        # Three by three, or the same colour in a row: one
+                        # burst, one answer each, then the log must empty.
+                        await ports.taps(shot, "minigame",
+                                         [(f"element_{e}", rules.jitter(reader.button(e), rng)) for e in burst],
+                                         rules.burst_gaps(burst, rng), verified={f"element_{e}" for e in burst})
+                        recent.append((round(ports.clock.monotonic() - status["began"], 2), "burst", burst))
                         tally["bursts"] += 1
                     else:
                         await ports.tap(shot, "minigame", name, rules.jitter(point, rng), verified=True)
+                    if name.startswith("element_") and seen == "round":
+                        # Each answered opponent leaves the front in turn.
+                        status["owed"], status["front"] = (run, ports.clock.monotonic()), True
                     if name.startswith("element_"):
                         status["rounds"] += run
                         tally["answers"] += run
                         if seen == "round":
-                            status["last"] = (score, ports.clock.monotonic(), rules.SAME_HOLD * (run - 1))
+                            status["last"] = (score, ports.clock.monotonic())  # the burst: status["owed"]
                     elif name == "start":
                         # The start screen stays a moment after the tap:
                         # wait for it to go, never a second Start
@@ -217,6 +251,7 @@ def minigame(ports, reader, rules, mode_state, screens=None, rng=None, launch=No
                             return
                         status["games"] += 1
                         status["began"], status["hearts"] = ports.clock.monotonic(), None
+                        status["sprint_t"], status["owed"] = None, None
                         recent.clear()
                         decided.clear()
                         tally.update(answers=0, bursts=0, lost=[])
@@ -328,7 +363,8 @@ def minigame(ports, reader, rules, mode_state, screens=None, rng=None, launch=No
     def state():
         return {"state": status["state"], "message_t": status["message"], "games": status["games"],
                 "rounds": status["rounds"], "calibrated": bool(reader.CALIBRATED),
-                "recent": list(recent), "last_game": status.get("last_game")}
+                "recent": list(recent), "last_game": status.get("last_game"),
+                "sprint": rules.SPRINT, "sprints": list(sprints)}
 
     async def handle(request):
         return ports.respond(state())

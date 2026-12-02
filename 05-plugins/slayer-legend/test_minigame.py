@@ -105,6 +105,14 @@ class BossAndRage(unittest.TestCase):
         self.assertFalse(reader.fever(screen("minigame_buttons_480")))
         self.assertFalse(reader.fever(screen("minigame_fire_dark_480")))
 
+    def test_the_score_read_on_real_digits(self):
+        import os
+        names = sorted(n[:-4] for n in os.listdir(HERE / "fixtures") if n.startswith("minigame_score_"))
+        self.assertGreaterEqual(len(names), 15)
+        for name in names:
+            self.assertEqual(reader.score_value(screen(name)), int(name.split("_")[2]), name)
+        self.assertIsNone(reader.score_value(screen()), "no digit: None")
+
     def test_the_hearts_left(self):
         shot = screen("minigame_title_480")
         width, height, pixels = shot
@@ -159,6 +167,32 @@ class Rules(unittest.TestCase):
         self.assertEqual(rules.step("end", None, None, None), ("tap", "confirm"))
         self.assertEqual(rules.step("countdown", None, None, None), ("wait",))
         self.assertEqual(rules.step(None, None, None, None), ("enter",))
+
+    def test_three_by_three_unless_one_is_hidden(self):
+        # The user, 2026-12-02: three by three, never with a « ? » among them.
+        self.assertEqual(rules.burst_moves(("earth", "wind", "water"), "earth"), ["fire", "earth", "wind"])
+        self.assertEqual(rules.burst_moves(("earth", "wind"), "earth"), ["fire"], "the third a « ? »")
+        self.assertEqual(rules.burst_moves(("earth", "earth"), "earth"), ["fire", "fire"], "same colour still")
+        self.assertEqual(rules.burst_moves((), "earth"), ["fire"])
+        self.assertEqual(rules.burst_moves(("wind", "earth", "fire"), "earth"), ["fire"], "the queue misread")
+
+    def test_never_quicker_than_a_person(self):
+        # The user, 2026-12-02: 100 ms at least after it shows, 42 % more at most.
+        import random
+        rng = random.Random(5)
+        self.assertEqual(rules.TAP_DELAY, (0.1, 0.1 * 1.42))
+        waits = [rules.reaction(rng, 0.0) for _ in range(300)]
+        self.assertTrue(all(0.1 <= w <= 0.142 for w in waits))
+        self.assertTrue(all(rules.reaction(rng, 0.03) <= 0.112 for _ in range(100)), "counted from the capture")
+        self.assertEqual(rules.reaction(rng, 0.5), 0.0, "an old capture: no more wait")
+        gaps = rules.burst_gaps(["fire", "fire", "earth"], rng)
+        self.assertTrue(all(0.1 <= g <= 0.142 for g in gaps))
+        self.assertGreaterEqual(rules.FEVER_FAST_GAP[0], 0.1)
+
+    def test_a_burst_owes_its_opponents_until_they_leave(self):
+        self.assertEqual(rules.owed_left((3, 10.0), 12.0), (3, 10.0))
+        self.assertIsNone(rules.owed_left((3, 10.0), 10.0 + 3 * rules.OWED_EACH + rules.OWED_SPARE + 0.1))
+        self.assertIsNone(rules.owed_left(None, 1.0))
 
     def test_same_colour_in_a_row(self):
         rules.SAME_MOST, most = 3, rules.SAME_MOST
@@ -291,7 +325,8 @@ class Game:
         if self.state == "round":
             opponent, score = self.rounds[0]
             queue = tuple(o for o, _ in self.rounds) if getattr(self, "queue", False) else ()
-            return (480, 1040, {"screen": "round", "opponent": opponent, "score": score, "queue": queue})
+            return (480, 1040, {"screen": "round", "opponent": opponent, "score": score, "queue": queue,
+                                "points": getattr(self, "points", None)})
         return (480, 1040, {"screen": self.state})
 
     def burst(self, moves):
@@ -310,6 +345,8 @@ class Game:
                 self.state = "end"
         elif move == "confirm":
             self.state = "start"
+        elif move == "quit":
+            self.state = "end"
 
 
 class Boss(Game):
@@ -370,6 +407,7 @@ class Playing(unittest.TestCase):
         fake = NS(screen=lambda s: s[2]["screen"], opponent=lambda s: s[2].get("opponent"),
                   score=lambda s: s[2].get("score"), scroll=lambda s: s[2].get("scroll"),
                   hearts=lambda s: s[2].get("hearts", 3), queue=lambda s: s[2].get("queue", ()),
+                  score_value=lambda s: s[2].get("points"), QUIT=reader.QUIT,
                   START=reader.START, CONFIRM=reader.CONFIRM, ELEMENTS=reader.ELEMENTS,
                   button=reader.button, CALIBRATED=True, in_minigame=lambda s: True)
 
@@ -456,14 +494,25 @@ class Playing(unittest.TestCase):
                          [f"/data/failures/minigame_lost_0_{i}.png" for i in range(3)])
         self.assertIn("/data/failures/minigame_end.png", written)
 
+    def test_at_the_sprint_score_the_time_is_kept_and_the_game_ended(self):
+        # The user, 2026-12-02: the best time to 20,000, reset by the red arrow.
+        game = Game()
+        game.points = 25000
+        part = self.play(game)
+        self.assertIn("quit", game.taps)
+        sprints = part["api"]["state"]()["sprints"]
+        self.assertEqual(len(sprints), 1)
+        self.assertEqual(sprints[0]["score"], 25000)
+        self.assertEqual(part["api"]["state"]()["sprint"], rules.SPRINT)
+
     def test_same_colour_opponents_in_one_burst(self):
         rules.SAME_MOST, most = 3, rules.SAME_MOST
         self.addCleanup(setattr, rules, "SAME_MOST", most)
         game = Game()
         game.queue = True
         part = self.play(game)
-        # earth earth water: fire twice in one burst, then wind.
-        self.assertEqual(game.bursts, [["element_fire", "element_fire"]])
+        # earth earth water, all three read: one burst of three.
+        self.assertEqual(game.bursts, [["element_fire", "element_fire", "element_wind"]])
         self.assertEqual(game.taps, ["start", "element_fire", "element_fire", "element_wind", "confirm"])
         self.assertEqual(part["api"]["state"]()["rounds"], 3)
 

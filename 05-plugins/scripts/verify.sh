@@ -28,7 +28,9 @@ curl -fsS "${base%/}/api/v1/plugins/slayer-legend/minigame" | python3 -c '
 import json, sys
 state = json.load(sys.stdin)
 assert state["calibrated"] is True and "last_game" in state
-print("Mini-jeu loaded: OK")
+# The 20,000-point test runs (sprint, sprints) are reported.
+assert "sprint" in state and isinstance(state.get("sprints"), list)
+print("Mini-jeu loaded, sprint timing reported: OK")
 '
 curl -fsS "${base%/}/api/v1/plugins/slayer-legend/progression" | python3 -c '
 import json,sys
