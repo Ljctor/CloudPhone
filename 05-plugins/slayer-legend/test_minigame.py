@@ -407,6 +407,38 @@ class Rage(Game):
 
 
 class Playing(unittest.TestCase):
+    def play_part(self, game, mode="minigame"):
+        """The feature over game, without playing (its api)."""
+        import random
+        self.screens = []
+        fake = NS(screen=lambda s: s[2]["screen"], guild=lambda s: s[2].get("guild", False),
+                  adventure=lambda s: s[2].get("adventure", False), QUIT=reader.QUIT,
+                  CONFIRM=reader.CONFIRM, BACK=reader.BACK, CALIBRATED=True)
+
+        @__import__("contextlib").asynccontextmanager
+        async def leased(*_):
+            yield
+
+        async def tap(shot, screen, move, point, verified=False):
+            self.assertIsNone(nav.guard(screen, move, *point, verified=verified), move)
+            self.screens.append((screen, move))
+            game.tap(move)
+
+        async def capture(max_age=0):
+            return game.shot()
+
+        async def analyse(function, *args):
+            return function(*args)
+
+        async def sleep(seconds):
+            game.now += seconds
+
+        ports = NS(t=lambda template, **params: {"template": template, "params": params},
+                   english=lambda value: value, log=lambda *a, **k: None, enabled=lambda: True,
+                   capture=capture, analyse=analyse, tap=tap, leased=leased, Busy=Busy,
+                   clock=NS(monotonic=lambda: game.now, sleep=sleep))
+        return feature.minigame(ports, fake, rules, lambda: {"mode": mode}, rng=random.Random(3))
+
     def play(self, game, write_png=None):
         import random
         fake = NS(screen=lambda s: s[2]["screen"], opponent=lambda s: s[2].get("opponent"),
@@ -518,6 +550,32 @@ class Playing(unittest.TestCase):
         game.points = 25000
         self.play(game)
         self.assertNotIn("quit", game.taps)
+
+    def test_leaving_mid_game_ends_it_and_goes_back_to_the_adventure_panel(self):
+        # 2026-12-03: the mode changed mid-game; the end screen stayed up and
+        # blocked Gear Farming for 2 h. Now: red arrow, Confirm, the start
+        # screen's arrow, the Guild's back arrow: the Adventure panel.
+        game = Game()
+        game.state, screens_after = "round", {"quit": "end", "confirm": "start", "back": "guild"}
+        taps = []
+
+        def shot():
+            if game.state == "guild":
+                return (480, 1040, {"screen": None, "guild": True})
+            if game.state == "adventure":
+                return (480, 1040, {"screen": None, "adventure": True})
+            return Game.shot(game)
+
+        def tap(move):
+            taps.append(move)
+            game.state = {"quit": "end", "confirm": "start", "back": "guild"}[move] \
+                if game.state != "guild" else "adventure"
+        game.shot, game.tap = shot, tap
+        part = self.play_part(game, mode="mpw18")
+        asyncio.run(part["api"]["leave"]())
+        self.assertEqual(taps, ["quit", "confirm", "back", "back"])
+        self.assertEqual(game.state, "adventure")
+        self.assertEqual([screen for screen, _ in self.screens], ["minigame", "minigame", "minigame", "guild"])
 
     def test_same_colour_opponents_in_one_burst(self):
         rules.SAME_MOST, most = 3, rules.SAME_MOST

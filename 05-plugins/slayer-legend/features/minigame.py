@@ -19,6 +19,8 @@ import collections
 import random
 
 HOLDER = "minigame"
+# The Guild's red back arrow (navigation.json guild/back).
+GUILD_BACK = (0.11, 0.96)
 
 
 def minigame(ports, reader, rules, mode_state, screens=None, rng=None, launch=None, write_png=None,
@@ -288,14 +290,34 @@ def minigame(ports, reader, rules, mode_state, screens=None, rng=None, launch=No
         tally["lost"][-1] = (*tally["lost"][-1], [(when, read) for when, _, read in frames])
 
     async def leave():
-        """The mode changed while the mini-game shows: its own red arrow,
-        only on its start screen (never during a game)."""
-        shot, seen = await look()
-        if seen != "start":
-            return
+        """The mode changed while the mini-game shows: back to the Adventure
+        panel, the farming's way back to battle knows it (2026-12-03: the
+        end screen left up blocked Gear Farming 2 h). A game under way is
+        ended by its red arrow (the mode is no longer the mini-game's),
+        its end screen confirmed, the start screen left by its red arrow,
+        then the Guild by its own back arrow. Each tap on a fresh reading."""
         try:
-            async with ports.leased(HOLDER, "leave the mini-game", 30):
-                await ports.tap(shot, "minigame", "back", reader.BACK, verified=True)
+            async with ports.leased(HOLDER, "leave the mini-game", 60):
+                for _ in range(8):
+                    shot, seen = await look()
+                    if not shot:
+                        return
+                    if seen in ("round", "countdown", "boss", "fever"):
+                        await ports.tap(shot, "minigame", "quit", rules.jitter(reader.QUIT, rng), verified=True)
+                        await settle(lambda s: reader.screen(s) == "end", timeout=8.0)
+                    elif seen == "end":
+                        await ports.tap(shot, "minigame", "confirm", reader.CONFIRM, verified=True)
+                        await settle(lambda s: reader.screen(s) == "start", timeout=8.0)
+                    elif seen == "start":
+                        await ports.tap(shot, "minigame", "back", reader.BACK, verified=True)
+                        await settle(reader.guild, timeout=8.0)
+                    elif seen is None and await ports.analyse(reader.guild, shot):
+                        # Entered from the Adventure panel by this mode.
+                        await ports.tap(shot, "guild", "back", GUILD_BACK, verified=True)
+                        await settle(reader.adventure, timeout=8.0)
+                        return
+                    else:
+                        return
         except ports.Busy:
             pass
 
@@ -371,4 +393,4 @@ def minigame(ports, reader, rules, mode_state, screens=None, rng=None, launch=No
         return ports.respond(state())
 
     return {"routes": [("GET", "/minigame", handle)], "startup": [start],
-            "api": {"state": state, "game": game, "enter": enter}}
+            "api": {"state": state, "game": game, "enter": enter, "leave": leave}}
