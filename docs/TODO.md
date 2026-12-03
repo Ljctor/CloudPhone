@@ -757,6 +757,20 @@ layers on item visuals, never baked into their base sprites or menu symbols.
 - [x] 2026-12-02, an « Allow USB debugging? » dialog with a new key each
   time opened over the game (14:38, ~21:00): another program connects to
   our emulator's adb. Not ours; reported to the user, nothing touched.
+- [x] 2026-12-03, ntfy alerts of the day: Gear Farming blocked all day on
+  « stage 1039 not opened by the game » (45 times). The game was on 1039;
+  the plugin misread its heading « Frozen Fog Forest XIX »: the box cut
+  the numeral (1c1058e) and the plain font read F and z as E and p
+  (e58b15d, the stage list's font). Live 19:30: farming at 1039, setup
+  9/9. Not yet re-run live: the Move path (the user had moved to 1039).
+- [x] 2026-12-03 (630203c), leaving the Mini-jeu mid-game: red arrow,
+  Confirm, the start screen's arrow, the Guild's back arrow. The end
+  screen left up had blocked Gear Farming 2 h.
+- [x] 2026-12-03 (1c1058e), the user: free play over with Slayer Legend
+  closed here (likely open elsewhere) is one critical alert.
+- [x] 2026-12-03 (e7128bb), Android's « Allow USB debugging? » prompt in
+  front (another adb server on the host): blocked, one critical alert,
+  never tapped, no game restart loop. Its cause is outside this repo.
 - [ ] Faster between bursts (the user, 2026-12-02: « les triplets doivent
   s'enchaîner, streamer l'arrivée de l'information »): ~1 s between two
   bursts is the game ejecting the opponents hit; the next ones are read
