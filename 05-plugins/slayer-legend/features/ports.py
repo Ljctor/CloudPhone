@@ -168,6 +168,17 @@ def window_name(window):
     return found.group(1) if found else window
 
 
+# Android's « Allow USB debugging? » prompt: another adb server on the host
+# connected to this emulator (2026-12-02/03: three times, a new key each
+# time). Only the user may answer it; the plugin never taps it.
+USB_PROMPT = "UsbDebuggingActivity"
+
+
+def usb_prompt(window):
+    """True when window (focus()'s) is Android's USB debugging prompt."""
+    return bool(window) and USB_PROMPT in window
+
+
 def focus_of(dumpsys):
     """(game, window) from `dumpsys window`: game True when the game's
     window has the focus (mCurrentFocus); None when no window has it (null,

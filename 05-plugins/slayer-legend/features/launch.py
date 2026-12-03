@@ -23,6 +23,13 @@ screen by its text (screens.other_name), never tapped.
 
 import asyncio
 
+USB_PROMPT = "UsbDebuggingActivity"
+
+
+def usb_prompt(window):
+    """Android's USB debugging prompt (features/ports.py USB_PROMPT)."""
+    return bool(window) and USB_PROMPT in window
+
 # A launch that ends in one of these is an error record (what was seen, and why).
 FAILED = ("blocked", "failed")
 PROCESS_GRACE = 9
@@ -100,6 +107,15 @@ def launch(ports, screens, rules):
                 started, missing, memory = ports.clock.monotonic(), 0, rules.fresh()
                 deadline = started + rules.DEADLINE
                 continue
+            focus = getattr(ports, "focus", None)
+            if callable(focus) and usb_prompt((await focus()).get("window")):
+                # Android's USB debugging prompt over the game: the user's
+                # to answer; never stopped nor tapped (2026-12-03).
+                report("blocked", t("Fenêtre Android « Allow USB debugging? » au premier plan : à fermer par toi"))
+                await ports.notify("Android's \"Allow USB debugging?\" prompt is over the game: another adb "
+                                   "server connected to this emulator. Tap Cancel; the plugin never answers it.",
+                                   priority="urgent")
+                return
             shot = await ports.capture()
             if not shot:
                 continue

@@ -77,10 +77,12 @@ python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_weapo
 python3 "$(dirname "$0")/../slayer-legend/test_soul_weapon.py" FailureScreen
 # A long battle heading (Frozen Fog Forest XIX) keeps its numeral; free play
 # over with the game closed here is one critical alert; leaving the Mini-jeu
-# mid-game ends it and goes back to the Adventure panel.
+# mid-game ends it and goes back to the Adventure panel; Android's USB
+# debugging prompt is the user's: one critical alert, never a restart.
 (cd "$(dirname "$0")/../slayer-legend" && python3 -m unittest -q test_fixtures.Readings.test_a_long_heading_keeps_its_numeral \
   test_switch.Switch.test_free_play_over_with_the_game_closed_is_one_critical_alert \
-  test_minigame.Playing.test_leaving_mid_game_ends_it_and_goes_back_to_the_adventure_panel)
+  test_minigame.Playing.test_leaving_mid_game_ends_it_and_goes_back_to_the_adventure_panel \
+  test_launch.SignInLaunch.test_the_usb_debugging_prompt_is_the_users_one_critical_alert)
 # Silent process loss, bounded reopen attempts, the launch deadline, and a
 # launch stuck 5 min (e.g. LOADING 99 %) force-stopped and opened again once.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_launch.py -q

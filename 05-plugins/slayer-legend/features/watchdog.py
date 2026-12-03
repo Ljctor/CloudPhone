@@ -655,6 +655,19 @@ def watchdog(ports, screens, stage, rules, numeral_of, modes, mines, launches, l
         Deferred (the user plays, another holder): nothing, tried at a
         later look. True once the restart ran."""
         reason = ports.t(text, **params)
+        focus = getattr(ports, "focus", None)
+        window = (await focus()).get("window") if callable(focus) else None
+        if window and "UsbDebuggingActivity" in window:
+            # Android's USB debugging prompt: a restart would not clear it
+            # (2026-12-03: game restarted every 10 min under it). The
+            # user's; one critical alert.
+            if not status.get("usb_alerted"):
+                status["usb_alerted"] = True
+                say("warning", "Stuck-farming restart skipped: Android's USB debugging prompt is in front", {})
+                await ports.notify("Android's \"Allow USB debugging?\" prompt is over the game: farming is "
+                                   "blocked until you tap Cancel. The plugin never answers it.", priority="urgent")
+            return False
+        status["usb_alerted"] = False
         try:
             async with ports.leased("watchdog", "restart the stuck game", 60):
                 stopped = await ports.stop_game()

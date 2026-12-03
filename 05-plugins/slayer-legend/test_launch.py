@@ -164,6 +164,11 @@ class Ports:
     async def analyse(self, fn, shot):
         return fn(shot)
 
+    async def focus(self):
+        return {"game": not self.seen or self.seen != "usb", "window":
+                "com.android.systemui/com.android.systemui.usb.UsbDebuggingActivity"
+                if self.seen == "usb" else "game"}
+
     async def focused(self):
         return not self.seen.startswith("chooser")
 
@@ -191,7 +196,7 @@ class Ports:
     async def close_crash(self, shot):
         return False
 
-    async def notify(self, text):
+    async def notify(self, text, priority=None):
         self.alerts.append(text)
 
     def spawn(self, coroutine):
@@ -286,6 +291,17 @@ class SignInLaunch(unittest.TestCase):
         seen = []
         _, _, state = launched(["other"] * 1000, after_stop=["battle"], inspect=seen.append)
         self.assertEqual((state["state"], seen[0].stops), ("done", 1))
+
+    def test_the_usb_debugging_prompt_is_the_users_one_critical_alert(self):
+        # 2026-12-03: another adb server's « Allow USB debugging? » over the
+        # game; the launch stopped and restarted it every 10 min.
+        seen = []
+        taps, alerts, state = launched(["usb"] * 200, inspect=seen.append)
+        self.assertEqual((taps, state["state"], getattr(seen[0], "stops", 0)), ([], "blocked", 0))
+        self.assertEqual(len(alerts), 1)
+        self.assertIn("Allow USB debugging", alerts[0])
+        self.assertTrue(launch.usb_prompt("com.android.systemui/com.android.systemui.usb.UsbDebuggingActivity"))
+        self.assertFalse(launch.usb_prompt("com.gear2.growslayer/x"))
 
     def test_a_quick_launch_is_never_stopped(self):
         seen = []

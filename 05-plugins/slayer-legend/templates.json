@@ -111,6 +111,7 @@
   "Lancement du jeu en cours": "Game launch under way",
   "Le jeu est sur l’écran de combat": "The game is on the battle screen",
   "Le jeu n’a pas atteint l’écran de combat en {minutes} minutes": "The game did not reach the battle screen in {minutes} minutes",
+  "Fenêtre Android « Allow USB debugging? » au premier plan : à fermer par toi": "Android's \"Allow USB debugging?\" prompt in front: yours to close",
   "Jeu bloqué {minutes} min sans écran de combat : arrêt forcé et réouverture": "Game stuck {minutes} min short of the battle screen: force-stopped and opened again",
   "Le jeu n’est pas au premier plan": "The game is not in front",
   "Le jeu plante encore après {tries} fermetures de sa fenêtre d’erreur": "The game still crashes after {tries} closings of its error window",
