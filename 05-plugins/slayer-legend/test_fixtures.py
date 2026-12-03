@@ -158,6 +158,8 @@ class Readings(unittest.TestCase):
                 for k, x in enumerate(range(a, b)):
                     out[(y * width + start + k) * 3:(y * width + start + k) * 3 + 3] = column(x, y)
         self.assertEqual(select.battle_stage((width, height, bytes(out)), NAMES), 1039)
+        # The real 1039 heading after Move (2026-12-03, read as nothing).
+        self.assertEqual(select.battle_stage(screen("battle_name_1039_480"), NAMES), 1039)
 
     def test_battle_stage_name_at_larger_capture_sizes(self):
         for name in ("battle_name_970_720", "battle_name_970_960"):

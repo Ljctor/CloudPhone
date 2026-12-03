@@ -213,7 +213,11 @@ def battle_stage(shot, names, shade=1.0):
     """The stage the battle screen's top names, or None. shade: the
     battle's brightness (screens.PARKED_SHADE under the Soul Weapon
     screen)."""
-    for text, _, _ in font.read(shot, BATTLE_NAME, level=WHITE_TEXT * shade, channel=min, caps=BATTLE_CAP):
+    # The stage list's font: the heading's F and z read as E and p (or ?)
+    # with the plain one (2026-12-03, real capture: « Eropen Eog Eorest
+    # XIX », 4 edits from the name, over the limit).
+    for text, _, _ in font.read(shot, BATTLE_NAME, level=WHITE_TEXT * shade, channel=min, caps=BATTLE_CAP,
+                                font=STAGE_NAME_FONT):
         words = text.split(" ")
         numeral = font.roman(words[-1]) if len(words) >= 2 else None
         region = which(" ".join(words[:-1]), names) if numeral else None
