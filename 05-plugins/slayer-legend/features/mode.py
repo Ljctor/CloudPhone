@@ -671,7 +671,18 @@ def mode(ports, rules, timer, values, mines, screens, scroll, loadouts, farming,
         status.update(mode=default, until=None)
         stage = loadouts["stage"](default) if default in ("mpw18", "mpw4", "soul") else None
         detail = ports.english(mines["state"]().get("message_t"))
-        await ports.notify(rules.back_text(why, default, stage, detail))
+        text = rules.back_text(why, default, stage, detail)
+        running = getattr(ports, "running", None)
+        closed = before == "free" and default != "free" and callable(running) and await running() is False
+        if closed:
+            # The user, 2026-12-03: the default mode takes over after free
+            # play while Slayer Legend is closed here, likely opened on
+            # another device: one critical alert (opening it here can log
+            # that other session out).
+            ports.log("warning", "Free play over with Slayer Legend closed (maybe open elsewhere): critical alert")
+            await ports.notify(rules.closed_text(text), priority="urgent")
+        else:
+            await ports.notify(text)
         await enter(default, before)
 
     def gold_facts(shot):

@@ -104,6 +104,9 @@ class MineEnds(unittest.TestCase):
                          "Closed Mine stopped: no way back into the mine (Dungeon screen not seen), "
                          "back to Gold Farming (stage 925)")
         self.assertEqual(rules.back_text("timer", "mpw18", 920), "Timer ended: back to Gear Farming (stage 920)")
+        self.assertEqual(rules.closed_text("Timer ended: back to Gear Farming (stage 920)"),
+                         "Timer ended: back to Gear Farming (stage 920). Slayer Legend is closed on the "
+                         "Cloud Phone: is it open elsewhere? Opening it here may log the other device out.")
 
 
 class Timer(unittest.TestCase):

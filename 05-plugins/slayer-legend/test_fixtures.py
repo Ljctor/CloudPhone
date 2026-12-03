@@ -136,6 +136,29 @@ class Readings(unittest.TestCase):
         for name in ("battle_name_920", "battle_name_920_b"):
             self.assertEqual(select.battle_stage(screen(name), NAMES), 920, name)
 
+    def test_a_long_heading_keeps_its_numeral(self):
+        # Real 2026-11-30: « Frozen Fog Forest IX » (1029). 2026-12-03 the
+        # heading of 1039 (XIX) ran past the box: its numeral was cut. The
+        # XIX heading is assembled from this capture's own glyphs (I at
+        # x 300-303, X at 305-312), centred like the game's.
+        shot = screen("battle_name_1029_480")
+        self.assertEqual(select.battle_stage(shot, NAMES), 1029)
+        width, height, pixels = shot
+        out = bytearray(pixels)
+
+        def column(x, y):
+            i = (y * width + x) * 3
+            return pixels[i:i + 3]
+        for y in range(60, 95):
+            for x in range(160, 326):
+                out[(y * width + x) * 3:(y * width + x) * 3 + 3] = column(155, y)
+            for x in range(168, 295):
+                out[(y * width + x - 5) * 3:(y * width + x - 5) * 3 + 3] = column(x, y)
+            for start, (a, b) in ((296, (305, 313)), (305, (300, 304)), (310, (305, 313))):
+                for k, x in enumerate(range(a, b)):
+                    out[(y * width + start + k) * 3:(y * width + start + k) * 3 + 3] = column(x, y)
+        self.assertEqual(select.battle_stage((width, height, bytes(out)), NAMES), 1039)
+
     def test_battle_stage_name_at_larger_capture_sizes(self):
         for name in ("battle_name_970_720", "battle_name_970_960"):
             shot = screen(name)

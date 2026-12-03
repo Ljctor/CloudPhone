@@ -261,6 +261,35 @@ class Switch(unittest.TestCase):
         self.assertEqual(len(h.farmed), 1)
         self.assertIn("Timer ended: back to free play", game.alerts)
 
+    def test_free_play_over_with_the_game_closed_is_one_critical_alert(self):
+        # The user, 2026-12-03: the default mode takes over after free play
+        # while Slayer Legend is closed here: maybe opened elsewhere.
+        for closed in (True, False):
+            game = SlowGame(stage=905, preset="IV")
+            h = harness(game)
+            sent = []
+            plain = h.ports.notify
+
+            async def notify(text, actions=None, priority=None):
+                sent.append((text, priority))
+                await plain(text)
+
+            async def running():
+                return not closed
+            h.ports.notify, h.ports.running = notify, running
+
+            async def go():
+                await h.post({"mode": "free", "until": h.ports.clock.wall() + 120})
+                await h.clock.until(lambda: any(t.startswith("Timer ended") for t, _ in sent), 600)
+            asyncio.run(go())
+            back = [(t, p) for t, p in sent if t.startswith("Timer ended")]
+            self.assertEqual(len(back), 1, sent)
+            if closed:
+                self.assertEqual(back[0][1], "urgent")
+                self.assertIn("Slayer Legend is closed on the Cloud Phone", back[0][0])
+            else:
+                self.assertEqual(back[0], ("Timer ended: back to Gear Farming (stage 905)", None))
+
     def test_mpw4_as_the_default_needs_its_stage(self):
         game = SlowGame(stage=905, preset="IV")
         h = harness(game)

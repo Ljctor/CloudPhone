@@ -62,7 +62,11 @@ MOVE_X = (0.70, 0.86)
 MOVE_TAP_X = 0.78
 MOVE_BELOW = (-0.012, 0.075)
 MOVE_HEIGHT = 0.035
-BATTLE_NAME = (0.315, 0.066, 0.655, 0.088)
+# The heading is centred (x 240 at 480): « Frozen Fog Forest IX » ends at
+# x 312 (real capture, 2026-11-30); XIX and XVIII run past 0.655 (314),
+# which cut their numeral (2026-12-03: stage 1039 « not opened », 45 times
+# in a day). The boss icon starts at x 327.
+BATTLE_NAME = (0.315, 0.066, 0.678, 0.088)
 BATTLE_CAP = (0.009, 0.014)
 WHITE_TEXT = 200
 PER_REGION = 20

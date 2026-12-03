@@ -462,6 +462,9 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None, writ
                 if seen != target:
                     ports.log("normal", f"Stage change: stage {target} not opened by the game "
                               f"(read after Move: {seen or 'nothing'})")
+                    # 2026-12-03: 45 times on stage 1039 in one day, the
+                    # screen never kept: kept now (failures/, hourly).
+                    keep("stage_move_unread", shot)
                     raise Stop("stage {stage} non ouvert par le jeu (lu après Move : {seen})", stage=target,
                                seen=seen or t("rien"))
                 noted({"stage": target})

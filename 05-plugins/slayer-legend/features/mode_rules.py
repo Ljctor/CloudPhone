@@ -324,6 +324,13 @@ def back_text(why, default, stage=None, detail=""):
     return f"{reason}, {back}" if why in ("mine no feather", "mine entry") else f"{reason}: {back}"
 
 
+def closed_text(back):
+    """The critical alert when free play ends with the game closed here
+    (the user, 2026-12-03): it may be open on another device."""
+    return (f"{back}. Slayer Legend is closed on the Cloud Phone: is it open elsewhere? "
+            "Opening it here may log the other device out.")
+
+
 # The colour of the mode's lines on the overlay (GET /mode's tone): "ok"
 # (white mode name) while the mode runs and the watchdog sees nothing
 # wrong, "hold" (blue) while the plugin holds its taps because the user
