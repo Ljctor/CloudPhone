@@ -338,6 +338,55 @@ def crystals(shot, index):
     return [tuple(m) for m in merged]
 
 
+# An orange (higher rarity) card draws its cells as dim pyramids joined by
+# bright bars (real Transition capture, 2026-12-05, O Lv.62: pyramids
+# under r+g 84, bars 20 x 3 px at 51,45,34): the facets above read the bars'
+# middles, a diamond. A bar joins two cells one pitch apart along it, the
+# pitch its length plus the pyramids' 9 px (29 px between cells there).
+LINK_LONG, LINK_SHORT, LINK_GAP = 12, 6, 9
+
+
+def _link_drawing(shot, index):
+    """The card's shape read from the bars between its cells, normalised;
+    None without such bars or off a lattice."""
+    x0, y0 = _card_px(shot, index)
+    lit = {(x, y) for x in range(x0 + 10, x0 + 62) for y in range(y0 + 3, y0 + 56)
+           if not (x > x0 + 50 and y < y0 + 20) and sum(_pixel(shot, x, y)[:2]) >= 84}
+    bars, seen = [], set()
+    for start in sorted(lit):
+        if start in seen:
+            continue
+        group, todo = [], [start]
+        while todo:
+            x, y = todo.pop()
+            if (x, y) in seen or (x, y) not in lit:
+                continue
+            seen.add((x, y))
+            group.append((x, y))
+            todo.extend(((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)))
+        xs, ys = [x for x, _ in group], [y for _, y in group]
+        wide, tall = max(xs) - min(xs) + 1, max(ys) - min(ys) + 1
+        if max(wide, tall) >= LINK_LONG and min(wide, tall) <= LINK_SHORT:
+            bars.append(((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, wide >= tall, max(wide, tall)))
+    if not bars:
+        return None
+    pitch = sum(length for *_, length in bars) / len(bars) + LINK_GAP
+    points = []
+    for mx, my, flat, _ in bars:
+        for side in (-0.5, 0.5):
+            point = (mx + side * pitch, my) if flat else (mx, my + side * pitch)
+            if not any(abs(point[0] - q[0]) < pitch / 3 and abs(point[1] - q[1]) < pitch / 3 for q in points):
+                points.append(point)
+    left, top = min(x for x, _ in points), min(y for _, y in points)
+    cells = set()
+    for x, y in points:
+        col, row = (x - left) / pitch, (y - top) / pitch
+        if abs(col - round(col)) > 0.3 or abs(row - round(row)) > 0.3:
+            return None
+        cells.add((round(row), round(col)))
+    return sorted(cells) if len(cells) == len(points) and len(cells) <= 6 else None
+
+
 def _drawing(shot, index):
     """The card's shape: its crystals on their own lattice (the spacing of
     the two closest), normalised (top left at (0, 0)), or None."""
@@ -537,6 +586,10 @@ def cards(shot, shapes):
         lit = bright(shot, index)
         cells = None if lit else _drawing(shot, index)
         found = shape_of(cells, shapes) if cells else None
+        if not lit and not found:
+            linked = _link_drawing(shot, index)
+            found = shape_of(linked, shapes) if linked else None
+            cells = linked if found else cells
         out.append({"index": index, "shape": found[0] if found else None, "rotation": found[1] if found else None,
                     "cells": cells, "level": None if lit else level(shot, index), "locked": locked(shot, index),
                     "placed": placed(shot, index), "kind": None if lit else kind(shot, index), "bright": lit})

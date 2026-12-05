@@ -370,5 +370,20 @@ class LiveEcstasyInventory(unittest.TestCase):
                 self.assertEqual(len(es.crystals(shot, 5)), 4)
 
 
+    def test_an_orange_o_card_reads_from_its_bars(self):
+        # 2026-12-05: Transition's fifth card, an orange O Lv.62 drawn as dim
+        # pyramids joined by bright bars, read as nothing; every stage
+        # change stopped on « piece(s) unreadable: #5 » all night.
+        for width, height in ((480, 1040), (720, 1560)):
+            with self.subTest(width=width):
+                shot = resized(fixtures.screen("eg_orange_o_cards"), width, height)
+                cards = es.cards(shot, TABLE["shapes"])
+                self.assertEqual([card["shape"] for card in cards], ["L", "I", "O", "L", "O", "I", "I", "L"])
+                self.assertEqual([card["level"] for card in cards], [60, 59, 60, 62, 62, 60, 59, 59])
+                self.assertEqual([card["locked"] for card in cards], [True] * 8)
+                self.assertEqual([card["placed"] for card in cards],
+                                 [False, True, False, True, False, True, True, False])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -29,6 +29,23 @@ class EngravingDetection(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(game.state["screen"], "soul")
         self.assertFalse(api["soul_verification_needed"]("soul"))
 
+    async def test_a_failed_periodic_engraving_check_never_stops_the_stage(self):
+        # 2026-12-04/05: one unreadable card stopped every stage change all
+        # night (low stage farmed 10 h). The stage is changed anyway; the
+        # setup still fails on the engraving after it.
+        game, _, api, _ = self.build(empty=False)
+        self.assertEqual((await api["soul_weapon"]("mpw18"))["result"], "done")
+        game.now += 300
+        self.assertTrue(api["soul_verification_needed"]("mpw18"))
+        for card in game.state["engraving"]["cards"]:
+            if card["index"] == 4:
+                card["shape"] = None
+        game.state.update(screen="battle", panel=None)
+        result = await api["farm"](940, None, "mpw18")
+        self.assertIn("stage", result["timings"], result)
+        self.assertEqual(result["result"], "failed")
+        self.assertFalse(result["verified_setup"])
+
     async def test_periodic_check_detects_and_repairs_empty_grid_without_user_input(self):
         game, _, api, _ = self.build()
         self.assertEqual((await api["soul_weapon"]("mpw18"))["result"], "done")

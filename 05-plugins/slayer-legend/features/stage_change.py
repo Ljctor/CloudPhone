@@ -872,7 +872,24 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None, writ
         # A restarted game may already be on battle with an unfinished grid.
         # Restore its completion bonus before unrelated stage/preset gates
         # can stop the full transaction. This stays inside the same lease.
-        steps = ([("engraving_recovery", lambda: equip_soul_weapon(mode, target))]
+        async def engraving_first():
+            # Never a gate on the stage (2026-12-04/05: one unreadable card
+            # stopped every stage change all night; low stage farmed for
+            # 10 h). Its failure is logged; the soul weapon step after the
+            # stage tries again and fails the setup if it still is not ready.
+            try:
+                await equip_soul_weapon(mode, target)
+            except Blocked:
+                raise
+            except Stop as e:
+                # An interrupted grid (recovery required) still stops: the
+                # game sits on it, and the stage cannot be reached past it.
+                if recovery.get("required"):
+                    raise
+                ports.log("warning", f"Stage change: engraving before the stage failed ({ports.english(e.t)}); "
+                                     "stage changed anyway")
+
+        steps = ([("engraving_recovery", engraving_first)]
                  if recovery.get("required") or soul_verification_needed(mode, target) else [])
         if preset:
             steps.append(("preset_preflight", lambda: preflight_preset(preset)))
