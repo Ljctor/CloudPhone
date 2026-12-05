@@ -565,12 +565,40 @@ def kind(shot, index):
     return None
 
 
+# The card's rarity, by its frame's colour inside its left edge (mean of
+# x0, y0+20..60). The game's rarities, weakest first (the user,
+# 2026-12-05): white, green, orange, purple, red, blue; only blue ones are
+# used. Calibrated on real captures: blue (9,12,49) and (18,22,75), lit
+# (45,62,248); orange (50,27,12); purple (36,5,51); red (50,0,0). White and
+# green are not yet seen: any clear non-blue tint reads "other".
+@calibrated
+def rarity(shot, index):
+    """"blue", "orange", "purple", "red", "other" (a clear non-blue frame)
+    or None."""
+    x0, y0 = _card_px(shot, index)
+    height = shot[1]
+    scale = height / HEIGHT
+    pixels = [_pixel(shot, x0, y0 + int(dy * scale)) for dy in range(20, 60)]
+    r, g, b = (sum(p[k] for p in pixels) / len(pixels) for k in range(3))
+    if b >= r + 25 and b >= g + 25:
+        return "blue"
+    if r >= g + 20 and b >= g + 20:
+        return "purple"
+    if r >= g + 30 and r >= b + 30:
+        return "red"
+    if r >= b + 25 and g >= b + 8 and r >= g + 10:
+        return "orange"
+    if max(r, g, b) - min(r, g, b) >= 15 or min(r, g, b) >= 40:
+        return "other"
+    return None
+
+
 KINDS = {"I": "gold", "L": "atk"}
 
 
 def _unread_cards():
     return [{"index": index, "shape": None, "rotation": None, "cells": None, "level": None, "locked": None,
-             "placed": None, "kind": None, "bright": None} for index in range(8)]
+             "placed": None, "kind": None, "bright": None, "rarity": None} for index in range(8)]
 
 
 @calibrated
@@ -592,7 +620,8 @@ def cards(shot, shapes):
             cells = linked if found else cells
         out.append({"index": index, "shape": found[0] if found else None, "rotation": found[1] if found else None,
                     "cells": cells, "level": None if lit else level(shot, index), "locked": locked(shot, index),
-                    "placed": placed(shot, index), "kind": None if lit else kind(shot, index), "bright": lit})
+                    "placed": placed(shot, index), "kind": None if lit else kind(shot, index), "bright": lit,
+                    "rarity": rarity(shot, index)})
     return out
 
 

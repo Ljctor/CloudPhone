@@ -88,6 +88,27 @@ class Choose(unittest.TestCase):
         self.assertTrue(rules.check(OLD_GRID, cards, GOLD, VISION["cells"], "Vision", "Gold-balanced", gold=True))
 
 
+    def test_only_blue_cards_count(self):
+        # The user, 2026-12-05: rarities white, green, orange, purple, red,
+        # blue; only blue ones are used. A higher-level orange card is never
+        # chosen, and an unreadable one never blocks.
+        cards = changed(ATK_CARDS, c2={"level": 62, "rarity": "orange"})
+        self.assertNotIn(2, rules.choose(cards, GOLD, gold=True)["I"])
+        unread = changed(OLD_CARDS, c2={"level": None, "shape": None, "rarity": "orange"})
+        self.assertNotEqual(step(OLD_GRID, unread), ("fail", rules.t("pièce(s) illisible(s) : n°{numbers}", numbers="3")))
+        self.assertNotIn(rules.t("une pièce illisible"),
+                         rules.check(OLD_GRID, unread, GOLD, VISION["cells"], "Vision", "Gold-balanced", gold=True))
+
+    def test_the_real_orange_card_leaves_transition_ready(self):
+        # 2026-12-05 capture: Transition Gold-balanced in place, card #5 an
+        # orange O Lv.62.
+        shot = fixtures.screen("eg_orange_o_cards")
+        cards = es.cards(shot, SHAPES)
+        self.assertEqual([card["rarity"] for card in cards], ["blue"] * 4 + ["orange"] + ["blue"] * 3)
+        unread = changed(cards, c4={"shape": None, "level": None})
+        self.assertNotIn(4, [i for ids in rules.choose(unread, GOLD, gold=True).values() for i in ids])
+
+
 class NextStep(unittest.TestCase):
     def test_placed_lower_gold_card_is_replaced_by_higher_non_gold(self):
         # The exact layout is already right, but its Lv39 Gold bar must

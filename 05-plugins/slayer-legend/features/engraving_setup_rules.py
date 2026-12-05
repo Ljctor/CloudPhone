@@ -7,7 +7,8 @@ The screen (engraving_screen.py) gives the grid (each cell "piece",
 orientation whatever the piece's orientation in the grid; the slots keep
 their card when a piece is taken out or placed.
 
-- choose(): for each shape the variant needs, its highest-level cards.
+- choose(): for each shape the variant needs, its highest-level cards,
+  blue ones only (ignored(): another rarity read is never used).
   At equal level a Gold variant prefers the gold option (coin icon),
   then a placed card, then the first. An option never outranks a level.
 - next_step(): the next move, from a fresh reading:
@@ -83,12 +84,20 @@ def gold_variant(name):
     return str(name or "").startswith("Gold")
 
 
+def ignored(card):
+    """A card read as another rarity than blue: never chosen, its shape and
+    level never needed (the user, 2026-12-05: rarities white, green,
+    orange, purple, red, blue, weakest first; only blue ones are used). A
+    rarity unread (None) or not given counts as blue, as before."""
+    return card.get("rarity", "blue") not in ("blue", None)
+
+
 def choose(cards, variant, gold=False):
     """{shape: [card indices]}: the chosen cards of each needed shape (see
     the module's docstring); fewer when the inventory lacks some."""
     out = {}
     for shape, count in needed(variant).items():
-        same = [card for card in cards if card["shape"] == shape and card["level"] is not None]
+        same = [card for card in cards if card["shape"] == shape and card["level"] is not None and not ignored(card)]
         same.sort(key=lambda card: (-card["level"], gold and card.get("kind") != GOLD, not card["placed"],
                                     card["index"]))
         out[shape] = [card["index"] for card in same[:count]]
@@ -133,7 +142,8 @@ def next_step(grid, cards, variant, shapes, gold=False, probed=()):
     unsure = [card["index"] for card in cards if card["locked"] is None]
     if unsure:
         return ("fail", t("cadenas illisible : n°{numbers}", numbers=_numbers(unsure)))
-    unread = [card["index"] for card in cards if card["shape"] is None or card["level"] is None]
+    unread = [card["index"] for card in cards
+              if (card["shape"] is None or card["level"] is None) and not ignored(card)]
     if unread:
         return ("fail", t("pièce(s) illisible(s) : n°{numbers}", numbers=_numbers(unread)))
     chosen = choose(cards, variant, gold)
@@ -389,7 +399,7 @@ def check(grid, cards, variant, pattern, name, variant_name, gold=False):
         problems.append(t("pas lue(s) verrouillée(s) : n°{numbers}", numbers=_numbers(unlocked)))
     if {cell for cell, state in grid["cells"].items() if state != "none"} != {tuple(c) for c in pattern}:
         problems.append(t("la grille lue n’a pas la forme de {name}", name=name))
-    if any(card["shape"] is None or card["level"] is None for card in cards):
+    if any((card["shape"] is None or card["level"] is None) and not ignored(card) for card in cards):
         problems.append(t("une pièce illisible"))
         return problems
     chosen = choose(cards, variant, gold)

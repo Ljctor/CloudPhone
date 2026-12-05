@@ -66,7 +66,7 @@ class NativeSizes(unittest.TestCase):
             card = es.cards(native, TABLE["shapes"])[1]
             self.assertEqual(card, {"index": 1, "shape": "J", "rotation": 0,
                 "cells": [(0, 1), (1, 1), (2, 0), (2, 1)], "level": 56,
-                "locked": True, "placed": False, "kind": "atk", "bright": False})
+                "locked": True, "placed": False, "kind": "atk", "bright": False, "rarity": "purple"})
         unread = es.cards(resized(original, 360, 780), TABLE["shapes"])[1]
         self.assertIsNone(unread["shape"])
         self.assertIsNone(unread["level"])
