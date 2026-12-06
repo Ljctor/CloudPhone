@@ -86,6 +86,15 @@ SCREENS = {
 
 
 class Mapping(unittest.TestCase):
+    def test_a_soul_weapon_card_shown_is_never_told_as_a_weapon_change(self):
+        # 2026-12-06: « User changed soul_weapon_selected from Vigor to
+        # Transition » read as Vigor bought or equipped; it was only the
+        # card browsed in the list.
+        line = rules.change_line("soul_weapon_selected", "Vigor", "Transition")
+        self.assertNotIn("User changed", line)
+        self.assertIn("nothing equipped", line)
+        self.assertEqual(rules.change_line("preset", "III", "IV"), "User changed preset from III to IV")
+
     def test_real_top_bar_resources_are_scanned(self):
         shot = screen("top_currencies_battle", "battle_menu_labels", "battle_mana_bar")
         _, readings, ran = reader_module.read_all(screens, rules, READERS, shot)

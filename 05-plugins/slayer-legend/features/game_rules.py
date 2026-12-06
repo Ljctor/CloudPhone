@@ -347,6 +347,11 @@ def answer(facts):
 
 def change_line(field, before, after):
     """The log line for a value the user changed in the game."""
+    if field == "soul_weapon_selected":
+        # Only the card shown in the Soul Weapon list (its highlighted
+        # cell): nothing bought nor equipped (2026-12-06, read as a weapon
+        # change). The equipped one is soul_weapon_equipped.
+        return f"Soul Weapon list: card shown {short(before)} → {short(after)} (browsing only, nothing equipped)"
     return f"User changed {field} from {short(before)} to {short(after)}"
 
 
