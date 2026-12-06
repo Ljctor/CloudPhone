@@ -299,7 +299,7 @@ class ActualNativeCaptures(unittest.TestCase):
                 self.assertLess(x, .15)
 
     def test_real_native_names_and_exact_identity_negatives(self):
-        for fixture, expected in [("sw_name_ambition_720", "Ambition"),
+        for fixture, expected in [("sw_name_ambition_720", "Ambition"), ("sw_name_vow_480", "Vow"),
                                   ("sw_name_wild_720", "Wild"),
                                   ("sw_name_temptation_720", "Temptation")]:
             with self.subTest(fixture=fixture):
@@ -433,7 +433,10 @@ class Plan(unittest.TestCase):
         self.assertIn("étiquette", french(self.plan(view("Ambition", 2))[1]))
         self.assertIn("pas reconnu", french(self.plan(view(opened=False))[1]))
         self.assertIn("partagé", french(self.plan(view("Grand", 0), target="Silence")[1]))
-        self.assertIn("illisible", french(self.plan(view(None, 1))[1]))
+        # A selected name unread: a neighbour cell, then a failure.
+        self.assertEqual(self.plan(view(None, 1)), ("select", 2))
+        self.assertIn("illisible", french(self.plan(view(None, 1), memory=dict(rules.fresh_memory(None),
+                                                                                unread=rules.UNREAD_MOST))[1]))
         self.assertIn("liste", french(self.plan(view("Grand", None, count=0))[1]))
 
     def test_select_and_scroll(self):
@@ -613,7 +616,8 @@ def fake_reader(game):
                     "rows": [], "badge": None}
         text, box = tag_of(s)
         entry = next(e for e in TABLE["weapons"] if e["id"] == s["selected"])
-        return {"open": True, "selected": None if s["name_unread"] else entry["name"],
+        return {"open": True, "selected": None if s["name_unread"] or s["selected"] in s.get("unread_ids", ())
+                else entry["name"],
                 "owned": 1 if s["selected"] in s["owned"] | {s["equipped"]} else 0, "tag": text, "tag_box": box,
                 "tags": [box] if box else [],
                 "rows": [{k: c[k] for k in ("top", "bottom", "selected")} for c in s["cells"]], "badge": None}
@@ -944,6 +948,14 @@ class Sequence(unittest.TestCase):
             self.assertEqual(answer["result"], "failed", state)
             self.assertNotIn(("soul_weapon", "equip"), game.moves)
             self.assertEqual(game.state["equipped"], AMBITION)
+
+    def test_one_unreadable_name_on_the_way_is_skipped(self):
+        # 2026-12-06: Vow's name read « Vgw »; every switch stopped all
+        # night on it. Its neighbour is read instead and the target reached.
+        game = Game(selected=GRAND, equipped=20, unread_ids={GRAND - 1})
+        answer, _ = equip(game, "mpw18")
+        self.assertEqual(answer["result"], "done", answer)
+        self.assertEqual(game.state["equipped"], AMBITION)
 
     def test_input_during_select_readback_stops_before_second_observation(self):
         game = Game(screen="soul", selected=GRAND)

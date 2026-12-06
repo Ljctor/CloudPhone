@@ -203,7 +203,10 @@ def soul_weapon(ports, screens, reader, rules, table, helpers, engraving=None):
             seen = await ports.analyse(view_of, shot)
             require_current()
             polls += 1
-            if seen.get("selected") and rules.progressed(before, seen):
+            # A new selected cell whose name does not read is still a move
+            # that took (the plan skips it to a neighbour).
+            if (seen.get("selected") or (move == "select" and rules.selected_row(seen) is not None)) \
+                    and rules.progressed(before, seen):
                 changed_seen = True
                 if last is not None and rules.signature(last) == rules.signature(seen):
                     return shot, seen
@@ -483,7 +486,7 @@ def soul_weapon(ports, screens, reader, rules, table, helpers, engraving=None):
             require_current_observation()
             if moves == 0 and equipment_proof_current(view):
                 break
-            memory = rules.observe(memory, view, order)
+            memory = rules.unread(rules.observe(memory, view, order), view)
             step = rules.plan(view, target, memory, order, reader.TAG_LEARNED)
             if step[0] == "done":
                 break

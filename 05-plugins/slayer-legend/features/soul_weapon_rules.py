@@ -31,6 +31,8 @@ changes nothing (progressed).
 """
 
 MOST_MOVES = 10
+# Selected cells whose name does not read, skipped to a neighbour, at most.
+UNREAD_MOST = 3
 # Seconds between two looks while waiting for what a move should show,
 # and how long at most.
 POLL = 0.25
@@ -88,6 +90,14 @@ def observe(memory, view, names):
     return memory
 
 
+def unread(memory, view):
+    """The memory once view is seen with its selected cell's name unread."""
+    memory = dict(memory)
+    if selected_row(view) is not None and not view.get("selected"):
+        memory["unread"] = memory.get("unread", 0) + 1
+    return memory
+
+
 def scrolled(memory):
     memory = dict(memory)
     memory["scrolls"] += 1
@@ -132,7 +142,12 @@ def plan(view, target, memory, names, tag_learned=False):
     if memory.get("direction") == "unknown":
         return ("fail", t("la liste ne suit pas l’ordre des armes"))
     if row is not None and name is None:
-        return ("fail", t("nom de l’arme sélectionnée illisible"))
+        # One weapon's name the reader does not know (2026-12-06: Vow read
+        # « Vgw », every switch stopped all night): a neighbour cell is
+        # read instead, at most UNREAD_MOST times in a sequence.
+        if memory.get("unread", 0) >= UNREAD_MOST or len(rows) < 2:
+            return ("fail", t("nom de l’arme sélectionnée illisible"))
+        return ("select", row + 1 if row + 1 < len(rows) else row - 1)
     if row is None:
         # The selection is out of view (or none): pick one cell to read.
         return ("select", len(rows) // 2)
