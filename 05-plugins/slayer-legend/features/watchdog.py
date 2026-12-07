@@ -108,7 +108,7 @@ def watchdog(ports, screens, stage, rules, numeral_of, modes, mines, launches, l
               "bar": rules.bar_fresh(), "relaunched_at": None,
               "policy_block": copy.deepcopy(saved_block), "last_input": None,
               "observed_input": None, "menu_confirm_at": None,
-              "notice_wall": None, "notice_attempt": None, "notice_mode": None, "observed": None,
+              "notice_wall": None, "notice_attempt": None, "notice_mode": None, "observed": None, "reminders": 0,
               "critical_observation": None, "entry_mode": None, "entry_since": None,
               "setup_failure": None, "verification_since": None,
               "process_probe_at": None, "process_running": None,
@@ -135,10 +135,13 @@ def watchdog(ports, screens, stage, rules, numeral_of, modes, mines, launches, l
             block_context = copy.deepcopy(block) if block else None
             if periodic:
                 if not reminder_wanted():
+                    status["reminders"] = 0
                     return False
+                if status["notice_mode"] != name:
+                    status["reminders"] = 0
                 last = status["notice_wall"] if status["notice_mode"] == name else None
                 attempt = status["notice_attempt"] if status["notice_mode"] == name else None
-                if ((last is not None and now - last < rules.REMIND_EVERY)
+                if ((last is not None and now - last < rules.remind_gap(status["reminders"]))
                         or attempt is not None and now - attempt < 30):
                     return False
             status["notice_mode"], status["notice_attempt"] = name, now
@@ -153,6 +156,7 @@ def watchdog(ports, screens, stage, rules, numeral_of, modes, mines, launches, l
                 return False
             if delivered:
                 status["notice_wall"] = ports.clock.wall()
+                status["reminders"] = status["reminders"] + 1 if periodic else 0
                 if family and periodic:
                     memory["incidents"] = {**memory.get("incidents", {}), family: status["notice_wall"]}
                 if block and active_policy_block() is block and block == block_context:
@@ -194,7 +198,7 @@ def watchdog(ports, screens, stage, rules, numeral_of, modes, mines, launches, l
             delay = rules.EVERY
             if status["notice_mode"] == mode_now():
                 wall = ports.clock.wall()
-                due = max((status["notice_wall"] or wall) + rules.REMIND_EVERY,
+                due = max((status["notice_wall"] or wall) + rules.remind_gap(status["reminders"]),
                           (status["notice_attempt"] or wall) + 30)
                 if due > wall:
                     delay = min(delay, due - wall)

@@ -60,6 +60,14 @@ NO_CAPTURE = {"adb": True, "running": True, "focused": True, "screen": None}
 E = rules.EVERY
 
 
+def spaced(times):
+    """The reminders of one unresolved block: 2 min after the first, then
+    further and further apart (rules.REMIND_GAPS; 2026-12-07: 200 phone
+    alerts in one night at one every 2 min)."""
+    return all(b - a >= rules.REMIND_GAPS[min(i, len(rules.REMIND_GAPS) - 1)]
+               for i, (a, b) in enumerate(zip(times, times[1:])))
+
+
 class Watch:
     """The watchdog's rules on virtual time: one look every rules.EVERY
     seconds; inputs and the lease as the script says."""
@@ -358,7 +366,7 @@ class ProgressObservation(unittest.TestCase):
         w = Watch()
         w.looks({**BATTLE, "progress_unverified": True}, 26)
         times = [at for at, _, _, _, notify in w.records if notify]
-        self.assertEqual(times, [15, 135, 255, 375])
+        self.assertEqual(times, [15, 135])
         self.assertEqual(w.repairs, [])
 
     def test_missing_bar_does_not_apply_outside_combat(self):
@@ -385,14 +393,22 @@ class AlertReminders(unittest.TestCase):
         self.assertEqual(len(w.alerts()), 2)
         self.assertEqual(w.memory["alerts"], 2)
 
+    def test_a_night_blocked_is_a_handful_of_alerts_not_hundreds(self):
+        # 2026-12-06/07: blocked from 23:00 (Google sign-in), one alert
+        # every 2 min, 200 phone alerts and the day's quota spent.
+        w = Watch(available=())
+        w.looks(GONE, 9 * 60 * 60 // E)
+        self.assertLessEqual(len(w.alerts()), 7)
+
     def test_twelve_hours_repeat_every_two_minutes_without_repairs(self):
         for seen in (GONE, OTHER, NO_ADB, {**BATTLE, "stalled": 90}):
             with self.subTest(seen=seen):
                 w = Watch(available=())
                 w.looks(seen, 12 * 60 * 60 // E)
                 times = [at for at, _, _, _, notify in w.records if notify]
-                self.assertGreater(len(times), 350)
-                self.assertEqual(set(b - a for a, b in zip(times, times[1:])), {120})
+                # 2 min, 10 min, 30 min, 1 h, then every 4 h: a dozen, not 360.
+                self.assertTrue(5 <= len(times) <= 8, times)
+                self.assertEqual([b - a for a, b in zip(times, times[1:])][:5], list(rules.REMIND_GAPS))
                 self.assertEqual(w.repairs, [])
 
     def test_changed_failure_family_is_announced_independently(self):
@@ -413,7 +429,7 @@ class AlertReminders(unittest.TestCase):
             self.assertEqual(w.alerts(), [])
             w.looks(seen, 18)
             times = [at for at, _, _, _, notify in w.records if notify]
-            self.assertEqual(times, [150, 270, 390])
+            self.assertEqual(times, [150, 270])
             self.assertEqual(w.repairs, [])
 
     def test_free_play_stops_reminders_and_keeps_gateway_alert_total(self):
@@ -1408,36 +1424,36 @@ class RuntimeRecovery(unittest.TestCase):
     def test_long_running_repair_keeps_passive_two_minute_reminders_alive(self):
         _, alerts, _ = self.looks(3, "on", stage=940, repair_pause=[120, 120, 120])
         times = [at for at, active in zip(self.alert_times, self.notice_during_repair) if active]
-        self.assertEqual(len(times), 3, alerts)
-        self.assertTrue(all(b - a == 120 for a, b in zip(times, times[1:])))
+        self.assertEqual(len(times), 2, alerts)
+        self.assertTrue(spaced(times))
 
     def test_long_running_launch_keeps_passive_two_minute_reminders_alive(self):
         _, alerts, _ = self.looks(8, "on", game=False, launched=True, launch_pause=[120, 120, 120])
         times = [at for at, active in zip(self.alert_times, self.notice_during_repair) if active]
-        self.assertGreaterEqual(len(times), 3, alerts)
-        self.assertTrue(all(b - a == 120 for a, b in zip(times, times[1:])))
+        self.assertGreaterEqual(len(times), 2, alerts)
+        self.assertTrue(spaced(times))
 
     def test_known_game_absence_keeps_reminders_during_long_mode_entry(self):
         moving = [False]
         _, alerts, _ = self.looks(8, "on", game=False, launched=True, launch_pause=[120, 120, 120],
                                  entering=lambda look: moving[0], on_repair=lambda: moving.__setitem__(0, True))
         times = [at for at, active in zip(self.alert_times, self.notice_during_repair) if active]
-        self.assertEqual(len(times), 3, alerts)
-        self.assertTrue(all(b - a == 120 for a, b in zip(times, times[1:])))
+        self.assertEqual(len(times), 2, alerts)
+        self.assertTrue(spaced(times))
 
     def test_entry_independently_detects_game_process_loss_and_reminds(self):
         _, alerts, _ = self.looks(28, "on", entering=True, process_running=False, yield_clock=True)
-        self.assertGreaterEqual(len(alerts), 3)
-        self.assertTrue(all(b - a == 120 for a, b in zip(self.alert_times, self.alert_times[1:])))
+        self.assertGreaterEqual(len(alerts), 2)
+        self.assertTrue(spaced(self.alert_times))
         self.assertEqual(self.farmed, [])
         self.assertEqual(self.launches, [], "the passive monitor cannot launch during mode entry")
 
     def test_alive_game_with_unverified_entry_gets_bounded_passive_reminders(self):
         _, alerts, _ = self.looks(28, "on", entering=True, process_running=True, yield_clock=True)
-        self.assertGreaterEqual(len(alerts), 3)
+        self.assertGreaterEqual(len(alerts), 2)
         self.assertGreaterEqual(self.alert_times[0], 120)
         self.assertLessEqual(self.alert_times[0], 135)
-        self.assertTrue(all(b - a == 120 for a, b in zip(self.alert_times, self.alert_times[1:])))
+        self.assertTrue(spaced(self.alert_times))
         self.assertFalse(any("game is not running" in text.lower() for text in alerts))
         self.assertEqual(self.farmed, [])
         self.assertEqual(self.launches, [])
@@ -1455,8 +1471,8 @@ class RuntimeRecovery(unittest.TestCase):
         _, alerts, _ = self.looks(24, "on", stage=940)
         notices = [look for look, alert in zip(self.alert_looks, alerts)
                    if "wrong stage" in alert or "Redirecting" in alert]
-        self.assertGreaterEqual(len(notices), 3)
-        self.assertTrue(all((b - a) * E >= rules.REMIND_EVERY for a, b in zip(notices, notices[1:])))
+        self.assertGreaterEqual(len(notices), 2)
+        self.assertTrue(spaced([look * E for look in notices]))
 
     def test_failed_delivery_retries_after_thirty_seconds_without_acknowledging_incident(self):
         _, alerts, _ = self.looks(10, "on", stage=940,
@@ -1689,7 +1705,7 @@ class StageProgressBar(GoldTrigger):
             w.look({**BATTLE, "stalled": look * E, "auto": None})
         times = [at for at, _, text, params, notify in w.records
                  if notify and "stalled" in said(text, params)]
-        self.assertEqual(times, list(range(15, 130 * E, 120)))
+        self.assertEqual(times, [15, 135, 735])
         w.looks(BATTLE, rules.RECOVERED_AFTER)
         self.assertEqual(w.alerts()[-1], ("normal", "Gear Farming: monitoring is stable again"))
 
@@ -2166,7 +2182,8 @@ class Modes(unittest.TestCase):
         self.assertGreaterEqual(times[1] - times[0], rules.DELAYS[1] * (1 - rules.JITTER))
         w.looks(GONE, 5)
         w.looks(CRASH, 5)
-        self.assertEqual(len([a for a in w.alerts() if "in front" in a[1]]), 4, "unresolved absence repeats every two minutes")
+        self.assertEqual(len([a for a in w.alerts() if "in front" in a[1]]), 2,
+                         "unresolved absence: again after 2 min, then spaced out")
 
     def test_the_mine_relaunches_a_game_back_on_its_title_screen(self):
         w = Watch(profile=rules.profile(None, None, "mine"), available=ALL + ("mine_relaunch",))

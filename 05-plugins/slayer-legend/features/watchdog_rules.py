@@ -74,8 +74,9 @@ Android crash window, the title, sign-in and save screens, a game menu, the batt
 screen (Power Saving Mode needs none).
 
 - A symptom ALERT_AFTER looks in a row (ALERT_AFTER_OTHER for another
-  screen) announces its family, then repeats every REMIND_EVERY seconds
-  while unresolved. Different families are independent. Short healthy
+  screen) announces its family, then repeats while unresolved after
+  REMIND_EVERY seconds, then 10 min, 30 min, 1 h and every 4 h
+  (REMIND_GAPS). Different families are independent. Short healthy
   interruptions do not reset the interval; durable recovery clears it and
   announces recovery once. Missing captures or uncertain focus become an
   alert-only monitoring incident after REMIND_EVERY seconds. No reminder
@@ -243,6 +244,16 @@ ERRORS = ("adb_missing", "anr", "after_mode_screen", "progress_stalled", "unexpe
 TIERED = ("progress_stalled",)
 # Repeated unresolved incidents are reported on wall time, never per frame.
 REMIND_EVERY = 120
+# The same unresolved block's reminders space out (2026-12-06/07: one every
+# 2 min all night, 200 phone alerts, the day's quota spent): 2 min, 10 min,
+# 30 min, 1 h, then every 4 h until it resolves.
+REMIND_GAPS = (REMIND_EVERY, 600, 1800, 3600, 4 * 3600)
+
+
+def remind_gap(sent):
+    """Seconds before the next notice once sent notices (the first alert
+    included) went out for one block: 2 min after the first, then longer."""
+    return REMIND_GAPS[min(max(sent - 1, 0), len(REMIND_GAPS) - 1)]
 # Repairs that are never plan-only.
 ALWAYS_REAL = ("relaunch", "mine_relaunch", "back_to_battle", "park")
 # Looks off the parking screen before its alert (a park that did not take).
@@ -317,9 +328,13 @@ def notification_failed(memory, family, wall):
     """
     if memory.get("incidents", {}).get(family) != wall:
         return memory
-    retry_stamp = wall - REMIND_EVERY + 30
+    counts = dict(memory.get("incident_counts", {}))
+    if counts.get(family):
+        # Not delivered: it does not count toward the spacing.
+        counts[family] -= 1
+    retry_stamp = wall - remind_gap(counts.get(family, 0)) + 30
     return {**memory, "incidents": {**memory["incidents"], family: retry_stamp},
-            "notified": {**memory["notified"], family: retry_stamp}}
+            "notified": {**memory["notified"], family: retry_stamp}, "incident_counts": counts}
 
 
 def kept_backoff(saved):
@@ -695,7 +710,8 @@ def decide(memory, symptom, text, params, context, wall):
     warning or error; notify: also a phone alert), ("repair", kind),
     ("plan", kind).
 
-    Each unresolved family alerts at most once per REMIND_EVERY seconds.
+    Each unresolved family alerts at most once per REMIND_EVERY seconds,
+    then spaced out (remind_gap: 10 min, 30 min, 1 h, then 4 h).
     Confirmed recovery clears its incidents and says "recovered" once. A good look in between (the battle screen between two
     pop-ups) resets the bad looks in a row, nothing else."""
     actions = []
@@ -727,7 +743,7 @@ def decide(memory, symptom, text, params, context, wall):
             if memory["alerted"] and memory["alert_notified"]:
                 actions.append(record("normal", "{mode}: monitoring is stable again", {"mode": named}, notify=True))
             memory.update(alerted=False, alert_notified=False, repaired=False, watch={}, planned=None,
-                          deferred=None, tiers=[], incidents={})
+                          deferred=None, tiers=[], incidents={}, incident_counts={})
         return memory, actions
     memory["good"] = 0
     memory["good_since"] = None
@@ -750,12 +766,14 @@ def decide(memory, symptom, text, params, context, wall):
                    "progress_stalled": 1, "progress_unverified": 1, "unparked": PARK_ALERT_AFTER}.get(symptom, ALERT_AFTER)
     family = repair or symptom
     last_notice = memory.get("incidents", {}).get(family)
-    due = last_notice is None or wall - last_notice >= REMIND_EVERY
+    sent = memory.get("incident_counts", {}).get(family, 0) if last_notice is not None else 0
+    due = last_notice is None or wall - last_notice >= remind_gap(sent)
     if memory["streak"] >= alert_after and due:
         memory["alerted"] = True
         memory["alerts"] += 1
         memory["alert_notified"] = True
         memory["incidents"] = {**memory.get("incidents", {}), family: wall}
+        memory["incident_counts"] = {**memory.get("incident_counts", {}), family: sent + 1}
         memory["notified"] = {**memory["notified"], family: wall}
         actions.append(record("error" if symptom in ERRORS else "warning", status(text, params, mode), notify=True))
     if (repair is None or memory["since_repair"] < REPAIR_AFTER or memory["looks"] <= OBSERVE_FIRST
