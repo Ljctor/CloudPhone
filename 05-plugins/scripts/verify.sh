@@ -85,7 +85,8 @@ python3 "$(dirname "$0")/../slayer-legend/test_soul_weapon.py" FailureScreen
 # read (Vow, 2026-12-06) is skipped to a neighbour cell; a card browsed in
 # the list is never logged as a weapon change; an unresolved block's phone
 # reminders space out (2 min, 10 min, 30 min, 1 h, then 4 h), never one
-# every 2 min all night.
+# every 2 min all night; Google's account chooser is read by exec-out, and
+# an empty dump is unread (read again), never « 0 accounts ».
 (cd "$(dirname "$0")/../slayer-legend" && python3 -m unittest -q test_fixtures.Readings.test_a_long_heading_keeps_its_numeral \
   test_switch.Switch.test_free_play_over_with_the_game_closed_is_one_critical_alert \
   test_minigame.Playing.test_leaving_mid_game_ends_it_and_goes_back_to_the_adventure_panel \
@@ -96,7 +97,8 @@ python3 "$(dirname "$0")/../slayer-legend/test_soul_weapon.py" FailureScreen
   test_engraving_setup_rules.Choose.test_the_real_orange_card_leaves_transition_ready \
   test_soul_weapon.Sequence.test_one_unreadable_name_on_the_way_is_skipped \
   test_game.Mapping.test_a_soul_weapon_card_shown_is_never_told_as_a_weapon_change \
-  test_watchdog.AlertReminders.test_a_night_blocked_is_a_handful_of_alerts_not_hundreds)
+  test_watchdog.AlertReminders.test_a_night_blocked_is_a_handful_of_alerts_not_hundreds \
+  test_launch.ChooserReading test_launch.SignInLaunch.test_an_unread_chooser_is_read_again_never_zero_accounts)
 # Silent process loss, bounded reopen attempts, the launch deadline, and a
 # launch stuck 5 min (e.g. LOADING 99 %) force-stopped and opened again once.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_launch.py -q

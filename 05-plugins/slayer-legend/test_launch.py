@@ -116,6 +116,38 @@ class Chooser(unittest.TestCase):
         self.assertEqual(ports_module.accounts("ERROR: could not get idle state."), [])
 
 
+class ChooserReading(unittest.IsolatedAsyncioTestCase):
+    """2026-12-06 23:00: `adb shell uiautomator dump /dev/tty` came back
+    empty; the chooser read as 0 accounts and the launch stopped all night."""
+
+    async def chooser(self, answers):
+        import importlib.util as iu
+        spec = iu.spec_from_file_location("launch_ports", os.path.join(HERE, "features/ports.py"))
+        module = iu.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        calls = []
+
+        async def adb(*args, timeout=10):
+            calls.append(args)
+            if args[:2] == ("shell", "dumpsys"):
+                return 0, "  mCurrentFocus=Window{1 u0 com.google.android.gms/.AccountPickerActivity}"
+            return answers.pop(0)
+        context = types.SimpleNamespace(id="test", screenshot=None, adb=adb, analyse=None, notify=None,
+                                        json=None, log=lambda *args: None)
+        return await module.build(context, None).account_chooser(), calls
+
+    async def test_an_empty_dump_is_unread_not_zero_accounts(self):
+        found, calls = await self.chooser([(0, "UI hierchary dumped to: /dev/tty\n")] * 2)
+        self.assertEqual(found, {"count": None, "point": None})
+        self.assertEqual(calls[1][0], "exec-out")
+
+    async def test_exec_out_reads_the_one_account(self):
+        xml = ('<hierarchy><node text="someone@example.com" package="com.google.android.gms" '
+               'bounds="[40,420][440,470]" /></hierarchy>')
+        found, _ = await self.chooser([(0, xml)])
+        self.assertEqual(found, {"count": 1, "point": (240, 445)})
+
+
 class Ports:
     """Fake ports for launch.py: one screen per look ("chooser:n": Google's
     chooser listing n accounts, the game's last screen behind it)."""
@@ -175,7 +207,8 @@ class Ports:
     async def account_chooser(self):
         if not self.seen.startswith("chooser"):
             return None
-        count = int(self.seen.split(":")[1])
+        part = self.seen.split(":")[1]
+        count = None if part == "unread" else int(part)
         return {"count": count, "point": (240, 445) if count == 1 else None}
 
     def guarded(self, screen, move, point, verified=False):
@@ -310,6 +343,14 @@ class SignInLaunch(unittest.TestCase):
 
     def test_google_then_the_one_account_then_confirm_then_battle(self):
         taps, alerts, state = launched(["sign_in", "chooser:1", "other", "save", "battle"])
+        self.assertEqual(taps, [("sign_in", "google"), ("account_chooser", "account"), ("save_notice", "confirm")])
+        self.assertEqual((alerts, state["state"]), ([], "done"))
+
+    def test_an_unread_chooser_is_read_again_never_zero_accounts(self):
+        # 2026-12-06 23:00: uiautomator's dump came back empty, the chooser
+        # read as 0 accounts and the launch stopped for good all night.
+        taps, alerts, state = launched(["sign_in", "chooser:unread", "chooser:unread", "chooser:1",
+                                        "other", "save", "battle"])
         self.assertEqual(taps, [("sign_in", "google"), ("account_chooser", "account"), ("save_notice", "confirm")])
         self.assertEqual((alerts, state["state"]), ([], "done"))
 

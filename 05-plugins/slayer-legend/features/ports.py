@@ -712,13 +712,27 @@ def build(context, nav):
     async def crashed():
         return await dialog() == "crash"
 
+    async def ui_dump():
+        """Android's view hierarchy (uiautomator's XML), or None when it is
+        not read. `shell ... /dev/tty` came back empty from 2026-12-06 (only
+        « UI hierchary dumped to: /dev/tty »): Google's chooser then read as
+        0 accounts and the launch stopped for good, the whole night.
+        exec-out first, then a file on the device."""
+        code, out = await adb("exec-out", "uiautomator", "dump", "/dev/tty", timeout=20)
+        if code == 0 and "<hierarchy" in out:
+            return out
+        code, out = await adb("shell", "uiautomator dump /data/local/tmp/cloudphone-ui.xml >/dev/null && "
+                                       "cat /data/local/tmp/cloudphone-ui.xml; "
+                                       "rm -f /data/local/tmp/cloudphone-ui.xml", timeout=20)
+        return out if code == 0 and "<hierarchy" in out else None
+
     async def press_dialog(shot, screen, move, name):
         """Taps button name of an Android dialog where uiautomator says it
         is; False when it is not there."""
         check_lease()
-        code, out = await adb("shell", "uiautomator", "dump", "/dev/tty", timeout=20)
+        out = await ui_dump()
         check_lease()
-        point = close_button(out, name) if code == 0 else None
+        point = close_button(out, name) if out else None
         if not point:
             return False
         width, height, _ = shot
@@ -740,8 +754,11 @@ def build(context, nav):
         code, out = await adb("shell", "dumpsys", "window")
         if code != 0 or not chooser_window(out):
             return None
-        code, out = await adb("shell", "uiautomator", "dump", "/dev/tty", timeout=20)
-        found = accounts(out) if code == 0 else []
+        out = await ui_dump()
+        if out is None:
+            # Not read: not « no account » (the launch waits and reads again).
+            return {"count": None, "point": None}
+        found = accounts(out)
         return {"count": len(found), "point": found[0] if len(found) == 1 else None}
 
     async def choose_account(shot, point):

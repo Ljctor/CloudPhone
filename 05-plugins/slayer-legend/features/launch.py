@@ -124,6 +124,8 @@ def launch(ports, screens, rules):
                 chooser = await ports.account_chooser()
             if crash:
                 screen = "crash"
+            elif chooser is not None and chooser["count"] is None:
+                screen = "loading"  # the chooser not read yet: wait, read again
             elif chooser is not None:
                 screen = "chooser_one" if chooser["count"] == 1 else "chooser_other"
             else:
