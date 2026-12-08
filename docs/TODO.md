@@ -771,6 +771,9 @@ layers on item visuals, never baked into their base sprites or menu symbols.
 - [x] 2026-12-03 (e7128bb), Android's « Allow USB debugging? » prompt in
   front (another adb server on the host): blocked, one critical alert,
   never tapped, no game restart loop. Its cause is outside this repo.
+- [ ] Unknown screens: 2026-12-08 11:00 a beast/mount panel blocked Gear
+  Farming (restart after 10 min, 5 min since 3323710). The watchdog now
+  keeps failures/unknown_screen.png: teach the way out once kept.
 - [ ] Engraving: the weapon's name under the title did not read on
   2026-12-08 01:02 (8 of 9 captures; Gold Farming blocked 33 min).
   da76f6c keeps the screen (failures/engraving.png or
