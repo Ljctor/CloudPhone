@@ -50,3 +50,36 @@ class CaptureTime(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TakeBack(unittest.IsolatedAsyncioTestCase):
+    """The user, 2026-12-08: « cloudphone taking over should be critical
+    notice »; the mini-game's take-back stays silent (2026-12-01)."""
+
+    async def take_back(self, holder):
+        import asyncio
+        sent = []
+        last = {"monotonic": None, "wall": 0.0}
+
+        async def notify(text, priority=None):
+            sent.append((text, priority))
+            return True
+        context = NS(id="test", screenshot=None, adb=None, analyse=None, notify=notify,
+                     json=None, log=lambda *args, **kwargs: None, last_input=lambda: last)
+        ports = ports_module.build(context, None)
+        now = ports.clock.monotonic()
+        last["monotonic"] = now - 60
+        ports.lease.plugin_mark = now - 120
+        self.assertIsNone(ports.lease.take(holder, "farm mpw4", 60))
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+        return sent
+
+    async def test_a_farming_take_back_is_one_critical_alert(self):
+        sent = await self.take_back("watchdog")
+        self.assertEqual(len(sent), 1)
+        self.assertEqual(sent[0][1], "urgent")
+        self.assertIn("takes the game back", sent[0][0])
+
+    async def test_the_mini_game_take_back_is_silent(self):
+        self.assertEqual(await self.take_back("minigame"), [])
