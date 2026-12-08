@@ -245,6 +245,8 @@ def soul_weapon(ports, screens, reader, rules, table, helpers, engraving=None):
                 shot, name = await wait_for(recovery_name, most=SCREEN_WAIT_MOST)
             matches = [entry for entry in by_id.values() if entry["name"] == name]
             if len(matches) != 1:
+                if keep_screen("engraving_identity", shot):
+                    ports.log("normal", "Soul weapon: unidentified engraving screen kept")
                 raise Stop("gravure interrompue : arme non identifiée, récupération suspendue")
             entry = matches[0]
             state = setup.state()

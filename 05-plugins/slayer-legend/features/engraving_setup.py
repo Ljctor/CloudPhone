@@ -224,6 +224,10 @@ def engraving_setup(ports, screen, rules, helpers, wait_for, back_on, switch=lam
             if transition and most is None:
                 most = TRANSITION_WAIT
             result = await poll(checked) if most is None else await poll(checked, most)
+            if unread and not result[1] and result[0] is not None and keep(result[0]):
+                # The weapon's name did not read (2026-12-08 01:02: Gold
+                # Farming blocked 30 min on it, no screen kept to see why).
+                ports.log("normal", "Engraving: identity failure screen kept")
             if unread:
                 ports.log("warning", f"Engraving identity polling ({transition or 'wait'}): "
                           f"captures={captures} unread={unread} "
