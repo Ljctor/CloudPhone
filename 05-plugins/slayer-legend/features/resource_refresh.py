@@ -317,6 +317,11 @@ def resource_refresh(ports, screens, navigation, equipment, weapon, scrolling, m
         await arrived('battle')
         await equipment_weapon()
         await return_to_park()
+        # Back on the parking screen mid-visit: the visit goes on under its
+        # own deadline, and the final return gets its full grace again
+        # (2026-12-08: this return's grace stayed set, ran out during the
+        # visit, and every later return stopped on « time budget »).
+        running["returning"] = False
         await ports.clock.sleep(rules.FRAME_POLL)
         shot, _ = await look('soul_weapon')
         observed = await sample(shot, None)
@@ -385,6 +390,11 @@ def resource_refresh(ports, screens, navigation, equipment, weapon, scrolling, m
         _, source = await look()
         if source == "soul_weapon":
             return
+        if source == "battle":
+            # Out of time between the souls' close and reopen of Equipment:
+            # the visit's own calibrated way in, then on to Soul Weapon.
+            await equipment_weapon()
+            _, source = await look()
         if source == "weapon_detail":
             await tap("weapon_detail", "close", "equipment_weapon")
         elif source == "equipment_accessories":
@@ -437,7 +447,9 @@ def resource_refresh(ports, screens, navigation, equipment, weapon, scrolling, m
                     raise
                 except OutOfTime:
                     # What was read is kept; what was not is deferred to the
-                    # next visit. Back to the parking screen in its reserve.
+                    # next visit. Back to the parking screen in its reserve,
+                    # counted from now (an earlier return's is spent).
+                    running["returning"] = ports.clock.monotonic() + rules.RETURN_GRACE
                     await return_to_park()
                     for field in rules.RESOURCE_FIELDS:
                         if status["read"].get(field, float("-inf")) < status["last_attempt"] and field not in status["missing"]:

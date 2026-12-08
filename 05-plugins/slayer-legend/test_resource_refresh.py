@@ -541,6 +541,29 @@ class ResourceRefresh(unittest.IsolatedAsyncioTestCase):
             # Whatever was read on the way stays read.
             self.assertIn("gold", result["read"])
 
+    async def test_the_souls_return_never_spends_the_final_return_grace(self):
+        # 2026-12-08: about every hour « resource visit exceeded its time
+        # budget »: the souls' mid-visit return set the return grace and
+        # never cleared it; once spent, the final return stopped too and
+        # the visit stayed in Equipment.
+        model, inputs, captures, observed, intents, hooks, ports, api = self.build()
+        hooks['gold']['observe_souls_snapshot'] = lambda shot, readings, at: None
+        hooks['screens'].open_tab = lambda shot: (.41, 'equipment_weapon') if shot[2]['screen'] == 'equipment_weapon' else None
+        hooks['screens'].TAB_TAP_Y = .966
+        capture, stalled = ports.capture, {"done": False}
+
+        async def slow(max_age=0):
+            if model["screen"] == "equipment_accessories" and not stalled["done"]:
+                stalled["done"] = True
+                model["now"] += rules.RETURN_GRACE + 10
+            return await capture(max_age)
+        ports.capture = slow
+        result = await api["tick"]()
+        self.assertTrue(stalled["done"])
+        self.assertNotEqual(result["result"], "failed", result["reason_t"])
+        self.assertEqual(model["screen"], "soul_weapon")
+        self.assertIsNone(ports.lease.state())
+
     async def test_first_l3_visit_bootstraps_two_exact_observations_within_its_deadline(self):
         model, inputs, captures, observed, intents, hooks, ports, api = self.build()
         hooks["rates"] = {"weapon_l3": None, "accessory_l3": None}
