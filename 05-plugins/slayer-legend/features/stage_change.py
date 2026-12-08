@@ -98,7 +98,7 @@ FOLD_SETTLE = 4.0
 # Unreadable controls are looked at again this long, no gesture.
 CONTROLS_REREAD = 2.0
 # Pairs of looks at the badge after choosing a preset (each unfolds it).
-BADGE_CHECKS = 2
+BADGE_CHECKS = 3
 SETTINGS_CLOSE = (0.09, 0.965)
 BATTLE_RETURN = (0.5, 0.18)
 QUEST_CLOSE = (0.895, 0.183)
@@ -541,6 +541,15 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None, writ
         two = await ports.analyse(controls.badge, second)
         return one if one is not None and one == two else None
 
+    async def badge_shows(first, second, name):
+        """The badge shows preset name on a pair of looks: one reads it and
+        the other reads it too or nothing (a fight flash hides the badge
+        for a frame; 2026-12-08 06:02 and 11:19, III kept and read III, yet
+        « checking preset III on the badge » stopped the switch). Another
+        numeral on either look is never name."""
+        reads = (await ports.analyse(controls.badge, first), await ports.analyse(controls.badge, second))
+        return name in reads and all(seen in (None, name) for seen in reads)
+
     def preset_policy(name, seen):
         """Only a read mismatch requires permission to change a preset."""
         allowed = getattr(ports, "action_allowed", lambda screen, move: False)
@@ -572,9 +581,9 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None, writ
         if not real("preset"):
             raise Plan("préréglage de combat {preset} : badge, Battle settings, {preset}, fermer", preset=name)
         first, second = await controls_look()
-        seen = await badge_of(first, second)
-        if seen == name:
+        if await badge_shows(first, second, name):
             return
+        seen = await badge_of(first, second)
         preset_policy(name, seen)
         await unfold(await folded_battle(), ("preset_badge", controls.BADGE_TAP))
         shot, opened = await settle(controls.settings_open)
@@ -598,7 +607,7 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None, writ
         for _ in range(BADGE_CHECKS):
             # The badge stays 2 s; a flash can hide it on one pair of looks.
             first, second = await controls_look()
-            if await badge_of(first, second) == name:
+            if await badge_shows(first, second, name):
                 break
         else:
             keep("preset_badge", second)

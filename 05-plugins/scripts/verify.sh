@@ -88,7 +88,9 @@ python3 "$(dirname "$0")/../slayer-legend/test_soul_weapon.py" FailureScreen
 # every 2 min all night; Google's account chooser is read by exec-out, and
 # an empty dump is unread (read again), never « 0 accounts »; Cloud Phone
 # taking the game back after the user is one critical alert (the mini-game
-# excepted).
+# excepted); a preset badge hidden on one look of a pair is still verified,
+# never another numeral; a stuck farm restarts after 5 min; an unknown
+# screen is kept to calibrate on.
 (cd "$(dirname "$0")/../slayer-legend" && python3 -m unittest -q test_fixtures.Readings.test_a_long_heading_keeps_its_numeral \
   test_switch.Switch.test_free_play_over_with_the_game_closed_is_one_critical_alert \
   test_minigame.Playing.test_leaving_mid_game_ends_it_and_goes_back_to_the_adventure_panel \
@@ -101,7 +103,10 @@ python3 "$(dirname "$0")/../slayer-legend/test_soul_weapon.py" FailureScreen
   test_game.Mapping.test_a_soul_weapon_card_shown_is_never_told_as_a_weapon_change \
   test_watchdog.AlertReminders.test_a_night_blocked_is_a_handful_of_alerts_not_hundreds \
   test_launch.ChooserReading test_launch.SignInLaunch.test_an_unread_chooser_is_read_again_never_zero_accounts \
-  test_capture_time.TakeBack test_minigame.Resume)
+  test_capture_time.TakeBack test_minigame.Resume \
+  test_stage_change.Sequence.test_a_badge_hidden_on_one_look_of_each_pair_is_still_verified \
+  test_stage_change.Sequence.test_another_numeral_on_one_look_is_never_the_preset \
+  test_weapon_card.StuckRestart test_watchdog.UnknownScreenKept)
 # Silent process loss, bounded reopen attempts, the launch deadline, and a
 # launch stuck 5 min (e.g. LOADING 99 %) force-stopped and opened again once.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_launch.py -q

@@ -494,7 +494,11 @@ class Sequence(unittest.TestCase):
             api = feature.stage_change(game.ports(), *parts, rules, TABLE)["api"]
             answer = asyncio.run(api["set_preset"]("IV"))
             self.assertEqual(answer["result"], "done")
-            self.assertIn(("battle", "preset_badge"), game.moves)
+            if first is None:
+                # A look hidden by a flash and one reading IV: IV (2026-12-08).
+                self.assertNotIn(("battle", "preset_badge"), game.moves)
+            else:
+                self.assertIn(("battle", "preset_badge"), game.moves)
             self.assertNotIn(("battle_settings", "preset"), game.moves)
             self.assertEqual(game.state["preset"], "IV")
             self.assertTrue(game.state["auto"])
@@ -665,6 +669,35 @@ class ConfiguredPreset(unittest.TestCase):
         answer = asyncio.run(feature.stage_change(ports, *parts, rules, TABLE)["api"]["set_preset"]("IV"))
         self.assertEqual(answer["result"], "done")
         self.assertEqual(game.state["preset"], "IV")
+
+    def test_a_badge_hidden_on_one_look_of_each_pair_is_still_verified(self):
+        # 2026-12-08 06:02 and 11:19: the kept badge reads III, yet every
+        # pair had one look hidden by a fight flash: the switch stopped.
+        game = Game(stage=920, preset="III")
+        ports = game.ports()
+        ports.action_allowed = nav.action_allowed
+        parts = readers(game)
+        badge, calls = parts[2].badge, {"n": 0}
+        def flashing(shot):
+            calls["n"] += 1
+            return None if calls["n"] % 2 else badge(shot)
+        parts[2].badge = flashing
+        answer = asyncio.run(feature.stage_change(ports, *parts, rules, TABLE)["api"]["set_preset"]("III"))
+        self.assertEqual(answer["result"], "done")
+        self.assertNotIn(("battle", "preset_badge"), game.moves, "III read on one look: nothing opened")
+
+    def test_another_numeral_on_one_look_is_never_the_preset(self):
+        game = Game(stage=920, preset="III")
+        ports = game.ports()
+        ports.action_allowed = nav.action_allowed
+        parts = readers(game)
+        badge, calls = parts[2].badge, {"n": 0}
+        def flipping(shot):
+            calls["n"] += 1
+            return "IV" if calls["n"] % 2 else badge(shot)
+        parts[2].badge = flipping
+        answer = asyncio.run(feature.stage_change(ports, *parts, rules, TABLE)["api"]["set_preset"]("III"))
+        self.assertEqual(answer["result"], "failed")
 
     def test_controls_unread_for_a_frame_are_looked_at_again(self):
         game = Game(stage=920, preset="III")

@@ -2200,5 +2200,38 @@ class Modes(unittest.TestCase):
         self.assertEqual((w.symptoms, w.alerts(), w.repairs, w.plans), ([], [], [], []))
 
 
+class UnknownScreenKept(unittest.TestCase):
+    """2026-12-08 11:00: blocked 10 min on a screen matched by nothing, no
+    capture to teach its way out: it is kept, at most once an hour."""
+
+    def test_an_unknown_screen_is_kept_hourly(self):
+        import tempfile
+        spec = importlib.util.spec_from_file_location("watchdog_keep", os.path.join(HERE, "features", "watchdog.py"))
+        feature = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(feature)
+        with tempfile.TemporaryDirectory() as root:
+            clock = types.SimpleNamespace(now=0.0)
+            clock.monotonic = lambda: clock.now
+            logged = []
+            ports = types.SimpleNamespace(clock=clock, data_path=lambda name: os.path.join(root, name),
+                                          log=lambda level, text: logged.append(text))
+            shot = (2, 1, bytes([10, 20, 30, 40, 50, 60]))
+            kept = {"at": None}
+            self.assertTrue(feature.keep_unknown_screen(ports, kept, shot))
+            path = os.path.join(root, "failures", "unknown_screen.png")
+            self.assertTrue(os.path.exists(path))
+            clock.now = 1800
+            self.assertFalse(feature.keep_unknown_screen(ports, kept, shot), "at most once an hour")
+            clock.now = 3600
+            self.assertTrue(feature.keep_unknown_screen(ports, kept, shot))
+            self.assertFalse(feature.keep_unknown_screen(ports, {"at": None}, "not a capture"))
+            self.assertEqual(len(logged), 2)
+
+    def test_the_watchdog_keeps_what_it_cannot_name(self):
+        source = open(os.path.join(HERE, "features", "watchdog.py")).read()
+        look = source[source.index('seen["screen"], seen["numeral"], seen["stage"]'):]
+        self.assertIn('if seen["screen"] == "other":\n                    keep_unknown(shot)', look[:400])
+
+
 if __name__ == "__main__":
     unittest.main()

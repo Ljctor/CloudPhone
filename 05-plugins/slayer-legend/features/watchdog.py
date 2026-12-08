@@ -84,6 +84,38 @@ FARMED = ("mpw18", "mpw4", "soul")
 CRITICAL = ("not_running", "away", "crash", "anr", "progress_stalled", "progress_unverified", "adb_missing", "monitoring_unavailable")
 
 
+# An unknown screen is kept at most this often (seconds).
+UNKNOWN_KEEP_EVERY = 3600
+
+
+def keep_unknown_screen(ports, kept, shot):
+    """A screen matched by nothing, as failures/unknown_screen.png (at most
+    every UNKNOWN_KEEP_EVERY s; kept: {"at": monotonic of the last}): the
+    material to teach the way out (2026-12-08 11:00: blocked 10 min on a
+    beast panel, no capture). Never a gesture. True if written."""
+    import importlib.util
+    import os
+    now = ports.clock.monotonic()
+    if kept["at"] is not None and now - kept["at"] < UNKNOWN_KEEP_EVERY:
+        return False
+    data_path = getattr(ports, "data_path", None)
+    path = data_path("failures/unknown_screen.png") if callable(data_path) else None
+    if not path:
+        return False
+    kept["at"] = now
+    spec = importlib.util.spec_from_file_location(
+        "slayer_legend_watchdog_png", os.path.join(os.path.dirname(__file__), "soul_weapon.py"))
+    module = importlib.util.module_from_spec(spec)
+    try:
+        spec.loader.exec_module(module)  # its write_png: private, atomic
+        written = module.write_png(path, shot)
+    except Exception:
+        return False
+    if written:
+        ports.log("normal", "Watchdog: unknown screen kept (failures/unknown_screen.png)")
+    return written
+
+
 def watchdog(ports, screens, stage, rules, numeral_of, modes, mines, launches, loadout, farming=None, gold=None):
     """numeral_of(number): the numeral ending stage number's name; modes,
     mines, launches: the mode, mine and launch features' api; loadout(mode):
@@ -92,6 +124,11 @@ def watchdog(ports, screens, stage, rules, numeral_of, modes, mines, launches, l
     the relaunch only); gold: the gold feature's api (current: gold/s), whose
     rate at 0 raises an alert once confirmed (rules.gold_zero)."""
     memory = rules.fresh(ports.store.saved.get("watchdog"))
+    kept_unknown = {"at": None}
+
+    def keep_unknown(shot):
+        return keep_unknown_screen(ports, kept_unknown, shot)
+
     saved_block = ports.store.saved.get("watchdog_policy_block")
     context = saved_block.get("context") if isinstance(saved_block, dict) else None
     if not (isinstance(context, dict) and context.get("mode") in FARMED
@@ -436,6 +473,8 @@ def watchdog(ports, screens, stage, rules, numeral_of, modes, mines, launches, l
             if shot:
                 seen["screen"], seen["numeral"], seen["stage"], seen["bar"], seen["named"] = \
                     await (scanned_facts(shot) if game is not None else ports.analyse(facts, shot))
+                if seen["screen"] == "other":
+                    keep_unknown(shot)
                 if seen["screen"] == "menu" and farming and callable(farming.get("menu_recoverable")):
                     if callable(farming.get("menu_recovery_key")):
                         seen["menu_key"] = await ports.analyse(farming["menu_recovery_key"], shot)

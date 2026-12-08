@@ -57,8 +57,8 @@ class Recovery(unittest.TestCase):
 
 
 class StuckRestart(unittest.TestCase):
-    """The user's order (2026-11-21): a farming mode blocked 10 min is
-    restarted, at most once per 30 min, never while the user plays."""
+    """The user's order (2026-11-21, 5 min since 2026-12-08): a farming
+    mode blocked STUCK_RESTART is restarted, at most once per 30 min, never while the user plays."""
 
     def run_looks(self, looks, every=15):
         kept, restarts = watchdog_rules.stuck_fresh(), []
@@ -69,18 +69,19 @@ class StuckRestart(unittest.TestCase):
                 restarts.append(now)
         return restarts
 
-    def test_ten_minutes_blocked_restarts_once(self):
-        self.assertEqual(self.run_looks([(False, False)] * 41), [600])
+    def test_five_minutes_blocked_restarts_once(self):
+        self.assertEqual(watchdog_rules.STUCK_RESTART, 300)
+        self.assertEqual(self.run_looks([(False, False)] * 41), [300])
 
     def test_a_healthy_look_or_user_input_starts_the_count_over(self):
-        looks = [(False, False)] * 30 + [(True, False)] + [(False, False)] * 30
+        looks = [(False, False)] * 15 + [(True, False)] + [(False, False)] * 15
         self.assertEqual(self.run_looks(looks), [])
-        looks = [(False, False)] * 30 + [(False, True)] + [(False, False)] * 30
+        looks = [(False, False)] * 15 + [(False, True)] + [(False, False)] * 15
         self.assertEqual(self.run_looks(looks), [])
 
     def test_no_restart_loop_within_thirty_minutes(self):
         restarts = self.run_looks([(False, False)] * (60 * 4 + 1))
-        self.assertEqual(restarts[0], 600)
+        self.assertEqual(restarts[0], 300)
         self.assertTrue(all(b - a >= watchdog_rules.STUCK_RESTART_EVERY for a, b in zip(restarts, restarts[1:])))
 
     def test_restarts_that_do_not_help_back_off_to_four_hours(self):
@@ -100,7 +101,7 @@ class StuckRestart(unittest.TestCase):
         self.assertEqual(kept["restarts"], 0)
 
     def test_state_saved_before_the_backoff_still_reads(self):
-        kept, due = watchdog_rules.stuck_look({"since": 0, "restarted_at": None}, False, 600)
+        kept, due = watchdog_rules.stuck_look({"since": 0, "restarted_at": None}, False, 300)
         self.assertTrue(due)
         self.assertEqual(kept["restarts"], 1)
 

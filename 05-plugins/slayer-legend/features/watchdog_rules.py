@@ -896,7 +896,9 @@ def bar_look(kept, value, now):
 # stopped and launched again, then the mode set up by its own path. At most
 # once per STUCK_RESTART_EVERY seconds, so a game that cannot farm after a
 # restart is not restarted in a loop.
-STUCK_RESTART = 10 * 60
+# 5 min (the user, 2026-12-02: « tu peux tuer le jeu au bout de 5 min même
+# si c'est bloqué »; 2026-12-08: « encore des blocages », 10 min each).
+STUCK_RESTART = 5 * 60
 STUCK_RESTART_EVERY = 30 * 60
 # A restart that did not make the mode healthy again doubles the wait for
 # the next one (30, 60, 120, then 240 minutes): every restart puts the game
