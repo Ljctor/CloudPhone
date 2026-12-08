@@ -771,6 +771,10 @@ layers on item visuals, never baked into their base sprites or menu symbols.
 - [x] 2026-12-03 (e7128bb), Android's « Allow USB debugging? » prompt in
   front (another adb server on the host): blocked, one critical alert,
   never tapped, no game restart loop. Its cause is outside this repo.
+- [ ] Engraving: the weapon's name under the title did not read on
+  2026-12-08 01:02 (8 of 9 captures; Gold Farming blocked 33 min).
+  da76f6c keeps the screen (failures/engraving.png or
+  engraving_identity.png): calibrate the name reading on it once kept.
 - [ ] Faster between bursts (the user, 2026-12-02: « les triplets doivent
   s'enchaîner, streamer l'arrivée de l'information »): ~1 s between two
   bursts is the game ejecting the opponents hit; the next ones are read
