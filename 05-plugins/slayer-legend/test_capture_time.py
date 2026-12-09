@@ -56,7 +56,7 @@ class TakeBack(unittest.IsolatedAsyncioTestCase):
     """The user, 2026-12-08: « cloudphone taking over should be critical
     notice »; the mini-game's take-back stays silent (2026-12-01)."""
 
-    async def take_back(self, holder):
+    async def take_back(self, holder, idle=60):
         import asyncio
         sent = []
         last = {"monotonic": None, "wall": 0.0}
@@ -68,8 +68,8 @@ class TakeBack(unittest.IsolatedAsyncioTestCase):
                      json=None, log=lambda *args, **kwargs: None, last_input=lambda: last)
         ports = ports_module.build(context, None)
         now = ports.clock.monotonic()
-        last["monotonic"] = now - 60
-        ports.lease.plugin_mark = now - 120
+        last["monotonic"] = now - idle
+        ports.lease.plugin_mark = now - idle - 60
         self.assertIsNone(ports.lease.take(holder, "farm mpw4", 60))
         await asyncio.sleep(0)
         await asyncio.sleep(0)
@@ -83,3 +83,10 @@ class TakeBack(unittest.IsolatedAsyncioTestCase):
 
     async def test_the_mini_game_take_back_is_silent(self):
         self.assertEqual(await self.take_back("minigame"), [])
+
+    async def test_a_take_back_after_the_free_play_timer_is_not_critical(self):
+        # The user, 2026-12-09: « no need to send critical notif when
+        # takingover is in 15minutes ».
+        self.assertEqual(await self.take_back("watchdog", idle=15 * 60), [])
+        self.assertEqual(await self.take_back("launch", idle=5 * 60), [])
+        self.assertEqual(len(await self.take_back("stage_change", idle=4 * 60)), 1)

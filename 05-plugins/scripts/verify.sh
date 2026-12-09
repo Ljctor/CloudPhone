@@ -88,7 +88,7 @@ python3 "$(dirname "$0")/../slayer-legend/test_soul_weapon.py" FailureScreen
 # every 2 min all night; Google's account chooser is read by exec-out, and
 # an empty dump is unread (read again), never « 0 accounts »; Cloud Phone
 # taking the game back after the user is one critical alert (the mini-game
-# excepted); a preset badge hidden on one look of a pair is still verified,
+# and a take-back 5 min or more after the input excepted); a preset badge hidden on one look of a pair is still verified,
 # never another numeral; a stuck farm restarts after 5 min; an unknown
 # screen is kept to calibrate on; a resource visit's mid-visit return never
 # spends the final return's grace.
