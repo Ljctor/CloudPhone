@@ -91,7 +91,8 @@ python3 "$(dirname "$0")/../slayer-legend/test_soul_weapon.py" FailureScreen
 # and a take-back 5 min or more after the input excepted); a preset badge hidden on one look of a pair is still verified,
 # never another numeral; a stuck farm restarts after 5 min; an unknown
 # screen is kept to calibrate on; a resource visit's mid-visit return never
-# spends the final return's grace.
+# spends the final return's grace; free play's 2-minute warning is a critical
+# alert with its own text (never deduplicated).
 (cd "$(dirname "$0")/../slayer-legend" && python3 -m unittest -q test_fixtures.Readings.test_a_long_heading_keeps_its_numeral \
   test_switch.Switch.test_free_play_over_with_the_game_closed_is_one_critical_alert \
   test_minigame.Playing.test_leaving_mid_game_ends_it_and_goes_back_to_the_adventure_panel \
@@ -108,7 +109,8 @@ python3 "$(dirname "$0")/../slayer-legend/test_soul_weapon.py" FailureScreen
   test_stage_change.Sequence.test_a_badge_hidden_on_one_look_of_each_pair_is_still_verified \
   test_stage_change.Sequence.test_another_numeral_on_one_look_is_never_the_preset \
   test_weapon_card.StuckRestart test_watchdog.UnknownScreenKept \
-  test_resource_refresh.ResourceRefresh.test_the_souls_return_never_spends_the_final_return_grace)
+  test_resource_refresh.ResourceRefresh.test_the_souls_return_never_spends_the_final_return_grace \
+  test_mode_rules.FreePlayWarning)
 # Silent process loss, bounded reopen attempts, the launch deadline, and a
 # launch stuck 5 min (e.g. LOADING 99 %) force-stopped and opened again once.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_launch.py -q

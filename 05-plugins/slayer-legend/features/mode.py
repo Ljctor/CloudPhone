@@ -713,7 +713,7 @@ def mode(ports, rules, timer, values, mines, screens, scroll, loadouts, farming,
                 elif rules.warn_due(status["mode"], status["until"], status["warned"], ports.clock.wall()):
                     status["warned"] = status["until"]
                     ports.log("normal", "Mode free: 2 minutes left, user warned")
-                    await ports.notify(rules.WARNING)
+                    await ports.notify(rules.warning_text(status["until"]), priority="urgent")
                 elif status["mode"] == "mpw4" and rules.gold_due(status["gold_look"], ports.clock.monotonic()):
                     status["gold_look"] = ports.clock.monotonic()
                     await look_for_gold()

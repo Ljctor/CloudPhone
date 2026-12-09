@@ -56,6 +56,16 @@ WARN_BEFORE = 2 * 60
 WARNING = "The Cloud Phone takes over in 2 min: extend free play if you are still playing"
 
 
+def warning_text(until):
+    """WARNING with the takeover's time (until, Unix): a critical alert
+    (the user, 2026-12-09: « the plugin took over without critical notif
+    2min before »); the time keeps each warning its own text, so that the
+    delivery's 30-minute deduplication never drops a second free play's
+    warning as it did at 16:46 that day."""
+    import time
+    return f"{WARNING} (takeover at {time.strftime('%H:%M', time.localtime(until))})"
+
+
 def next_look(until, now):
     """Seconds to the timed mode's next look: WATCH_EVERY, or less so as
     to wake right at the timer's end (until, Unix time; None: no limit)."""

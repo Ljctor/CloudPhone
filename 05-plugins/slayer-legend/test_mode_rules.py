@@ -196,6 +196,19 @@ class FreePlayWarning(unittest.TestCase):
                                         "playing")
 
 
+    def test_each_warning_has_its_own_text_with_the_takeover_time(self):
+        # 2026-12-09 16:46: the same text as 16:31 was dropped as a duplicate.
+        import time
+        one, two = rules.warning_text(1_796_830_380), rules.warning_text(1_796_831_280)
+        self.assertNotEqual(one, two)
+        self.assertTrue(one.startswith(rules.WARNING))
+        self.assertIn(time.strftime("%H:%M", time.localtime(1_796_831_280)), two)
+
+    def test_the_warning_is_a_critical_alert(self):
+        source = open(os.path.join(HERE, "features", "mode.py")).read()
+        self.assertIn('await ports.notify(rules.warning_text(status["until"]), priority="urgent")', source)
+
+
 class Hold(unittest.TestCase):
     """A switch on hold while the user plays: one alert, the user's choice."""
 
