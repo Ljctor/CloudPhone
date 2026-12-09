@@ -44,10 +44,10 @@
   (Total Gold +224%). Already gold, nothing to change.
 - [x] Read-only check: screens recognised, Miho ↔ Lictor read gold or not
   whenever that pair screen shows, one alert when it stops being gold.
-- [ ] Per-mode bond targets and an automatic check: needs the user's
-  choice per mode, and whether changing a slot costs anything, before
-  any Select tap. Reader and navigation from these captures; no gesture
-  on the picker until then.
+- [x] Gold Farming sets Miho <> Lictor to gold itself (e82d6bf, the user
+  2026-12-09), every 6 h, never a gate on farming.
+- [ ] Watch its first live run at the next Gold Farming entry (Companion
+  route, picker icons, Select). A failure keeps failures/bond.png.
 
 ### Plugin host cost (2026-11-23, `b86db42`)
 
