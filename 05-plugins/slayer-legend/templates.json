@@ -429,5 +429,15 @@
   "Combat de la mine": "Mine battle",
   "Vérification de la progression interrompue · nouvelle lecture nécessaire": "Progression check interrupted · new reading required",
   "{count} relevés restent historiques · lecteur actuel indisponible": "{count} readings remain historical · live reader unavailable",
-  "Écran non reconnu": "Unrecognized screen"
+  "Écran non reconnu": "Unrecognized screen",
+  "lien Miho-Lictor : panneau Companion non reconnu": "Miho-Lictor bond: Companion panel not recognised",
+  "lien Miho-Lictor : écran Bond of Friendship non reconnu": "Miho-Lictor bond: Bond of Friendship screen not recognised",
+  "lien Miho-Lictor : paires de Miho non reconnues": "Miho-Lictor bond: Miho's pairs not recognised",
+  "lien Miho-Lictor : onglet Lictor non sélectionné": "Miho-Lictor bond: Lictor's tab not selected",
+  "lien Miho-Lictor : Enhance Bond ne s’ouvre pas": "Miho-Lictor bond: Enhance Bond does not open",
+  "lien Miho-Lictor : {skill} introuvable dans Enhance Bond": "Miho-Lictor bond: {skill} not found in Enhance Bond",
+  "lien Miho-Lictor : écran inattendu après le choix de {skill}": "Miho-Lictor bond: unexpected screen after choosing {skill}",
+  "lien Miho-Lictor : {skill} non vérifié après Select": "Miho-Lictor bond: {skill} not verified after Select",
+  "lien Miho-Lictor : emplacements illisibles, rien n’est changé": "Miho-Lictor bond: slots unreadable, nothing changed",
+  "lien Miho-Lictor : bonus gold non vérifiés": "Miho-Lictor bond: gold bonuses not verified"
 }

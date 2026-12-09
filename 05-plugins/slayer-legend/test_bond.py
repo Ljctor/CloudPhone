@@ -93,9 +93,6 @@ class Moves(unittest.TestCase):
                                     seen={"look": {"screen": "bond_picker", "overlays": []}}))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class Reading(unittest.TestCase):
     """The observation reader on Miho's real pair screens."""
@@ -156,3 +153,206 @@ class Reading(unittest.TestCase):
         facts.note({"bond_miho_lictor": "gold"})
         facts.note({"bond_miho_lictor": "not gold"})
         self.assertEqual(len(alerts()), 2)
+
+
+def picker_with(cells, minus=None):
+    """The Enhance Bond picker (real title) with gold icons pasted in cells
+    {(col, row): key} and a white minus badge on cell minus."""
+    width, height, pixels = model.screen("bond_picker_title_480")
+    out = bytearray(pixels)
+    for (col, row), key in cells.items():
+        sw, sh, x, y, w, h, data = screens.fixture(f"bond_pick_{key}_480")
+        left, top = bond.PICK_X[col], bond.PICK_Y[row]
+        for line in range(h):
+            start = ((top + line) * width + left) * 3
+            out[start:start + w * 3] = data[line * w * 3:(line + 1) * w * 3]
+    if minus is not None:
+        x0, y0, x1, y1 = bond.MINUS_BOX
+        left, top = bond.PICK_X[minus[0]], bond.PICK_Y[minus[1]]
+        for y in range(top + y0 + 4, top + y1 - 4):
+            for x in range(left + x0 + 2, left + x1 - 2):
+                out[(y * width + x) * 3:(y * width + x) * 3 + 3] = b"\xff\xff\xff"
+    return width, height, bytes(out)
+
+
+class Picker(unittest.TestCase):
+    """2026-12-09: the plugin sets the gold skills itself (the user: « tu
+    dois pouvoir mettre les bonus gold tout seul aussi pour le farm sur le
+    bond Lictor <> Miho »). Real crops of the 2026-11-24 picker."""
+
+    def test_each_gold_skill_is_found_wherever_it_is(self):
+        for cells in ({(2, 0): "gold_rush", (1, 1): "gold_rush_ii"},
+                      {(0, 2): "gold_rush", (2, 1): "gold_rush_ii"}):
+            shot = picker_with(cells)
+            for cell, key in cells.items():
+                self.assertEqual(bond.pick_cell(shot, key), cell, (cells, key))
+
+    def test_a_missing_skill_or_another_screen_is_none(self):
+        self.assertIsNone(bond.pick_cell(picker_with({(2, 0): "gold_rush"}), "gold_rush_ii"))
+        self.assertIsNone(bond.pick_cell(pair("gold_rush", "gold_rush_ii"), "gold_rush"))
+
+    def test_the_minus_badge_cell(self):
+        self.assertEqual(bond.minus_cell(picker_with({}, minus=(1, 1))), (1, 1))
+        self.assertIsNone(bond.minus_cell(picker_with({})))
+
+    def test_what_to_set(self):
+        self.assertEqual(bond.wanted(["gold_rush", "gold_rush_ii"]), {})
+        self.assertEqual(bond.wanted(["gold_rush_ii", "gold_rush"]), {})
+        self.assertEqual(bond.wanted(["red_greed", "gold_rush_ii"]), {0: "gold_rush"})
+        self.assertEqual(bond.wanted(["red_greed", "gold_rush"]), {0: "gold_rush_ii"})
+        self.assertEqual(bond.wanted(["red_greed", "shadow_brand"]), {0: "gold_rush", 1: "gold_rush_ii"})
+        self.assertIsNone(bond.wanted(["gold_rush", None]), "an unread slot: nothing changed blind")
+
+    def test_the_moves_are_allowed_the_minus_never(self):
+        pair_seen = {"look": {"screen": "battle", "overlays": ["panel", "bond_pair"]}}
+        picker_seen = {"look": {"screen": "bond_picker", "overlays": []}}
+        for slot, move in enumerate(("slot_top", "slot_bottom")):
+            self.assertIsNone(nav.guard("bond_pair", move, *bond.SLOT_TAPS[slot], verified=True, seen=pair_seen))
+            self.assertIsNotNone(nav.guard("bond_pair", move, *bond.SLOT_TAPS[slot], verified=False, seen=pair_seen))
+        for cell in ((0, 0), (2, 0), (1, 1), (2, 2)):
+            self.assertIsNone(nav.guard("bond_picker", "choose", *bond.pick_tap(cell), verified=True, seen=picker_seen))
+        self.assertIsNone(nav.guard("bond_picker", "select", *bond.SELECT_TAP, verified=True, seen=picker_seen))
+        self.assertIsNotNone(nav.guard("bond_picker", "select", *bond.SELECT_TAP, verified=True,
+                                       seen={"look": {"screen": "battle", "overlays": []}}))
+        # The minus badge's spot (a cell's top-right corner) is no cell.
+        x0, y0, _, _ = bond.MINUS_BOX
+        for col, row in ((0, 0), (1, 0), (2, 0)):
+            x, y = (bond.PICK_X[col] + x0 + 9) / 480, (bond.PICK_Y[row] + y0 + 4) / 1040
+            self.assertIsNotNone(nav.guard("bond_picker", "choose", x, y, verified=True, seen=picker_seen))
+
+
+class Setup(unittest.TestCase):
+    """features/bond_setup.py on a screen machine (battle, Companion, hub,
+    Miho's pairs, the picker), every tap through the real navigation guard."""
+
+    def run_setup(self, top, bottom, select_works=True, tab=0):
+        import asyncio
+        spec = importlib.util.spec_from_file_location("bond_setup_feature", os.path.join(HERE, "features", "bond_setup.py"))
+        feature = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(feature)
+        state = {"screen": "battle", "slots": [top, bottom], "tab": tab, "slot": None, "chosen": None}
+        taps, logged, kept = [], [], []
+
+        class StopError(Exception):
+            def __init__(self, text, **params):
+                super().__init__(text.format(**params) if params else text)
+
+        def shot():
+            return ("shot", dict(state, slots=list(state["slots"])))
+
+        fake = SimpleNamespace(
+            hub=lambda s: s[1]["screen"] == "hub", pair=lambda s: s[1]["screen"] == "pair",
+            picker=lambda s: s[1]["screen"] == "picker", miho=lambda s: s[1]["screen"] == "pair",
+            miho_lictor=lambda s: s[1]["screen"] == "pair" and s[1]["tab"] == 0,
+            slot_skills=lambda s: list(s[1]["slots"]) if s[1]["screen"] == "pair" else [],
+            wanted=bond.wanted, GOLD=bond.GOLD, SLOT_TAPS=bond.SLOT_TAPS, SELECT_TAP=bond.SELECT_TAP,
+            pick_cell=lambda s, key: {"gold_rush": (2, 0), "gold_rush_ii": (1, 1)}[key] if s[1]["screen"] == "picker" else None,
+            minus_cell=lambda s: (0, 0), pick_tap=bond.pick_tap)
+        fake_screens = SimpleNamespace(
+            open_tab=lambda s: (.585, "companion") if s[1]["screen"] == "companion" else None,
+            look=lambda s: {"screen": "bond_picker" if s[1]["screen"] == "picker" else "battle",
+                            "overlays": {"hub": ["panel", "bond_hub"], "pair": ["panel", "bond_pair"],
+                                         "companion": ["panel"]}.get(s[1]["screen"], [])})
+        cells = {(2, 0): "gold_rush", (1, 1): "gold_rush_ii"}
+
+        async def tap(s, screen, move, point, verified=False, seen=None):
+            refusal = nav.guard(screen, move, point[0], point[1], "tap", verified, seen)
+            if refusal and screen not in ("battle", "companion"):
+                raise AssertionError(refusal)
+            taps.append((screen, move))
+            where = state["screen"]
+            if move == "menu_companion":
+                state["screen"] = "companion"
+            elif move == "bond":
+                state["screen"] = "hub"
+            elif move == "miho":
+                state["screen"] = "pair"
+            elif move == "tab_1":
+                state["tab"] = 0
+            elif move in ("slot_top", "slot_bottom"):
+                state["screen"], state["slot"] = "picker", ("slot_top", "slot_bottom").index(move)
+            elif move == "choose":
+                col = round((point[0] * 480 - 22 - bond.PICK_X[0]) / 89)
+                row = round((point[1] * 1040 - 22 - bond.PICK_Y[0]) / 85)
+                state["chosen"] = cells.get((col, row))
+            elif move == "select":
+                state["screen"] = "pair" if select_works else "other"
+                if select_works:
+                    state["slots"][state["slot"]] = state["chosen"]
+            elif move == "close" and where == "picker":
+                state["screen"] = "pair"
+            elif move == "back":
+                state["screen"] = "hub"
+            elif move == "close" and where == "hub":
+                state["screen"] = "companion"
+
+        async def look():
+            return shot()
+
+        async def settle(read, accept=bool, **kw):
+            s = shot()
+            return s, read(s)
+
+        async def to_battle():
+            if state["screen"] == "companion":
+                taps.append(("companion", "close"))
+                state["screen"] = "battle"
+            if state["screen"] != "battle":
+                raise StopError("écran inattendu")
+            return shot()
+
+        async def analyse(fn, *args):
+            return fn(*args)
+
+        async def sleep(seconds):
+            pass
+
+        ports = SimpleNamespace(analyse=analyse, clock=SimpleNamespace(sleep=sleep),
+                                log=lambda level, text, notify=False: logged.append((level, text, notify)))
+        part = feature.bond_setup(ports, fake_screens, fake, look, settle, tap, to_battle,
+                                  lambda name, s: kept.append(name), StopError)
+        try:
+            answer = asyncio.run(part["ensure"]())
+        except StopError as e:
+            answer = e
+        return answer, state, taps, logged, kept
+
+    def test_already_gold_is_read_and_left(self):
+        answer, state, taps, logged, kept = self.run_setup("gold_rush", "gold_rush_ii")
+        self.assertEqual(answer, {"changed": []})
+        self.assertEqual(state["screen"], "battle")
+        self.assertFalse([move for _, move in taps if move in ("slot_top", "slot_bottom", "choose", "select")])
+        self.assertFalse([entry for entry in logged if entry[2]], "nothing changed: no alert")
+
+    def test_a_slot_not_gold_gets_its_gold_skill(self):
+        answer, state, taps, logged, kept = self.run_setup("red_greed", "gold_rush_ii", tab=1)
+        self.assertEqual(answer, {"changed": ["Gold Rush"]})
+        self.assertEqual(state["slots"], ["gold_rush", "gold_rush_ii"])
+        self.assertEqual(state["screen"], "battle")
+        self.assertIn(("bond_pair", "tab_1"), taps, "Lictor's tab chosen first")
+        self.assertEqual([move for _, move in taps if move in ("slot_top", "slot_bottom", "choose", "select")],
+                         ["slot_top", "choose", "select"])
+        self.assertEqual(len([entry for entry in logged if entry[2]]), 1, "one alert: what was set")
+
+    def test_both_slots(self):
+        answer, state, *_ = self.run_setup("red_greed", "shadow_brand")
+        self.assertEqual(answer, {"changed": ["Gold Rush", "Gold Rush II"]})
+        self.assertEqual(state["slots"], ["gold_rush", "gold_rush_ii"])
+
+    def test_an_unread_slot_changes_nothing(self):
+        answer, state, taps, logged, kept = self.run_setup("gold_rush", None)
+        self.assertIsInstance(answer, Exception)
+        self.assertFalse([move for _, move in taps if move in ("slot_top", "slot_bottom", "choose", "select")])
+        self.assertEqual(kept, ["bond"])
+        self.assertEqual(state["screen"], "battle", "back to the battle anyway")
+
+    def test_anything_after_select_stops_with_the_screen_kept(self):
+        # A cost or a confirmation never seen: no further tap on it.
+        answer, state, taps, logged, kept = self.run_setup("red_greed", "gold_rush_ii", select_works=False)
+        self.assertIsInstance(answer, Exception)
+        self.assertEqual(taps[-1], ("bond_picker", "select"))
+        self.assertEqual(kept, ["bond"])
+
+
+if __name__ == "__main__":
+    unittest.main()

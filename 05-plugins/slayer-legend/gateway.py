@@ -109,7 +109,10 @@ def setup(context):
                           "rules": feature("engraving_setup_rules"), "variant": engraving["api"]["variant"]}}
     farming = feature("stage_change").stage_change(ports, screens, module("stage_select"), module("battle_controls"),
                                                    feature("stage_change_rules"), table, soul,
-                                                   write_png=feature("soul_weapon").write_png)
+                                                   write_png=feature("soul_weapon").write_png,
+                                                   bond={"setup": feature("bond_setup").bond_setup,
+                                                         "reader": module("bond"),
+                                                         "every": feature("bond_setup").BOND_EVERY})
     mode = feature("mode").mode(ports, feature("mode_rules"), timer, values, mine["api"], screens,
                                 module("gold_scroll"), engraving["api"], farming["api"], feature("mode_setup").mode_setup, launch["api"])
     farming["api"]["bind_agent_context"](lambda: mode["api"]["state"]()["mode"] == "agent"

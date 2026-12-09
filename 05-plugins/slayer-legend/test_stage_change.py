@@ -716,6 +716,55 @@ class ConfiguredPreset(unittest.TestCase):
         self.assertEqual(game.state["preset"], "IV")
 
 
+class BondStep(unittest.TestCase):
+    """The Miho <> Lictor gold bond (the user, 2026-12-09): one step of Gold
+    Farming's setup, every 6 h; never a gate on farming."""
+
+    def farm(self, mode, outcome="done", saved=None, now_offset=0):
+        game = Game(stage=920, preset="III")
+        ports = game.ports()
+        if saved is not None:
+            ports.store.saved["bond"] = saved
+        calls = []
+
+        def setup(ports_, screens_, reader, look, settle, tap, to_battle, keep, Stop):
+            async def ensure():
+                calls.append(mode)
+                if outcome == "stop":
+                    raise Stop("lien Miho-Lictor : emplacements illisibles, rien n’est changé")
+                return {"changed": []}
+            return {"ensure": ensure}
+        part = feature.stage_change(ports, *readers(game), rules, TABLE,
+                                    bond={"setup": setup, "reader": None, "every": 6 * 3600})
+        game.now += now_offset
+        answer = asyncio.run(part["api"]["farm"](920, "III", mode))
+        return answer, calls, ports
+
+    def test_gold_farming_checks_the_bond(self):
+        answer, calls, ports = self.farm("mpw4")
+        self.assertEqual(answer["result"], "done")
+        self.assertEqual(calls, ["mpw4"])
+        self.assertIn("bond", answer["timings"])
+
+    def test_other_modes_never_touch_it(self):
+        for mode in ("mpw18", "soul"):
+            answer, calls, _ = self.farm(mode)
+            self.assertEqual(calls, [], mode)
+
+    def test_checked_recently_is_skipped_then_due_again(self):
+        answer, calls, _ = self.farm("mpw4", saved={"checked_at": 1e9 - 3600})
+        self.assertEqual(calls, [])
+        answer, calls, _ = self.farm("mpw4", saved={"checked_at": 1e9 - 7 * 3600})
+        self.assertEqual(calls, ["mpw4"])
+
+    def test_a_failed_bond_never_stops_farming(self):
+        answer, calls, ports = self.farm("mpw4", outcome="stop")
+        self.assertEqual(calls, ["mpw4"])
+        self.assertEqual(answer["result"], "done")
+        retry = ports.store.sections["bond"]()["checked_at"] + 6 * 3600 - ports.clock.wall()
+        self.assertAlmostEqual(retry, feature.BOND_RETRY, delta=5, msg="tried again in an hour, not at every repair")
+
+
 class Switches(unittest.TestCase):
     def test_plan_by_default_and_post(self):
         game = Game()

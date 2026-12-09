@@ -146,3 +146,84 @@ def gold_ok(shot):
     if any(skill is not None and skill not in GOLD for skill in skills):
         return False
     return True if all(skill in GOLD for skill in skills) else None
+
+
+# The « Enhance Bond » picker (2026-11-24 captures 2fd1/7d01/9e25): nine
+# skill cells in 3 x 3, each icon's box at these origins (48 px icons on
+# 89 x 85 steps); a skill's icon is found by its real crop
+# (fixtures/bond_pick_<key>_480), wherever the game places it.
+PICK_X = (133, 222, 311)
+PICK_Y = (467, 552, 637)
+PICK_ICON = 44
+PICK_LIMIT = .35
+# The white minus badge on the cell of the skill already in the slot the
+# picker was opened from (top-right corner of that cell).
+MINUS_BOX = (31, -18, 49, -2)
+MINUS_WHITE = 220
+MINUS_MOST = 12
+# Taps (fractions of the screen): the two slots of the pair screen, the
+# picker's Select button.
+SLOT_TAPS = ((0.5, 0.80), (0.5, 0.885))
+SELECT_TAP = (0.5, 0.789)
+
+
+def pick_cell(shot, key):
+    """(column, row) of the picker cell showing skill key, or None unless
+    exactly one cell matches it clearly."""
+    if not picker(shot):
+        return None
+    patch = _patch(f"bond_pick_{key}_480", PICK_LIMIT)
+    near = []
+    for row, top in enumerate(PICK_Y):
+        for col, left in enumerate(PICK_X):
+            margin = _shifted_margin(patch, shot, left, top)
+            if margin >= MARGIN:
+                near.append((margin, (col, row)))
+    near.sort(reverse=True)
+    if not near or len(near) > 1 and near[0][0] - near[1][0] < .1:
+        return None
+    return near[0][1]
+
+
+def pick_tap(cell):
+    """The centre of a picker cell (col, row), in fractions."""
+    col, row = cell
+    return (PICK_X[col] + PICK_ICON / 2) / 480, (PICK_Y[row] + PICK_ICON / 2) / 1040
+
+
+def minus_cell(shot):
+    """(column, row) of the one cell with the minus badge (the skill now in
+    the slot the picker was opened from), or None."""
+    width, height, pixels = shot
+    sx, sy = width / 480, height / 1040
+    found = []
+    for row, top in enumerate(PICK_Y):
+        for col, left in enumerate(PICK_X):
+            x0, y0, x1, y1 = MINUS_BOX
+            hits = 0
+            for y in range(top + y0, top + y1):
+                for x in range(left + x0, left + x1):
+                    i = (int(y * sy) * width + int(x * sx)) * 3
+                    hits += min(pixels[i:i + 3]) > MINUS_WHITE
+            if hits >= MINUS_MOST:
+                found.append((col, row))
+    return found[0] if len(found) == 1 else None
+
+
+def wanted(skills):
+    """For a Miho-Lictor pair read [top, bottom]: {slot: gold skill key} to
+    set (each slot not gold gets the gold skill the other slot does not
+    hold: Gold Rush on top, Gold Rush II below by default); {} when both
+    are gold; None when a slot is unread (nothing is changed blind)."""
+    if len(skills) != 2 or any(skill is None for skill in skills):
+        return None
+    if all(skill in GOLD for skill in skills):
+        return {}
+    plan = {}
+    for slot, skill in enumerate(skills):
+        if skill in GOLD:
+            continue
+        other = skills[1 - slot]
+        default = GOLD[slot]
+        plan[slot] = default if other != default else GOLD[1 - slot]
+    return plan

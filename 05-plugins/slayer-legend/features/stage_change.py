@@ -110,6 +110,10 @@ HOLDER = "stage_change"
 SWITCHES = ("stage_change", "preset")
 # The modes that park on the Soul Weapon screen.
 FARMED = ("mpw18", "mpw4", "soul")
+# The modes whose setup puts gold on the Miho <> Lictor bond.
+BOND_MODES = ("mpw4",)
+# A failed bond check is tried again this much later (seconds).
+BOND_RETRY = 3600
 
 
 def t(template, **params):
@@ -155,7 +159,7 @@ def kept_switches(saved):
     return {name: "real" if saved.get(name) == "real" else "plan" for name in SWITCHES}
 
 
-def stage_change(ports, screens, select, controls, rules, table, soul=None, write_png=None):
+def stage_change(ports, screens, select, controls, rules, table, soul=None, write_png=None, bond=None):
     """select: stage_select.py; controls: battle_controls.py; table:
     stages.json; soul: {feature (features/soul_weapon.py's soul_weapon),
     reader, rules, table, loadout, engraving} for the soul weapon step
@@ -706,6 +710,34 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None, writ
         status["last"] = {**answer, "mode": mode}
         return answer
 
+    # The Miho <> Lictor gold bond, Gold Farming only (features/bond_setup.py).
+    bonds = None
+    bond_kept = dict((ports.store.saved.get("bond") or {}))
+    ports.store.register("bond", lambda: dict(bond_kept))
+    if bond is not None:
+        bonds = bond["setup"](ports, screens, bond["reader"], look, settle, tap, to_battle, keep, Stop)
+
+    def bond_due(mode):
+        last = bond_kept.get("checked_at")
+        return (bonds is not None and mode in BOND_MODES
+                and (not isinstance(last, (int, float)) or ports.clock.wall() - last >= bond["every"]))
+
+    async def ensure_bond():
+        """Never a gate on farming: a failure is logged (its screen kept)
+        and tried again at the next setup."""
+        try:
+            await bonds["ensure"]()
+        except Blocked:
+            raise
+        except Stop as e:
+            ports.log("warning", f"Bond of Friendship: {ports.english(e.t)}; farming goes on", notify=True)
+            # Tried again in BOND_RETRY, not at every repair (one alert each).
+            bond_kept["checked_at"] = ports.clock.wall() - bond["every"] + BOND_RETRY
+            ports.store.save()
+            return
+        bond_kept["checked_at"] = ports.clock.wall()
+        ports.store.save()
+
     souls = None
     if soul:
         souls = soul["feature"](ports, screens, soul["reader"], soul["rules"], soul["table"],
@@ -905,6 +937,8 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None, writ
         steps.append(("stage", lambda: change_stage(stage, (target or {}).get("soul_weapon"))))
         if preset:
             steps.append(("preset", lambda: set_preset(preset)))
+        if bond_due(mode):
+            steps.append(("bond", ensure_bond))
         steps += soul_steps(mode)
         status["progress_id"] += 1
         progress = {"id": status["progress_id"], "mode": mode, "target": copy.deepcopy(target),

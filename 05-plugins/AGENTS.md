@@ -46,8 +46,13 @@ Rules:
   alerts: never its "Close app", which kills the game.
 - Bond of Friendship (Companion -> gem button): screens `bond_hub`,
   `bond_pair`, `bond_picker` are recognised from real crops (bond.py reads
-  the slots' skills). Its slots, the Enhance Bond skills and Select are
-  forbidden moves: the plugin never changes a bond. Whenever Miho's pair
+  the slots' skills). Gold Farming's setup (features/bond_setup.py, every
+  6 h, never a gate on farming; the user, 2026-12-09) sets the Miho <>
+  Lictor slots to Gold Rush / Gold Rush II itself: a slot read not gold,
+  the gold skill's cell found by its icon in Enhance Bond, Select, the
+  slot read again; an unread slot or anything after Select stops with
+  failures/bond.png kept. The minus badge is never pressed; other
+  companions' bonds are never changed. Whenever Miho's pair
   screen with the player's tab is on screen (the user's or a capture),
   the observation reader `bond_miho` notes `bond_miho_lictor` (gold / not
   gold) and alerts once when it becomes not gold.

@@ -92,7 +92,8 @@ python3 "$(dirname "$0")/../slayer-legend/test_soul_weapon.py" FailureScreen
 # never another numeral; a stuck farm restarts after 5 min; an unknown
 # screen is kept to calibrate on; a resource visit's mid-visit return never
 # spends the final return's grace; free play's 2-minute warning is a critical
-# alert with its own text (never deduplicated).
+# alert with its own text (never deduplicated); Gold Farming sets the Miho-
+# Lictor bond's gold skills itself (every 6 h, never a gate on farming).
 (cd "$(dirname "$0")/../slayer-legend" && python3 -m unittest -q test_fixtures.Readings.test_a_long_heading_keeps_its_numeral \
   test_switch.Switch.test_free_play_over_with_the_game_closed_is_one_critical_alert \
   test_minigame.Playing.test_leaving_mid_game_ends_it_and_goes_back_to_the_adventure_panel \
@@ -110,7 +111,8 @@ python3 "$(dirname "$0")/../slayer-legend/test_soul_weapon.py" FailureScreen
   test_stage_change.Sequence.test_another_numeral_on_one_look_is_never_the_preset \
   test_weapon_card.StuckRestart test_watchdog.UnknownScreenKept \
   test_resource_refresh.ResourceRefresh.test_the_souls_return_never_spends_the_final_return_grace \
-  test_mode_rules.FreePlayWarning)
+  test_mode_rules.FreePlayWarning \
+  test_bond test_stage_change.BondStep)
 # Silent process loss, bounded reopen attempts, the launch deadline, and a
 # launch stuck 5 min (e.g. LOADING 99 %) force-stopped and opened again once.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_launch.py -q
@@ -148,15 +150,16 @@ python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_engra
 # Mini-jeu: the element that beats the one shown, the mini-boss's scroll and
 # the rage on real captures, jittered taps, back 0.5 s after the user.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_minigame.py -q
-# Taking the game back after the user: one callback, no phone alert; the
-# mini-game 0.5 s after the user's input (test_minigame Resume).
+# Taking the game back after the user: one callback (its alert:
+# test_capture_time TakeBack); the mini-game 0.5 s after the user's input.
 python3 "$(dirname "$0")/../slayer-legend/test_mode_rules.py" Pause
 # A mode change without an end time runs 15 minutes (the user, 2026-11-28).
 grep -q "^const TIMED_MINUTES = 15;" "$(dirname "$0")/../slayer-legend/page_mode.js"
 grep -q "^TIMED_MINUTES = 15$" "$(dirname "$0")/../slayer-legend/features/mode_rules.py"
 grep -qF "buttons: [15, 5, 1, -1, -5, -15]" "$(dirname "$0")/../slayer-legend/page_mode.js"
-# Bond of Friendship: real crops of hub/pairs/picker, slot skills, and
-# no move that changes a bond.
+# Bond of Friendship: real crops of hub/pairs/picker, slot skills; only
+# Gold Farming's Miho-Lictor gold setup changes a bond (slot, gold skill,
+# Select), never the minus badge.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_bond.py -q
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_engraving_reuse.py -q
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_engraving_coverage.py -q

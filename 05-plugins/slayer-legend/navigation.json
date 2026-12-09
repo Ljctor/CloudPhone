@@ -2014,17 +2014,24 @@
      }
     },
     {
-     "id": "slots",
+     "id": "slot_top",
      "semantic_kind": "action",
      "to": "bond_picker",
-     "area": [
-      0.08,
-      0.75,
-      0.92,
-      0.94
-     ],
-     "forbidden": true,
-     "reason": "a slot opens Enhance Bond, whose Select changes the bond: not until the user says what a change costs"
+     "tap": [0.5, 0.8],
+     "label": "top slot: opens Enhance Bond for it",
+     "precondition": "Miho's pairs with the player's tab selected, the slot read not gold (bond.miho_lictor, bond.wanted)",
+     "needs": {"required_overlay": "bond_pair"},
+     "source": "the user, 2026-12-09: « tu dois pouvoir mettre les bonus gold tout seul aussi pour le farm sur le bond Lictor <> Miho »"
+    },
+    {
+     "id": "slot_bottom",
+     "semantic_kind": "action",
+     "to": "bond_picker",
+     "tap": [0.5, 0.885],
+     "label": "bottom slot: opens Enhance Bond for it",
+     "precondition": "Miho's pairs with the player's tab selected, the slot read not gold (bond.miho_lictor, bond.wanted)",
+     "needs": {"required_overlay": "bond_pair"},
+     "source": "the user, 2026-12-09"
     }
    ]
   },
@@ -2047,17 +2054,24 @@
      }
     },
     {
-     "id": "choices",
+     "id": "choose",
      "semantic_kind": "action",
      "to": "bond_picker",
-     "area": [
-      0.13,
-      0.35,
-      0.87,
-      0.84
-     ],
-     "forbidden": true,
-     "reason": "skills and Select change a bond: not until the user says what a change costs"
+     "area": [0.27, 0.44, 0.76, 0.66],
+     "label": "a gold skill's cell (Gold Rush, Gold Rush II), found by its icon",
+     "precondition": "fresh picker, the gold skill's cell read (bond.pick_cell), not the minus badge's cell",
+     "needs": {"required_screen": "bond_picker"},
+     "source": "the user, 2026-12-09"
+    },
+    {
+     "id": "select",
+     "semantic_kind": "action",
+     "to": "bond_pair",
+     "tap": [0.5, 0.789],
+     "label": "Select: puts the chosen skill in the slot",
+     "precondition": "fresh picker after choosing the gold skill",
+     "needs": {"required_screen": "bond_picker"},
+     "source": "the user, 2026-12-09"
     }
    ]
   },

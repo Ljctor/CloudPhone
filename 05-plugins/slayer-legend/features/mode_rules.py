@@ -75,7 +75,7 @@ def next_look(until, now):
 
 
 STEP_NAMES = {"stage": "stage change", "preset": "preset", "soul_weapon": "Soul Weapon",
-              "park": "parking on Soul Weapon"}
+              "park": "parking on Soul Weapon", "bond": "Miho-Lictor bond"}
 # A farming mode's loadout fields whose change is applied at once.
 LOADOUT_FIELDS = ("stage", "preset", "soul_weapon")
 
