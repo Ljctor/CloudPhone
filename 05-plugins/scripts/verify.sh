@@ -87,8 +87,7 @@ python3 "$(dirname "$0")/../slayer-legend/test_soul_weapon.py" FailureScreen
 # reminders space out (2 min, 10 min, 30 min, 1 h, then 4 h), never one
 # every 2 min all night; Google's account chooser is read by exec-out, and
 # an empty dump is unread (read again), never « 0 accounts »; Cloud Phone
-# taking the game back after the user is one critical alert (the mini-game
-# and a take-back 5 min or more after the input excepted); a preset badge hidden on one look of a pair is still verified,
+# taking the game back after the user is a log line, never a phone alert; a preset badge hidden on one look of a pair is still verified,
 # never another numeral; a stuck farm restarts after 5 min; an unknown
 # screen is kept to calibrate on; a resource visit's mid-visit return never
 # spends the final return's grace; free play's 2-minute warning is a critical
@@ -150,8 +149,8 @@ python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_engra
 # Mini-jeu: the element that beats the one shown, the mini-boss's scroll and
 # the rage on real captures, jittered taps, back 0.5 s after the user.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_minigame.py -q
-# Taking the game back after the user: one callback (its alert:
-# test_capture_time TakeBack); the mini-game 0.5 s after the user's input.
+# Taking the game back after the user: one callback, a log line only
+# (test_capture_time TakeBack); the mini-game 0.5 s after the user's input.
 python3 "$(dirname "$0")/../slayer-legend/test_mode_rules.py" Pause
 # A mode change without an end time runs 15 minutes (the user, 2026-11-28).
 grep -q "^const TIMED_MINUTES = 15;" "$(dirname "$0")/../slayer-legend/page_mode.js"

@@ -327,13 +327,6 @@ INPUT_PAUSE = 8
 # Holders that take the game back sooner after the user's input (seconds):
 # the mini-game, 0.5 s after (the user, 2026-12-01).
 HOLDER_PAUSE = {"minigame": 0.5}
-# Holders whose take-back is a log line only, no critical alert.
-RESUME_SILENT = ("minigame",)
-# A take-back this long after the user's last input (seconds) is a log line
-# only: the user is away (the free-play timer's end, 15 min, already
-# announced 2 min before; the user, 2026-12-09: « no need to send critical
-# notif when takingover is in 15minutes »).
-RESUME_QUIET_AFTER = 5 * 60
 # The holder's display name in this task; inherited context alone grants no
 # action authority to spawned tasks (LEASE_OWNER also checks task identity).
 HOLDER = contextvars.ContextVar("slayer_legend_lease_holder", default=None)
@@ -510,21 +503,12 @@ def build(context, nav):
     power = {"on": True}
     def resumed(holder, reason, idle):
         """Cloud Phone takes the game back after the user played: a log line
-        and one critical phone alert (the user, 2026-12-08: « cloudphone
-        taking over should be critical notice »), except the mini-game's,
-        back 0.5 s after each touch without a notice (the user, 2026-12-01),
-        and a take-back RESUME_QUIET_AFTER or more after the input.
-        The time keeps two take-backs from being deduplicated."""
-        text = (f"Cloud Phone takes the game back at {time.strftime('%H:%M')} ({reason}, "
-                f"{int(idle // 60)} min {int(idle % 60)} s after the user's last input)")
-        if holder in RESUME_SILENT or idle >= RESUME_QUIET_AFTER:
-            log("normal", text)
-            return
-        log("warning", text)
-        try:
-            spawn(notify(text, priority="urgent"))
-        except RuntimeError:
-            pass  # no running loop, or the plugin is shutting down
+        only, never a phone alert (the user, 2026-12-10: critical alerts
+        after a few touches outside free play « ME CASSE LES COUILLES »).
+        The one critical notice of a takeover is free play's warning 2 min
+        before its end (features/mode.py, mode_rules.warning_text)."""
+        log("normal", f"Cloud Phone takes the game back at {time.strftime('%H:%M')} ({reason}, "
+                      f"{int(idle // 60)} min {int(idle % 60)} s after the user's last input)")
 
     lease = Lease(clock, last_input, lambda: power["on"], log, resumed=resumed)
     viewers = getattr(context, "viewers", None) or (lambda: None)

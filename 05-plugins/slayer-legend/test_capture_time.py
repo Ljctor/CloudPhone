@@ -53,19 +53,20 @@ if __name__ == "__main__":
 
 
 class TakeBack(unittest.IsolatedAsyncioTestCase):
-    """The user, 2026-12-08: « cloudphone taking over should be critical
-    notice »; the mini-game's take-back stays silent (2026-12-01)."""
+    """The user, 2026-12-10: no critical alert when Cloud Phone takes the
+    game back after a few touches (« ME CASSE LES COUILLES »): a log line
+    only, whoever takes it and however soon."""
 
     async def take_back(self, holder, idle=60):
         import asyncio
-        sent = []
+        sent, logged = [], []
         last = {"monotonic": None, "wall": 0.0}
 
         async def notify(text, priority=None):
             sent.append((text, priority))
             return True
         context = NS(id="test", screenshot=None, adb=None, analyse=None, notify=notify,
-                     json=None, log=lambda *args, **kwargs: None, last_input=lambda: last)
+                     json=None, log=lambda *args, **kwargs: logged.append(args), last_input=lambda: last)
         ports = ports_module.build(context, None)
         now = ports.clock.monotonic()
         last["monotonic"] = now - idle
@@ -73,20 +74,10 @@ class TakeBack(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(ports.lease.take(holder, "farm mpw4", 60))
         await asyncio.sleep(0)
         await asyncio.sleep(0)
-        return sent
+        return sent, logged
 
-    async def test_a_farming_take_back_is_one_critical_alert(self):
-        sent = await self.take_back("watchdog")
-        self.assertEqual(len(sent), 1)
-        self.assertEqual(sent[0][1], "urgent")
-        self.assertIn("takes the game back", sent[0][0])
-
-    async def test_the_mini_game_take_back_is_silent(self):
-        self.assertEqual(await self.take_back("minigame"), [])
-
-    async def test_a_take_back_after_the_free_play_timer_is_not_critical(self):
-        # The user, 2026-12-09: « no need to send critical notif when
-        # takingover is in 15minutes ».
-        self.assertEqual(await self.take_back("watchdog", idle=15 * 60), [])
-        self.assertEqual(await self.take_back("launch", idle=5 * 60), [])
-        self.assertEqual(len(await self.take_back("stage_change", idle=4 * 60)), 1)
+    async def test_a_take_back_is_never_a_phone_alert(self):
+        for holder, idle in (("stage_change", 10), ("watchdog", 60), ("launch", 15 * 60), ("minigame", 1)):
+            sent, logged = await self.take_back(holder, idle)
+            self.assertEqual(sent, [], (holder, idle))
+            self.assertTrue(any("takes the game back" in str(entry) for entry in logged), (holder, idle))

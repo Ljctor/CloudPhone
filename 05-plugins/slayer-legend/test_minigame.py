@@ -242,7 +242,10 @@ class Resume(unittest.TestCase):
     def test_taking_the_game_back_sends_no_notification(self):
         # The mini-game only: every other take-back is a critical alert
         # (the user, 2026-12-08).
-        self.assertIn("minigame", load("features/ports").RESUME_SILENT)
+        source = (HERE / "features" / "ports.py").read_text()
+        body = source[source.index("    def resumed(holder, reason, idle):"):]
+        body = body[:body.index("    lease = Lease(")]
+        self.assertNotIn("notify(", body)
 
 
 class Guard(unittest.TestCase):
