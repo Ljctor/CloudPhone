@@ -33,6 +33,16 @@
   unreadable »: since 3e58912 each failure keeps failures/<name>.png;
   calibrate on the first one kept.
 
+### Gear Farming's automatic stage (2026-12-11)
+
+- [x] Auto by default: red/green 18-per-wave weapon stages, 1 h of L3/h
+  each, down from about 40 under the highest until it drops (711c8c9,
+  4b2d40e, dcaefd9). 1129: 2.9 L3/h (21:13).
+- [ ] Watch the search to its end (1099 from 21:41, then 1089, …) and the
+  alert naming the best stage.
+- [ ] Select Region stuck at 1088 twice (21:31, 21:33) on the way to 1099:
+  calibrate on failures/stage_scroll_stuck.png once kept (78b9265).
+
 ### Bond of Friendship, Miho first (2026-11-24)
 
 - [x] Screens captured by the user (manual captures 11-24 01:55-01:56):
