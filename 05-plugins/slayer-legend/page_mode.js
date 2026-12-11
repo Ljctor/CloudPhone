@@ -72,11 +72,13 @@ export default function modeFeature(api, { known, watchdog, stage }) {
     'Stage cible': 'Target stage', 'Gravure et meilleures pièces': 'Engraving and highest-level pieces',
     'Pièces reverrouillées': 'Pieces relocked', 'Écran d’attente': 'Idle screen',
     'Vérification finale': 'Final verification',
+    'Auto (meilleur L3/h)': 'Auto (best L3/h)', 'meilleur : {stage}': 'best: {stage}',
+    'recherche : {stage}': 'searching: {stage}',
   });
   // chosen: when the mode was last chosen here; sending: a POST under way.
   // at: when answer came (Date.now()), for the hold's countdown.
   const farm = { answer: null, timer: null, stages: null, chosen: 0, sending: 0, at: 0,
-    oldUntil: Number(takeOld(UNTIL)) || null, inputUntil: 0 };
+    oldUntil: Number(takeOld(UNTIL)) || null, inputUntil: 0, search: null };
   const loadouts = loadout(api, { execution: () => farm.answer, onApplied: () => { askMode(); loadStages(); },
     onExecute: (request) => applySetup(request) });
   const mode = () => api.setting('mode') || 'mpw18';
@@ -124,6 +126,7 @@ export default function modeFeature(api, { known, watchdog, stage }) {
   const askMode = async () => {
     const asked = Date.now();
     remember(await api.get('/mode').catch(() => null), asked);
+    if (asked - (farm.searchAt ?? 0) > 60000) { farm.searchAt = asked; loadSearch(); }
     api.refresh();
     window.clearTimeout(farm.timer);
     farm.timer = window.setTimeout(askMode, farm.answer?.intention || farm.answer?.tone !== 'ok' || farm.inputUntil > Date.now() ? 1000 : 10000);
@@ -186,13 +189,35 @@ export default function modeFeature(api, { known, watchdog, stage }) {
     farm.stages = await api.get('/stages').catch(() => null);
     api.refresh();
   };
+  // Gear Farming's automatic stage (features/stage_search.py): « auto » by
+  // default, each stage's last measured L3/h next to its number.
+  const loadSearch = async () => {
+    const answer = await api.get('/stage-search').catch(() => null);
+    if (answer) farm.search = answer;
+    api.refresh();
+  };
+  const setAuto = async (auto) => {
+    const result = await api.post('/stage-search', { auto }).catch(() => null);
+    if (result?.ok) farm.search = result.body;
+    api.refresh();
+  };
+  const measured = (number) => {
+    const row = farm.search?.measures?.[String(number)];
+    return Number.isFinite(row?.rate) ? ` · ${row.rate.toFixed(1)} L3/h` : '';
+  };
+  const autoLabel = () => {
+    const search = farm.search?.search;
+    const where = search?.phase === 'done' ? api.tr('meilleur : {stage}', { stage: search.best })
+      : search?.current ? api.tr('recherche : {stage}', { stage: search.current }) : '';
+    return [api.tr('Auto (meilleur L3/h)'), where].filter(Boolean).join(' · ');
+  };
   const stageChoices = (mode) => {
     const highest = farm.stages?.highest ?? farm.answer?.highest;
     return [
-      { value: '', label: api.tr('— choisir —') },
+      ...(mode === 'mpw18' ? [{ value: 'auto', label: autoLabel() }] : [{ value: '', label: api.tr('— choisir —') }]),
       ...(farm.stages?.[mode] ?? []).map((stage) => ({
         value: String(stage.number),
-        label: `${DOTS[stage.colour] ?? '⚪'} ${mode === 'soul' ? stage.name ?? api.tr('Soul Farming') : api.tr(MODE_NAMES[mode])} · ${stage.number}`,
+        label: `${DOTS[stage.colour] ?? '⚪'} ${mode === 'soul' ? stage.name ?? api.tr('Soul Farming') : api.tr(MODE_NAMES[mode])} · ${stage.number}${mode === 'mpw18' ? measured(stage.number) : ''}`,
         muted: Boolean(highest && stage.number > highest),
       })),
     ];
@@ -208,6 +233,7 @@ export default function modeFeature(api, { known, watchdog, stage }) {
     }
   });
   loadStages();
+  loadSearch();
 
   const activeIntention = () => farm.answer?.intention ?? watchdog?.intention?.(farm.answer?.mode ?? mode()) ?? null;
   const checklist = () => farm.answer?.setup_checklist;
@@ -234,7 +260,8 @@ export default function modeFeature(api, { known, watchdog, stage }) {
         { value: '', label: api.tr('— choisir —') },
         ...[1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: String(n) })),
       ] },
-    ] : ['free', 'minigame'].includes(name) ? [] : loadouts.options(name, () => stageChoices(name), { configurationOnly: true })),
+    ] : ['free', 'minigame'].includes(name) ? [] : loadouts.options(name, () => stageChoices(name), { configurationOnly: true,
+      stageValue: name === 'mpw18' ? () => (farm.search?.auto !== false ? 'auto' : null) : null })),
     ...loadouts.rateOptions(name),
   ] }));
 
@@ -358,6 +385,11 @@ export default function modeFeature(api, { known, watchdog, stage }) {
       ...(stage ? [{ ...stage, visible: () => !check('stage') && (stage.visible?.() ?? true) }] : []),
     ],
     onSetting: (key, value) => {
+      if (key === 'stage18') {
+        // « auto »: the server's search picks the stage; a number: auto off.
+        if (value === 'auto') { setAuto(true); return; }
+        if (farm.search?.auto !== false) setAuto(false);
+      }
       loadouts.onSetting(key, value);
       if (key === 'mode' || key === 'defaultMode') farm.chosen = Date.now();
       if (key === 'mode' && value !== defaultMode() && value !== farm.answer?.mode) {

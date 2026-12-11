@@ -111,7 +111,7 @@ python3 "$(dirname "$0")/../slayer-legend/test_soul_weapon.py" FailureScreen
   test_weapon_card.StuckRestart test_watchdog.UnknownScreenKept \
   test_resource_refresh.ResourceRefresh.test_the_souls_return_never_spends_the_final_return_grace \
   test_mode_rules.FreePlayWarning \
-  test_bond test_stage_change.BondStep test_stage_change.QuitDialog)
+  test_bond test_stage_change.BondStep test_stage_change.QuitDialog test_stage_search)
 # Silent process loss, bounded reopen attempts, the launch deadline, and a
 # launch stuck 5 min (e.g. LOADING 99 %) force-stopped and opened again once.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_launch.py -q
@@ -160,7 +160,9 @@ grep -qF "buttons: [15, 5, 1, -1, -5, -15]" "$(dirname "$0")/../slayer-legend/pa
 # Gold Farming's Miho-Lictor gold setup changes a bond (slot, gold skill,
 # Select), never the minus badge; Miho's pairs told by Zeke's and Luna's
 # tabs and Miho's sprite (the player's own portrait changes); the game's
-# « Exit game » closed by its X, never Save Data and Exit.
+# « Exit game » closed by its X, never Save Data and Exit; Gear Farming's
+# automatic stage (red/green 18-per-wave weapon stages, L3/h per stage, down
+# from about 40 under the highest until it drops).
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_bond.py -q
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_engraving_reuse.py -q
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_engraving_coverage.py -q

@@ -10,6 +10,8 @@ const state = { configured: true, mode: 'mpw18', default: 'mpw18', state: 'farmi
   message_t: 'Stage 970 · III', intention: null };
 const posts = [];
 let setupResponse = null;
+// Gear Farming's automatic stage: off here, so a stage edit is a draft only.
+const search = { auto: false, search: null, measures: { 1069: { rate: 12.34, at: 1 } } };
 let watchdogIntent = null;
 let pressListener = null; let tapListener = null;
 const api = { setting: (key) => settings[key] ?? null, addTranslations() {}, refresh() {},
@@ -26,6 +28,7 @@ const api = { setting: (key) => settings[key] ?? null, addTranslations() {}, ref
     if (path === '/engravings') return { weapons: [] };
     if (path === '/stages') return { mpw18: [{ number: 970 }], mpw4: [] };
     if (path === '/farming') return null;
+    if (path === '/stage-search') return structuredClone(search);
     throw Error(path);
   }, post(path, body) { posts.push({ path, body });
     if (path === '/mode/setup') return setupResponse;
@@ -216,3 +219,22 @@ assert.ok(ui.overlay().every((line) => line.colour !== blue), 'the pause ends 8 
 Date.now = realNow;
 ui.dispose();
 console.log('Requested mode, compact execution status and temporary destination/purpose: OK');
+
+// The stage list: « auto » first for Gear Farming, the last L3/h measured
+// next to a stage's number (the user, 2026-12-11).
+{
+  search.auto = true;
+  stateFor: {
+    const gear = ui.options.find((option) => option.type === 'dialog' && option.select.value === 'mpw18')
+      .tabs.find((tab) => tab.id === 'mpw18').options.find((option) => option.key === 'stage18');
+    const before = posts.length;
+    await ui.onSetting('stage18', 'auto');
+    await flush();
+    assert.deepEqual(posts.slice(before).map((post) => [post.path, post.body]), [['/stage-search', { auto: true }]]);
+    const choices = gear.choices();
+    assert.equal(choices[0].value, 'auto');
+    assert.match(choices[0].label, /^Auto \(meilleur L3\/h\)/);
+    assert.equal(gear.value(), 'auto');
+    break stateFor;
+  }
+}

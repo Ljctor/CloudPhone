@@ -497,9 +497,9 @@ export default function loadoutFeature(api, { onApplied = () => {}, execution = 
     rateOptions: historyBriefOptions,
     historyBriefOptions,
     // The options of a mode's dialog, in page_mode.js.
-    options: (mode, stageChoices = () => [], { configurationOnly = false } = {}) => [
+    options: (mode, stageChoices = () => [], { configurationOnly = false, stageValue = null } = {}) => [
       { type: 'choice', key: keyOf(mode, 'Stage'), label: { mpw18: 'Stage Gear Farming', mpw4: 'Stage Gold Farming', soul: 'Stage Soul Farming' }[mode],
-        value: () => String(value(mode, 'Stage')), choices: stageChoices },
+        value: () => stageValue?.() ?? String(value(mode, 'Stage')), choices: stageChoices },
       {
         type: 'choice', key: `${mode}Preset`, label: 'Préréglage de combat', value: () => value(mode, 'Preset'), choices: () => presetChoices(mode),
       },

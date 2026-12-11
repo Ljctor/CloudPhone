@@ -15,6 +15,7 @@ Routes, under /api/v1/plugins/slayer-legend:
 GET  /emerald-mask[?counter=diamond]   features/counters.py
 GET  /game                             features/game.py (the game's state, scanned)
 GET  /screen[?known=N], /stages        features/screen.py
+GET, POST /stage-search                features/stage_search.py
 GET  /launch, POST /launch             features/launch.py
 GET  /trace, /trace/graph, POST /trace features/trace.py
 GET  /gold, /gold-font                 features/gold.py
@@ -139,11 +140,15 @@ def setup(context):
     rate_history = feature("rate_history").rate_history(
         ports, feature("gold_rules"), mode["api"], engraving["api"], game["api"], watchdog["api"], table,
         module("screens"), module("gold_scroll"))
+    # Gear Farming's automatic stage (L3/h per stage, the best one).
+    stage_search = feature("stage_search").stage_search(ports, feature("stage_search_rules"), table,
+                                                        mode["api"], engraving["api"], game["api"])
     # The overlay's tone reads the watchdog's last look.
     mode["api"]["watched_by"](watchdog["api"]["look"])
     features = [
         game,
         rate_history,
+        stage_search,
         examples,
         feature("power").power(ports),
         feature("lease").lease(ports),
