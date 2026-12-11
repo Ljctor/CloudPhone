@@ -18,6 +18,8 @@ GET  /stage-search   {auto, search, measures: {stage: {rate, at}}, readings}
 POST /stage-search   {auto: true|false}
 """
 
+import asyncio
+import contextvars
 import copy
 
 FIELD = "weapon_l3"
@@ -92,8 +94,22 @@ def stage_search(ports, rules, table, modes, loadouts, game):
             if search["phase"] == "done":
                 ports.log("warning", f"Gear Farming: best stage found, {search['best']} "
                           f"({status['measures'][str(search['best'])]['rate']:.1f} L3/h)", notify=True)
-            follow()
+            later(follow)
         ports.store.save()
+
+    def later(step):
+        """step on the event loop's next turn, in a clean context. A reading
+        completes inside whatever task scanned it (2026-12-11 21:13: the
+        watchdog's re-equip); a stage change started there inherited that
+        repair's guard, which refuses everything once the mode moves, and
+        the switch to the next stage waited on « Requested configuration
+        unverified » for good."""
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            step()
+            return
+        loop.call_soon(step, context=contextvars.Context())
 
     def follow():
         """Auto: mpw18's stage is the search's current one (a new search

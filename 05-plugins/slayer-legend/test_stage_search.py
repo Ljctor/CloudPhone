@@ -200,5 +200,45 @@ class Feature(unittest.TestCase):
         self.assertEqual(world["stage"], 1079, "auto off: the stage stays")
 
 
+class CleanContext(unittest.TestCase):
+    """2026-12-11 21:13: stage 1129 measured inside the watchdog's re-equip;
+    the next stage was set from that task, and the mode's switch inherited
+    the repair's transaction guard: « Requested configuration unverified »
+    for good. The next stage is set on the loop's next turn, in a clean
+    context, and the mode spawns its change in a clean context too."""
+
+    def test_the_next_stage_is_set_outside_the_readers_context(self):
+        import asyncio
+        import contextvars
+        guard = contextvars.ContextVar("guard", default=None)
+        case = Feature()
+        world, listeners, part, _ = case.build()
+        seen = []
+        original = None
+
+        async def scenario():
+            await part["startup"][0](None)
+            case.verify(world, listeners)
+            listeners["change"].append(lambda *args: seen.append(guard.get()))
+            token = guard.set("watchdog repair")
+            try:
+                case.farm_hour(world, listeners, 12)
+            finally:
+                guard.reset(token)
+            await asyncio.sleep(0)
+            await asyncio.sleep(0)
+        asyncio.run(scenario())
+        self.assertTrue(seen, "the next stage was set")
+        self.assertEqual(seen, [None] * len(seen), "never inside the reader's context")
+
+    def test_the_mode_spawns_its_change_in_a_clean_context(self):
+        with open(os.path.join(HERE, "features", "mode.py")) as f:
+            source = f.read()
+        body = source[source.index("    def replace_change(start):"):source.index("    async def enter(name")]
+        self.assertIn("contextvars.Context().run(ports.spawn, start())", body)
+        self.assertIn("contextvars.Context().run(ports.spawn, replace())", body)
+        self.assertNotIn("ports.spawn(start())", body)
+
+
 if __name__ == "__main__":
     unittest.main()

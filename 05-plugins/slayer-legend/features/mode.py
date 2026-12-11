@@ -64,6 +64,7 @@ stage4 here are read from them and written to them.
 """
 
 import asyncio
+import contextvars
 import copy
 import secrets
 import math
@@ -549,7 +550,10 @@ def mode(ports, rules, timer, values, mines, screens, scroll, loadouts, farming,
         if (task is None or task.done()) and (previous is None or previous.done()):
             if previous is not None and not previous.cancelled():
                 previous.exception()
-            status["change"] = ports.spawn(start()) if start is not None else None
+            # A mode change never inherits its caller's context (a repair's
+            # transaction guard: 2026-12-11, a loadout change made inside the
+            # watchdog's re-equip waited for good).
+            status["change"] = contextvars.Context().run(ports.spawn, start()) if start is not None else None
             return
         replacements["pending"] = start
 
@@ -592,7 +596,7 @@ def mode(ports, rules, timer, values, mines, screens, scroll, loadouts, farming,
         if task is None or task.done():
             if previous is not None:
                 stop(previous)
-            replacements["task"] = ports.spawn(replace())
+            replacements["task"] = contextvars.Context().run(ports.spawn, replace())
 
     async def enter(name, before=None):
         """What changing to mode name does (rules.entered): a stage change
