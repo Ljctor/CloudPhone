@@ -101,8 +101,8 @@ class Reading(unittest.TestCase):
         shot = pair(top, bottom)
         width, height, pixels = shot
         out = bytearray(pixels)
-        for name in bond.MIHO_TABS:
-            sw, sh, x, y, w, h, data = screens.fixture(f"bond_tab_{name}_480")
+        for name in (*(f"bond_tab_{tab}_480" for tab in bond.MIHO_TABS), "bond_miho_sprite_480"):
+            sw, sh, x, y, w, h, data = screens.fixture(name)
             for row in range(h):
                 start = ((y + row) * width + x) * 3
                 out[start:start + w * 3] = data[row * w * 3:(row + 1) * w * 3]
@@ -112,6 +112,29 @@ class Reading(unittest.TestCase):
             for x in range(x0 - 4, x0 + bond.TAB_W - 4):
                 out[(y * width + x) * 3:(y * width + x) * 3 + 3] = bytes((255, 114, 0))
         return width, height, bytes(out)
+
+    def test_the_players_own_portrait_may_change(self):
+        # 2026-12-11 03:37 and 04:42: the player's tab portrait had changed
+        # (a new look) and « Miho's pairs not recognised » stopped the gold
+        # bond on a screen already gold. Zeke, Luna and Miho's sprite say it.
+        shot = self.miho("gold_rush", "gold_rush_ii")
+        width, height, pixels = shot
+        out = bytearray(pixels)
+        sw, sh, x, y, w, h, data = screens.fixture("bond_tab_lictor_480")
+        for row in range(h):
+            start = ((y + row) * width + x) * 3
+            out[start:start + w * 3] = bytes(255 - value for value in out[start:start + w * 3])
+        self.assertTrue(bond.miho_lictor((width, height, bytes(out))))
+
+    def test_another_companions_pairs_are_not_mihos(self):
+        shot = self.miho("gold_rush", "gold_rush_ii")
+        width, height, pixels = shot
+        out = bytearray(pixels)
+        sw, sh, x, y, w, h, data = screens.fixture("bond_miho_sprite_480")
+        for row in range(h):
+            start = ((y + row) * width + x) * 3
+            out[start:start + w * 3] = bytes(w * 3)
+        self.assertFalse(bond.miho((width, height, bytes(out))), "no Miho sprite: not her pairs")
 
     def test_miho_lictor_only(self):
         self.assertTrue(bond.miho_lictor(self.miho("gold_rush", "gold_rush_ii")))

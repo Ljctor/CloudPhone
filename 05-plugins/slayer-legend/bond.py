@@ -17,9 +17,9 @@ Calibrated at 480x1040 on the user's captures of 2026-11-24 01:55-01:56
 - picker(): the « Enhance Bond » picker (nine skills and Select) is open.
   Its Select changes a slot: never pressed by the plugin.
 
-- miho(): a pair screen is Miho's, by its three partner tabs' static
-  portraits (the player, Zeke, Luna); miho_lictor(): with the player's tab
-  selected. The companions' big sprites are animated and never read.
+- miho(): a pair screen is Miho's, by Zeke's and Luna's tab portraits
+  and Miho's sprite (the player's own portrait changes with their look);
+  miho_lictor(): with the player's tab selected.
 """
 
 import importlib.util
@@ -118,11 +118,19 @@ def _shifted_margin(patch, shot, left, top):
 # Miho's pair screen: its three partner tabs show these portraits, in this
 # order (static inside the frames whichever tab is selected).
 MIHO_TABS = ("lictor", "zeke", "luna")
+# The tabs that identify it: the player's own portrait (the first) follows
+# the player's look and changed (2026-12-11: « Miho's pairs not
+# recognised » on a gold screen); Zeke's and Luna's do not, and Miho's
+# sprite on the left says whose pairs these are.
+MIHO_FIXED_TABS = ("zeke", "luna")
+MIHO_SPRITE_LIMIT = .45
 
 
 def miho(shot):
-    """The pair screen is Miho's: the three tab portraits are hers."""
-    return pair(shot) and all(_patch(f"bond_tab_{name}_480", .45).margin(shot) >= MARGIN for name in MIHO_TABS)
+    """The pair screen is Miho's: Zeke's and Luna's tabs in their places
+    and Miho's sprite on the left."""
+    return (pair(shot) and all(_patch(f"bond_tab_{name}_480", .45).margin(shot) >= MARGIN for name in MIHO_FIXED_TABS)
+            and _patch("bond_miho_sprite_480", MIHO_SPRITE_LIMIT).margin(shot) >= MARGIN)
 
 
 def slot_skills(shot):

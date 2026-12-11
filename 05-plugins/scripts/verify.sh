@@ -158,7 +158,8 @@ grep -q "^TIMED_MINUTES = 15$" "$(dirname "$0")/../slayer-legend/features/mode_r
 grep -qF "buttons: [15, 5, 1, -1, -5, -15]" "$(dirname "$0")/../slayer-legend/page_mode.js"
 # Bond of Friendship: real crops of hub/pairs/picker, slot skills; only
 # Gold Farming's Miho-Lictor gold setup changes a bond (slot, gold skill,
-# Select), never the minus badge.
+# Select), never the minus badge; Miho's pairs told by Zeke's and Luna's
+# tabs and Miho's sprite (the player's own portrait changes).
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_bond.py -q
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_engraving_reuse.py -q
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_engraving_coverage.py -q
