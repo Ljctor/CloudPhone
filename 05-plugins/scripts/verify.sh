@@ -112,7 +112,8 @@ python3 "$(dirname "$0")/../slayer-legend/test_soul_weapon.py" FailureScreen
   test_resource_refresh.ResourceRefresh.test_the_souls_return_never_spends_the_final_return_grace \
   test_mode_rules.FreePlayWarning \
   test_bond test_stage_change.BondStep test_stage_change.QuitDialog test_stage_search \
-  test_resource_refresh.ResourceRefresh.test_gear_farming_reads_the_l3_weapons_first_even_short_of_time)
+  test_resource_refresh.ResourceRefresh.test_gear_farming_reads_the_l3_weapons_first_even_short_of_time \
+  test_stage_change.ConfiguredPreset.test_a_stuck_stage_list_keeps_its_screen)
 # Silent process loss, bounded reopen attempts, the launch deadline, and a
 # launch stuck 5 min (e.g. LOADING 99 %) force-stopped and opened again once.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_launch.py -q

@@ -152,7 +152,8 @@ class Game:
                 # The banner slides: no region reads for banner_lag seconds.
                 s["banner_unread_until"] = self.now + s["banner_lag"]
         elif move == "scroll":
-            s["offset"] = max(0, min(17, s["offset"] + (2 if point[1] > 0.6 else -2)))
+            top = s.get("scroll_stuck_at")
+            s["offset"] = max(0, min(17 if top is None else top, s["offset"] + (2 if point[1] > 0.6 else -2)))
         elif move == "move":
             row = round((point[1] - 0.45) / 0.126)
             stage = self.rows(s)[row]
@@ -653,6 +654,19 @@ class ConfiguredPreset(unittest.TestCase):
         asyncio.run(api["set_preset"]("IV"))
         self.assertEqual(len(written), 1, "at most once an hour")
 
+
+    def test_a_stuck_stage_list_keeps_its_screen(self):
+        # 2026-12-11 21:31: Golden Meadow stuck at 1088 on the way to 1099,
+        # « scrolling had no effect », nothing kept to calibrate on.
+        game = Game(stage=1069, preset="III", scroll_stuck_at=7)
+        ports = game.ports()
+        ports.data_path = lambda name: "/kept/" + name
+        written = []
+        api = feature.stage_change(ports, *readers(game), rules, TABLE,
+                                   write_png=lambda path, shot: written.append(path) or True)["api"]
+        answer = asyncio.run(api["farm"](1099, "III", "mpw18"))
+        self.assertEqual(answer["result"], "failed")
+        self.assertEqual(written, ["/kept/failures/stage_scroll_stuck.png"])
 
     def test_a_badge_hidden_once_is_checked_again(self):
         # 2026-11-29: a fight flash hid the badge on one look; the preset

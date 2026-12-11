@@ -512,6 +512,9 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None, writ
                           f"region {after.get('region')} (rows {[row['stage'] for row in after.get('rows', [])]})")
                 raise Stop("Select Region : la bannière ne lit pas la région suivante")
             if not rules.progressed(view, after):
+                # 2026-12-11 21:31: Golden Meadow stuck at 1088 on the way to
+                # 1099, nothing kept: the list as it stood is kept now.
+                keep("stage_scroll_stuck", shot)
                 raise Stop("Select Region : flèche sans effet" if step[0] == "arrow"
                            else "Select Region : défilement sans effet")
             view = after
