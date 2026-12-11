@@ -102,6 +102,8 @@ BADGE_CHECKS = 3
 SETTINGS_CLOSE = (0.09, 0.965)
 BATTLE_RETURN = (0.5, 0.18)
 QUEST_CLOSE = (0.895, 0.183)
+# The game's « Exit game » dialog's grey X (navigation.json quit_dialog/close).
+QUIT_DIALOG_CLOSE = (0.9, 0.498)
 # An ordinary weapon card's red X (navigation.json weapon_detail/close).
 WEAPON_CARD_CLOSE = (0.5, 0.955)
 LEASE_SECONDS = 240
@@ -277,6 +279,9 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None, writ
         model = screens.look(shot)
         if model.get('screen') == 'battle' and 'equipment_accessories' in model.get('overlays', ()):
             return 'equipment_accessories'
+        if model.get("screen") == "quit_dialog":
+            # The game's « Exit game » (an Android Back, 2026-12-11 03:33).
+            return "quit_dialog"
         if getattr(screens, "memory_tree", lambda image: False)(shot):
             return "memory_tree"
         if getattr(screens, "latent_power", lambda image: False)(shot):
@@ -358,6 +363,16 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None, writ
             if not may_tap:
                 raise Plan("fermer {panel}", panel=seen)
             shot, seen = await close_opaque_panel(shot, seen)
+        if seen == "quit_dialog":
+            if not may_tap:
+                raise Plan("fermer « Exit game »")
+            # Its grey X only, never « Save Data and Exit » (forbidden).
+            await tap(shot, "quit_dialog", "close", QUIT_DIALOG_CLOSE, verified=True,
+                      seen={"look": await ports.analyse(screens.look, shot)})
+            shot, seen = await settle(battle_or_panel, timeout=10.0,
+                                      accept=lambda value: value not in (None, "quit_dialog"))
+            if seen in (None, "quit_dialog"):
+                raise Stop("fermeture de « Exit game » non confirmée")
         if seen == "weapon_card":
             if not may_tap:
                 raise Plan("fermer la fiche de l’arme")
@@ -819,6 +834,8 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None, writ
             return "stage_select"
         if weapon_card(shot):
             return "weapon_card"
+        if seen.get("screen") == "quit_dialog":
+            return "quit_dialog"
         if seen.get("screen") in ("latent_power", "memory_tree"):
             panel = seen["screen"]
             return panel if getattr(screens, panel, lambda image: False)(shot) else None

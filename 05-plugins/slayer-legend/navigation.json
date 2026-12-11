@@ -3385,9 +3385,14 @@
   },
   "quit_dialog": {
    "name": "Quit dialog",
-   "recognise": "game's quit dialog (Back on battle)",
-   "source": "skill notes",
-   "moves": []
+   "recognise": "« Exit game » title, « Exit game? » and the grey X (screens.look, real crops of 2026-12-11)",
+   "source": "failures/unknown_screen.png, 2026-12-11 03:33 (Android Back over Soul Weapon)",
+   "moves": [
+    {"id": "close", "semantic_kind": "navigation", "to": "unknown", "tap": [0.9, 0.498],
+     "label": "grey X: the game goes on", "needs": {"required_screen": "quit_dialog"}},
+    {"id": "save_and_exit", "semantic_kind": "action", "to": "unknown", "area": [0.3, 0.64, 0.7, 0.71],
+     "forbidden": true, "reason": "Save Data and Exit closes the game"}
+   ]
   },
   "crash_dialog": {
    "name": "Android's crash dialog (not the game's)",

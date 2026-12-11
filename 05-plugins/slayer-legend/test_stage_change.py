@@ -137,7 +137,9 @@ class Game:
     # -- the moves
     def apply(self, screen, move, point):
         s = self.state
-        if move == "close" and screen != "stage_select" and screen != "battle_settings":
+        if screen == "quit_dialog" and move == "close":
+            s["screen"] = "battle"
+        elif move == "close" and screen != "stage_select" and screen != "battle_settings":
             s["panel"] = None
         elif move == "close" and screen == "stage_select":
             s.update(screen="battle", panel=None)
@@ -714,6 +716,31 @@ class ConfiguredPreset(unittest.TestCase):
         answer = asyncio.run(feature.stage_change(ports, *parts, rules, TABLE)["api"]["set_preset"]("IV"))
         self.assertEqual(answer["result"], "done")
         self.assertEqual(game.state["preset"], "IV")
+
+
+class QuitDialog(unittest.TestCase):
+    """2026-12-11 03:33: the game's « Exit game » (an Android Back over Soul
+    Weapon) read as an unknown screen; the switch stopped twice."""
+
+    def test_its_x_closes_it_and_farming_goes_on(self):
+        game = Game(stage=915, preset="III", screen="quit_dialog")
+        answer = run(game, lambda api: api["farm"](915, "III", "mpw4"))
+        self.assertEqual(answer["result"], "done", answer["text"])
+        self.assertIn(("quit_dialog", "close"), game.moves)
+        self.assertNotIn(("quit_dialog", "save_and_exit"), game.moves)
+
+    def test_save_and_exit_is_never_allowed(self):
+        seen = {"look": {"screen": "quit_dialog"}}
+        self.assertIsNone(nav.guard("quit_dialog", "close", *feature.QUIT_DIALOG_CLOSE, verified=True, seen=seen))
+        self.assertIsNotNone(nav.guard("quit_dialog", "close", 0.5, 0.675, verified=True, seen=seen))
+        self.assertIn("forbidden", nav.guard("quit_dialog", "save_and_exit", 0.5, 0.675, verified=True, seen=seen))
+
+    def test_the_real_capture_reads_as_the_quit_dialog(self):
+        import test_screen_model as model
+        shot = model.screen("quit_dialog_title_480", "quit_dialog_question_480", "quit_dialog_close_480")
+        self.assertEqual(model.screens.look(shot)["screen"], "quit_dialog")
+        self.assertNotEqual(model.screens.look(model.screen("quit_dialog_title_480"))["screen"], "quit_dialog",
+                            "every landmark is needed")
 
 
 class BondStep(unittest.TestCase):
