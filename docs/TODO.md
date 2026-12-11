@@ -46,8 +46,9 @@
   whenever that pair screen shows, one alert when it stops being gold.
 - [x] Gold Farming sets Miho <> Lictor to gold itself (e82d6bf, the user
   2026-12-09), every 6 h, never a gate on farming.
-- [ ] Watch its first live run at the next Gold Farming entry (Companion
-  route, picker icons, Select). A failure keeps failures/bond.png.
+- [ ] First live runs (2026-12-11 03:37, 04:42) stopped on « Miho's pairs
+  not recognised » (the player's tab portrait changed); fixed in f472c6b.
+  Watch the next run; the picker and Select are still unseen live.
 
 ### Plugin host cost (2026-11-23, `b86db42`)
 
@@ -771,9 +772,9 @@ layers on item visuals, never baked into their base sprites or menu symbols.
 - [x] 2026-12-03 (e7128bb), Android's « Allow USB debugging? » prompt in
   front (another adb server on the host): blocked, one critical alert,
   never tapped, no game restart loop. Its cause is outside this repo.
-- [ ] Unknown screens: 2026-12-08 11:00 a beast/mount panel blocked Gear
-  Farming (restart after 10 min, 5 min since 3323710). The watchdog now
-  keeps failures/unknown_screen.png: teach the way out once kept.
+- [x] Unknown screens are kept (failures/unknown_screen.png); the first one
+  kept (2026-12-11 03:33) was the game's Exit game dialog, now closed by
+  its X (3a83bc2). The 12-08 beast/mount panel is still to be caught.
 - [ ] Engraving: the weapon's name under the title did not read on
   2026-12-08 01:02 (8 of 9 captures; Gold Farming blocked 33 min).
   da76f6c keeps the screen (failures/engraving.png or
