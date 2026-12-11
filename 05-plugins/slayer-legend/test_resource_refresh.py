@@ -259,6 +259,7 @@ class ResourceRefresh(unittest.IsolatedAsyncioTestCase):
 
     async def test_budget_deferred_cube_precedes_frequently_unverified_weapon_next_visit(self):
         model, inputs, captures, observed, intents, hooks, ports, api = self.build()
+        model["mode"]["mode"] = "soul"  # Gear Farming reads L3 weapons first (test below)
         ports.game["facts"] = lambda: {
             **{field: {"value": 1, "seen": 90, "verified": True} for field in rules.RESOURCE_FIELDS},
             "weapon_l3": {"value": 1, "seen": 95, "verified": False},
@@ -279,6 +280,20 @@ class ResourceRefresh(unittest.IsolatedAsyncioTestCase):
         self.assertLess(order.index("cubes"), order.index("weapon_l3"))
         self.assertEqual(second["phase_outcomes"]["cubes"]["result"], "observed")
         self.assertNotIn("cubes", second["deferred_groups"])
+        self.assertEqual(model["screen"], "soul_weapon")
+
+    async def test_gear_farming_reads_the_l3_weapons_first_even_short_of_time(self):
+        # 2026-12-11: Gear Farming's automatic stage measures L3 weapons per
+        # hour; every visit deferred that count for the time budget.
+        model, inputs, captures, observed, intents, hooks, ports, api = self.build()
+        ports.game["facts"] = lambda: {
+            **{field: {"value": 1, "seen": 90, "verified": True} for field in rules.RESOURCE_FIELDS},
+            "weapon_l3": {"value": 1, "seen": 95, "verified": False},
+        }
+        with patch.object(rules, "RETURN_RESERVE", 58):
+            result = await api["tick"]()
+        self.assertEqual(list(result["phase_outcomes"])[0], "weapon_l3")
+        self.assertEqual(result["phase_outcomes"]["weapon_l3"]["result"], "observed")
         self.assertEqual(model["screen"], "soul_weapon")
 
     async def test_unread_cube_is_reported_distinctly_from_a_budget_skip(self):
@@ -348,6 +363,7 @@ class ResourceRefresh(unittest.IsolatedAsyncioTestCase):
 
     async def test_unread_l3_does_not_scroll_past_the_visible_target(self):
         model, inputs, captures, observed, intents, hooks, ports, api = self.build(unread_l3=True)
+        model["mode"]["mode"] = "soul"  # Gear Farming reads L3 weapons first (test below)
         result = await api["tick"]()
         self.assertEqual(result["result"], "partial")
         self.assertEqual(set(result["missing"]), {"weapon_l3", "accessory_l3"})
@@ -506,6 +522,7 @@ class ResourceRefresh(unittest.IsolatedAsyncioTestCase):
 
     async def test_cube_second_observation_yields_to_return_budget_then_is_prioritized(self):
         model, inputs, captures, observed, intents, hooks, ports, api = self.build()
+        model["mode"]["mode"] = "soul"  # Gear Farming reads L3 weapons first (test below)
         hooks["rate"] = 123.0
         with patch.object(rules, "DEADLINE", 24):
             first = await api["tick"]()

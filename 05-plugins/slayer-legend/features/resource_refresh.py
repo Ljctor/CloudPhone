@@ -6,6 +6,10 @@ import asyncio
 import copy
 
 
+# The mode whose visits read the L3 weapons first (features/stage_search.py).
+GEAR_MODE = "mpw18"
+
+
 class Stopped(RuntimeError):
     pass
 
@@ -351,6 +355,12 @@ def resource_refresh(ports, screens, navigation, equipment, weapon, scrolling, m
         deferred = list(status["deferred_groups"])
         order = sorted(groups, key=lambda name: (name not in deferred,
                        deferred.index(name) if name in deferred else min(status["priority"].index(field) for field in groups[name])))
+        if running["mode"] == GEAR_MODE and "weapon_l3" in order:
+            # Gear Farming's automatic stage measures L3 weapons per hour
+            # from this count: read it first at every visit (2026-12-11:
+            # deferred for the time budget, no reading for 45 min).
+            order.remove("weapon_l3")
+            order.insert(0, "weapon_l3")
         for name in order:
             if ports.clock.monotonic() + rules.RETURN_RESERVE >= running["deadline"]:
                 for remaining in order[order.index(name):]:
