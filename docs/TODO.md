@@ -38,8 +38,14 @@
 - [x] Auto by default: red/green 18-per-wave weapon stages, 1 h of L3/h
   each, down from about 40 under the highest until it drops (711c8c9,
   4b2d40e, dcaefd9). 1129: 2.9 L3/h (21:13).
-- [ ] Watch the search to its end (1099 from 21:41, then 1089, …) and the
-  alert naming the best stage.
+- [x] 2026-12-12: the first search found 1079 (13.3 L3/h), then searches
+  restarted at once all day: fixed (c9b3fea, kept 24 h); measures pooled,
+  2 h for Gear.
+- [x] 2026-12-13: Gold Farming (gold/h, 4 per wave) and Soul Farming
+  (souls/h of the farmed colour) searched too (c9b3fea).
+- [ ] See a first live gold/h and souls/h measure, and each mode's alert
+  naming its best stage.
+- [ ] Attendance check closed by its X (4af2ce5): not seen live yet.
 - [ ] Select Region stuck at 1088 twice (21:31, 21:33) on the way to 1099:
   calibrate on failures/stage_scroll_stuck.png once kept (78b9265).
 
