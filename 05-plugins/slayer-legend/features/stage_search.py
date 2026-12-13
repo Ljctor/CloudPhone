@@ -38,9 +38,10 @@ import copy
 POOLED = 3
 
 
-def stage_search(ports, rules, table, modes, loadouts, game, scroll=None):
-    """scroll(shot): the gold scroll seen active (True), not (False) or
-    unknown (None) on that capture (gold_scroll.rate_state)."""
+def stage_search(ports, rules, table, modes, loadouts, game, gold=None):
+    """gold: the gold feature's api; scroll_active() is the gold scroll as
+    last read where the buff strip was visible (True, False, or None before
+    any reading)."""
     saved = ports.store.saved.get("stage_search") or {}
     if "auto" in saved and "modes" not in saved:
         # Before 2026-12-13: Gear Farming's search alone, at the top level.
@@ -85,8 +86,8 @@ def stage_search(ports, rules, table, modes, loadouts, game, scroll=None):
         return loadouts["stage"](mode)
 
     def restart(part, stage):
-        part.update(here=rules.blank(), last=None, counted_last=None, dipped_from=None, stage=stage,
-                    verified_at=None)
+        part.update(here=rules.blank(), last=None, counted_last=None, dipped_from=None, scroll_last=None,
+                    stage=stage, verified_at=None)
 
     def verified(receipt):
         """A verified setup: readings count from it, at its stage."""
@@ -138,11 +139,18 @@ def stage_search(ports, rules, table, modes, loadouts, game, scroll=None):
         if last is not None:
             halve = False
             if mode == "mpw4":
-                active = scroll(event.get("shot")) if scroll and event.get("shot") else False
-                if active is None:
+                # The gold scroll is unreadable on the parked Soul Weapon
+                # screen (2026-12-13: counted stayed 0 for Gold Farming), so
+                # the gold feature's last reading where the buff strip was
+                # visible is used. A change of state leaves its interval out;
+                # never known: the raw gold counts and the measure says so.
+                active = gold["scroll_active"]() if gold else None
+                if part.get("scroll_last") is not None and part["scroll_last"] != active:
                     part["last"] = reading
-                    return  # the gold scroll unknown: the doubling cannot be taken out
-                halve = bool(active)
+                    part["scroll_last"] = active
+                    return
+                part["scroll_last"] = active
+                halve = active is True
             dipped = part.get("dipped_from")
             part["dipped_from"] = last if reading["value"] < last["value"] else None
             if dipped is not None and reading["value"] >= dipped["value"]:
@@ -180,7 +188,8 @@ def stage_search(ports, rules, table, modes, loadouts, game, scroll=None):
         here, part["here"], part["counted_last"] = part["here"], rules.blank(), None
         entry = part["measures"].setdefault(str(stage), {"runs": []})
         entry["runs"] = [*entry["runs"], {**here, "at": at}][-POOLED:]
-        entry.update(rate=pooled(entry), at=at, count=len(entry["runs"]))
+        entry.update(rate=pooled(entry), at=at, count=len(entry["runs"]),
+                     scroll=part.get("scroll_last") if mode == "mpw4" else None)
         unit = rules.PROFILES[mode]["unit"]
         ports.log("normal", f"{name(mode)}: stage {stage} measured at {shown(rules.rate(here))} {unit} "
                   f"(pooled over {entry['count']}: {shown(entry['rate'])})")

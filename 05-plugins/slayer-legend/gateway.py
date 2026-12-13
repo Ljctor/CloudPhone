@@ -142,10 +142,8 @@ def setup(context):
         module("screens"), module("gold_scroll"))
     # The farming modes' automatic stage (L3, gold or souls per hour per
     # stage, the best one).
-    gold_scroll = module("gold_scroll")
     stage_search = feature("stage_search").stage_search(
-        ports, feature("stage_search_rules"), table, mode["api"], engraving["api"], game["api"],
-        scroll=lambda shot: gold_scroll.rate_state(shot, screens.look))
+        ports, feature("stage_search_rules"), table, mode["api"], engraving["api"], game["api"], gold=gold["api"])
     # The overlay's tone reads the watchdog's last look.
     mode["api"]["watched_by"](watchdog["api"]["look"])
     features = [

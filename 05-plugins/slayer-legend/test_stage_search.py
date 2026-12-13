@@ -155,7 +155,7 @@ class Feature(unittest.TestCase):
         game = {"on_read": listeners["read"].append,
                 "facts": lambda: {"stage": {"value": world["stages"].get(world["mode"])}}}
         part = feature.stage_search(ports, rules, TABLE, modes, loadouts, game,
-                                    scroll=lambda shot: world.get("scroll", scroll))
+                                    gold={"scroll_active": lambda: world.get("scroll", scroll)})
         world["part"] = part
         return world, listeners, part, logged
 
@@ -318,14 +318,27 @@ class Feature(unittest.TestCase):
         self.assertAlmostEqual(self.measures(part, "mpw4")[str(first)]["rate"] / 1e12, 6, delta=0.2)
         self.assertNotEqual(world["stages"]["mpw4"], first, "next stage")
 
-    def test_gold_with_the_scroll_is_halved_and_unknown_is_not_counted(self):
+    def test_gold_with_the_scroll_is_halved_and_a_change_leaves_its_interval_out(self):
         world, listeners, part, _ = self.build(mode="mpw4", auto=False, scroll=True)
         self.verify(world, listeners)
         self.farm_hour(world, listeners, 1200)
         self.assertAlmostEqual(self.measures(part, "mpw4")["1095"]["rate"], 600, delta=20)
-        world["scroll"] = None
+        world["scroll"] = False  # the buff ends: that interval is left out
         self.farm_hour(world, listeners, 1200)
-        self.assertEqual(self.measures(part, "mpw4")["1095"]["count"], 1, "nothing counted, scroll unknown")
+        self.farm_hour(world, listeners, 1200)
+        row = self.measures(part, "mpw4")["1095"]
+        self.assertEqual(row["count"], 2)
+        self.assertAlmostEqual(row["rate"], 900, delta=40, msg="one buffed hour at 600, one unbuffed at 1200")
+
+    def test_gold_counts_raw_when_the_scroll_was_never_read(self):
+        # 2026-12-13: on the parked Soul Weapon screen the buff strip is not
+        # readable, and skipping every interval left Gold Farming at 0.
+        world, listeners, part, _ = self.build(mode="mpw4", auto=False, scroll=None)
+        self.verify(world, listeners)
+        self.farm_hour(world, listeners, 1200)
+        row = self.measures(part, "mpw4")["1095"]
+        self.assertAlmostEqual(row["rate"], 1200, delta=40)
+        self.assertIsNone(row["scroll"], "the measure says the scroll was never read")
 
     def test_soul_farming_measures_the_stage_colours_souls(self):
         import asyncio

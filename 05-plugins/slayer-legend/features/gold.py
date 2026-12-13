@@ -551,5 +551,10 @@ def gold(ports, screens, stage, counter, rules, souls=None, table=None, scroll=N
             "soul_rates": souls_now,
             "resources": resources_now,
             "observe_spend": observe_spend,
+            # The gold scroll as last read where the buff strip was visible
+            # (True, False), None before any: the farming modes' automatic
+            # stage normalises gold/h with it (2026-12-13: unreadable on the
+            # parked Soul Weapon screen, which skipped every interval).
+            "scroll_active": lambda: status["scroll_active"],
         },
     }
