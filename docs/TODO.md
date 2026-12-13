@@ -44,7 +44,9 @@
 - [x] 2026-12-13: Gold Farming (gold/h, 4 per wave) and Soul Farming
   (souls/h of the farmed colour) searched too (c9b3fea).
 - [ ] See a first live gold/h and souls/h measure, and each mode's alert
-  naming its best stage.
+  naming its best stage. Gold Farming farmed 1112 from 2026-12-13 12:09
+  with the counted time rising (20364c7: the scroll was unreadable on the
+  parked screen); its first full measure is due about 13:15.
 - [ ] Attendance check closed by its X (4af2ce5): not seen live yet.
 - [ ] Engraving re-drop of a piece left off its target (b862164, 4 cancels
   of a horizontal I since 2026-11-29): see an "Engraving drop offset" log
