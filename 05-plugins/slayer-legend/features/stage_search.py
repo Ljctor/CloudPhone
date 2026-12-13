@@ -1,100 +1,202 @@
-"""Gear Farming's automatic stage (the user, 2026-12-11: « the best stage
-for gear farming needs to be found automatically (red/green stages only)
-… », « you can select stage: auto (default), and when selecting stages,
-the last measured value for that stage is written next to its number »).
+"""The farming modes' automatic stage (the user, 2026-12-11: « the best
+stage for gear farming needs to be found automatically (red/green stages
+only) … », « you can select stage: auto (default), and when selecting
+stages, the last measured value for that stage is written next to its
+number »; 2026-12-13: « can you do auto select stage for gold and souls
+too ? »).
 
-Measures: while Gear Farming (mpw18) farms its stage, after that stage's
-setup was verified, every Legendary 3 weapon count read in Equipment (the
-resource visits, about every 5 min) is kept; once the readings span
-rules.MEASURE_SECONDS, the stage's L3/h is recorded (the last one per
-stage) and a new measure starts. Any stage farmed is measured, auto or not.
+One search per farming mode (stage_search_rules.PROFILES): Gear Farming
+(mpw18) measures Legendary 3 weapons per hour (Equipment, read on the
+resource visits), Gold Farming (mpw4) gold per hour (the gold counter, the
+gold scroll's doubling taken out), Soul Farming (soul) souls per hour of
+the farmed stage's colour (the souls row, refreshed on the resource
+visits).
 
-Auto (the default): the search of stage_search_rules.py picks the stage;
-the next one is set as mpw18's stage (engraving's set_stage), which the
-mode applies at once by its own switch. A stage chosen by the user turns
-auto off.
+Measures: while a mode farms its stage, after that stage's setup was
+verified, each pair of consecutive readings adds its gain and its seconds
+(rules.interval: a gap, a drop or an unknown gold scroll adds nothing).
+Once the counted time reaches the profile's measure, the stage's rate is
+recorded and a new measure starts. A stage's shown rate pools its last
+POOLED measures (2026-12-12: single hours of L3 weapons on one stage read
+1.0 to 9.9). Any stage farmed is measured, auto or not.
 
-GET  /stage-search   {auto, search, measures: {stage: {rate, at}}, readings}
-POST /stage-search   {auto: true|false}
+Auto (the default): the search picks the stage; the next one is set as
+the mode's stage (engraving's set_stage), which the mode applies at once
+by its own switch. A stage chosen by the user turns that mode's auto off.
+
+GET  /stage-search   {modes: {mode: {auto, search, measures: {stage:
+                      {rate, at, count}}, stage, counted, candidates,
+                      unit, name}}}
+POST /stage-search   {mode (default mpw18), auto: true|false}
 """
 
 import asyncio
 import contextvars
 import copy
 
-FIELD = "weapon_l3"
+# A stage's shown and compared rate: its last measures, pooled.
+POOLED = 3
 
 
-def stage_search(ports, rules, table, modes, loadouts, game):
+def stage_search(ports, rules, table, modes, loadouts, game, scroll=None):
+    """scroll(shot): the gold scroll seen active (True), not (False) or
+    unknown (None) on that capture (gold_scroll.rate_state)."""
     saved = ports.store.saved.get("stage_search") or {}
-    status = {"auto": saved.get("auto", True) is not False,
-              "search": saved.get("search") if isinstance(saved.get("search"), dict) else None,
-              "measures": {str(key): value for key, value in (saved.get("measures") or {}).items()
-                           if isinstance(value, dict)},
-              "readings": [], "stage": None, "verified_at": None}
-    ports.store.register("stage_search", lambda: {
-        "auto": status["auto"], "search": copy.deepcopy(status["search"]),
-        "measures": copy.deepcopy(status["measures"])})
+    if "auto" in saved and "modes" not in saved:
+        # Before 2026-12-13: Gear Farming's search alone, at the top level.
+        saved = {"modes": {rules.MODE: saved}}
+    status = {}
+    for mode in rules.MODES:
+        part = (saved.get("modes") or {}).get(mode) or {}
+        search = part.get("search") if isinstance(part.get("search"), dict) else None
+        if search is not None:
+            search.setdefault("here", rules.blank())
+        status[mode] = {
+            "auto": part.get("auto", True) is not False, "search": search,
+            "measures": {str(key): migrated(value) for key, value in (part.get("measures") or {}).items()
+                         if migrated(value)},
+            "here": rules.blank(), "last": None, "stage": None, "verified_at": None}
+
+    ports.store.register("stage_search", lambda: {"modes": {
+        mode: {"auto": part["auto"], "search": copy.deepcopy(part["search"]),
+               "measures": copy.deepcopy(part["measures"])} for mode, part in status.items()}})
+
+    def name(mode):
+        return rules.PROFILES[mode]["name"]
 
     def highest():
         return modes["state"]().get("highest")
 
-    def stages():
-        return rules.candidates(table, highest())
+    def colour_of(number):
+        return rules.row(table, number)["soul_colour"] if number and 1 <= number <= len(table["stages"]) else None
 
-    def farming_stage():
-        """mpw18's stage while Gear Farming farms, else None."""
+    def stages(mode):
+        search = status[mode]["search"] or {}
+        colour = search.get("colour") if search else None
+        if colour is None and rules.PROFILES[mode]["colours"] == "same":
+            colour = colour_of(loadouts["stage"](mode))
+        return rules.candidates(table, highest(), mode, colour)
+
+    def farming_stage(mode):
+        """mode's stage while that mode farms, else None."""
         state = modes["state"]()
-        if state.get("mode") != rules.MODE or state.get("state") != "farming":
+        if state.get("mode") != mode or state.get("state") != "farming":
             return None
-        return loadouts["stage"](rules.MODE)
+        return loadouts["stage"](mode)
 
-    def restart(stage):
-        status.update(readings=[], stage=stage)
+    def restart(part, stage):
+        part.update(here=rules.blank(), last=None, counted_last=None, dipped_from=None, stage=stage,
+                    verified_at=None)
 
     def verified(receipt):
-        """A verified setup of mpw18: readings count from it, at its stage."""
-        if receipt.get("mode") != rules.MODE or receipt.get("result") != "done":
+        """A verified setup: readings count from it, at its stage."""
+        mode = receipt.get("mode")
+        if mode not in status or receipt.get("result") != "done":
             return
+        part = status[mode]
         stage = (receipt.get("target") or {}).get("stage")
-        if stage != status["stage"]:
-            restart(stage)
-            status["verified_at"] = None
-        if status["verified_at"] is None:
-            status["verified_at"] = receipt.get("at")
+        if stage != part["stage"]:
+            restart(part, stage)
+        if part["verified_at"] is None:
+            part["verified_at"] = receipt.get("at")
+
+    def value_of(mode, event, stage):
+        """The counter mode measures in this reader event, or None."""
+        values = event.get("values") or {}
+        if mode == "mpw18":
+            value = values.get("weapon_l3")
+        elif mode == "mpw4":
+            value = values.get("gold")
+        else:
+            value = (values.get("souls") or {}).get(colour_of(stage))
+        value = value.get("value") if isinstance(value, dict) else value
+        return value if type(value) is int and value >= 0 else None
 
     def read(event):
-        if event.get("reader") != "equipment_l3":
-            return
-        value = (event.get("values") or {}).get(FIELD)
-        value = value.get("value") if isinstance(value, dict) else value
-        stage, at = farming_stage(), event.get("at")
-        seen = (game["facts"]().get("stage") or {}).get("value")
-        if type(value) is not int or value < 0 or stage is None or not isinstance(at, (int, float)):
-            return
-        if stage != status["stage"]:
-            restart(stage)
-            status["verified_at"] = None
-            return
-        if status["verified_at"] is None or at < status["verified_at"] or seen not in (None, stage):
-            return
-        status["readings"].append({"value": value, "seen": at})
-        if rules.complete(status["readings"]):
-            finished(stage, rules.rate(status["readings"]), at)
+        for mode in rules.MODES:
+            if event.get("reader") == rules.PROFILES[mode]["reader"]:
+                read_for(mode, event)
 
-    def finished(stage, rate, at):
-        status["readings"] = [status["readings"][-1]]
-        if rate is None:
+    def read_for(mode, event):
+        part = status[mode]
+        stage, at = farming_stage(mode), event.get("at")
+        if stage is None or not isinstance(at, (int, float)):
             return
-        status["measures"][str(stage)] = {"rate": rate, "at": at}
-        ports.log("normal", f"Gear Farming: stage {stage} measured at {rate:.1f} L3/h")
-        search = status["search"]
-        if status["auto"] and search and search.get("phase") != "done" and search.get("current") == stage:
-            search = status["search"] = rules.measured(search, stages(), rate)
+        value = value_of(mode, event, stage)
+        if value is None:
+            return
+        if stage != part["stage"]:
+            restart(part, stage)
+            return
+        seen = (game["facts"]().get("stage") or {}).get("value")
+        if part["verified_at"] is None or at < part["verified_at"] or seen not in (None, stage):
+            return
+        last = part["last"]
+        if mode == "mpw4" and last is not None and 0 <= at - last["seen"] < rules.GOLD_EVERY:
+            return  # the gold counter reads every 2 s: one a minute is enough
+        reading = {"value": value, "seen": at}
+        if last is not None:
+            halve = False
+            if mode == "mpw4":
+                active = scroll(event.get("shot")) if scroll and event.get("shot") else False
+                if active is None:
+                    part["last"] = reading
+                    return  # the gold scroll unknown: the doubling cannot be taken out
+                halve = bool(active)
+            dipped = part.get("dipped_from")
+            part["dipped_from"] = last if reading["value"] < last["value"] else None
+            if dipped is not None and reading["value"] >= dipped["value"]:
+                # The last reading was a misread downwards: count from the
+                # one before it, never the whole dip back up as a gain.
+                gain, seconds = rules.interval(dipped, reading, halve)
+            elif dipped is not None:
+                # Still under the reading before the drop: a real spend or
+                # a second misread; this interval is left out either way.
+                gain, seconds = 0, 0.0
+            else:
+                gain, seconds = rules.interval(last, reading, halve)
+            undo = part.get("counted_last")
+            if reading["value"] < last["value"] and undo and reading["value"] >= undo["from"]["value"]:
+                # The last reading was a misread upwards (a glyph too many),
+                # not a gain then a spend: its interval is taken back and
+                # the one around it counted instead.
+                part["here"] = rules.added(part["here"], -undo["gain"], -undo["seconds"])
+                gain, seconds = rules.interval(undo["from"], reading, undo["halve"])
+                last = undo["from"]
+                part["dipped_from"] = None  # the high one was the misread
+            part["here"] = rules.added(part["here"], gain, seconds)
+            part["counted_last"] = {"from": last, "gain": gain, "seconds": seconds, "halve": halve}
+        part["last"] = reading
+        if rules.complete(part["here"], mode):
+            finished(mode, stage, at)
+
+    def pooled(entry):
+        runs = entry["runs"][-POOLED:]
+        seconds = sum(run["seconds"] for run in runs)
+        return sum(run["gained"] for run in runs) * 3600 / seconds if seconds else None
+
+    def finished(mode, stage, at):
+        part = status[mode]
+        here, part["here"], part["counted_last"] = part["here"], rules.blank(), None
+        entry = part["measures"].setdefault(str(stage), {"runs": []})
+        entry["runs"] = [*entry["runs"], {**here, "at": at}][-POOLED:]
+        entry.update(rate=pooled(entry), at=at, count=len(entry["runs"]))
+        unit = rules.PROFILES[mode]["unit"]
+        ports.log("normal", f"{name(mode)}: stage {stage} measured at {shown(rules.rate(here))} {unit} "
+                  f"(pooled over {entry['count']}: {shown(entry['rate'])})")
+        search = part["search"]
+        if part["auto"] and search and search.get("phase") != "done" and search.get("current") == stage:
+            before = search.get("best_before")
+            search = part["search"] = {**rules.measured(search, stages(mode), entry["rate"], ports.clock.wall()),
+                                       "best_before": before}
             if search["phase"] == "done":
-                ports.log("warning", f"Gear Farming: best stage found, {search['best']} "
-                          f"({status['measures'][str(search['best'])]['rate']:.1f} L3/h)", notify=True)
-            later(follow)
+                best = search["best"]
+                text = (f"{name(mode)}: best stage found, {best} "
+                        f"({shown(part['measures'][str(best)]['rate'])} {unit})")
+                # Told once per new optimum: the same stage found again is a log line.
+                ports.log("warning", text, notify=best != before)
+                search["best_before"] = best
+            later(lambda: follow(mode))
         ports.store.save()
 
     def later(step):
@@ -111,36 +213,48 @@ def stage_search(ports, rules, table, modes, loadouts, game):
             return
         loop.call_soon(step, context=contextvars.Context())
 
-    def follow():
-        """Auto: mpw18's stage is the search's current one (a new search
+    def follow(mode):
+        """Auto: mode's stage is its search's current one (a new search
         when due)."""
-        if not status["auto"]:
+        part = status[mode]
+        if not part["auto"]:
             return
         now = ports.clock.wall()
-        if rules.due_again(status["search"], stages(), highest(), now) and highest():
-            status["search"] = rules.fresh(stages(), highest(), now)
-            ports.log("normal", f"Gear Farming: best stage search from {status['search']['current']}")
-        search = status["search"] or {}
-        if search.get("phase") == "done" and search.get("done_at") is None:
-            search["done_at"] = now
-        wanted = search.get("current")
-        if wanted and loadouts["stage"](rules.MODE) != wanted:
-            loadouts["set_stage"](rules.MODE, wanted)
+        search = part["search"]
+        if search is not None and search.get("phase") == "done" and search.get("done_at") is None:
+            search["done_at"] = now  # an older state: the day counts from now
+        if highest() and rules.due_again(search, stages(mode), highest(), now):
+            colour = colour_of(loadouts["stage"](mode)) if rules.PROFILES[mode]["colours"] == "same" else None
+            before = (search or {}).get("best_before") or (search or {}).get("best")
+            part["search"] = {**rules.fresh(rules.candidates(table, highest(), mode, colour), highest(), now, colour),
+                              "best_before": before}
+            ports.log("normal", f"{name(mode)}: best stage search from {part['search']['current']}")
+        wanted = (part["search"] or {}).get("current")
+        if wanted and loadouts["stage"](mode) != wanted:
+            loadouts["set_stage"](mode, wanted)
         ports.store.save()
 
     def chosen(mode, before, after):
         """A stage set by anyone else than the search turns auto off."""
-        if mode != rules.MODE or before.get("stage") == after.get("stage"):
+        if mode not in status or before.get("stage") == after.get("stage"):
             return
-        if status["auto"] and after.get("stage") != (status["search"] or {}).get("current"):
-            status["auto"] = False
-            ports.log("normal", f"Gear Farming: stage {after.get('stage')} chosen, automatic stage off")
+        part = status[mode]
+        if part["auto"] and after.get("stage") != (part["search"] or {}).get("current"):
+            part["auto"] = False
+            ports.log("normal", f"{name(mode)}: stage {after.get('stage')} chosen, automatic stage off")
             ports.store.save()
 
+    def mode_state(mode):
+        part = status[mode]
+        return {"auto": part["auto"], "search": copy.deepcopy(part["search"]),
+                "measures": {key: {k: v for k, v in entry.items() if k != "runs"}
+                             for key, entry in part["measures"].items()},
+                "stage": part["stage"], "counted": part["here"]["seconds"],
+                "measure": rules.PROFILES[mode]["measure"], "candidates": stages(mode),
+                "unit": rules.PROFILES[mode]["unit"], "name": name(mode)}
+
     def state():
-        return {"auto": status["auto"], "search": copy.deepcopy(status["search"]),
-                "measures": copy.deepcopy(status["measures"]), "stage": status["stage"],
-                "readings": len(status["readings"]), "candidates": stages()}
+        return {"modes": {mode: mode_state(mode) for mode in rules.MODES}}
 
     async def handle_get(request):
         return ports.respond(state())
@@ -150,18 +264,41 @@ def stage_search(ports, rules, table, modes, loadouts, game):
             body = await request.json()
         except (ValueError, TypeError, AttributeError):
             body = None
-        if not isinstance(body, dict) or type(body.get("auto")) is not bool:
-            return ports.respond({"error": "auto: true or false"}, status=400)
-        status["auto"] = body["auto"]
-        ports.log("normal", f"Gear Farming: automatic stage {'on' if status['auto'] else 'off'}")
-        follow()
+        mode = body.get("mode", rules.MODE) if isinstance(body, dict) else None
+        if mode not in status or type(body.get("auto")) is not bool:
+            return ports.respond({"error": "mode: mpw18, mpw4 or soul; auto: true or false"}, status=400)
+        status[mode]["auto"] = body["auto"]
+        ports.log("normal", f"{name(mode)}: automatic stage {'on' if body['auto'] else 'off'}")
+        follow(mode)
         return ports.respond(state())
 
     async def start(app):
-        follow()
+        for mode in rules.MODES:
+            follow(mode)
 
     game["on_read"](read)
     modes["on_setup_verified"](verified)
     loadouts["on_change"](chosen)
     return {"routes": [("GET", "/stage-search", handle_get), ("POST", "/stage-search", handle_post)],
             "startup": [start], "api": {"state": state, "follow": follow}}
+
+
+def migrated(value):
+    """A stored measure: {runs: [{gained, seconds, at}], rate, at, count};
+    one before 2026-12-13 ({rate, at}: one hour) becomes one run."""
+    if not isinstance(value, dict):
+        return None
+    if isinstance(value.get("runs"), list):
+        return value
+    rate, at = value.get("rate"), value.get("at")
+    if not isinstance(rate, (int, float)):
+        return None
+    return {"runs": [{"gained": rate, "seconds": 3600.0, "at": at}], "rate": rate, "at": at, "count": 1}
+
+
+def shown(rate):
+    """A rate for a log line: 1 decimal under 1000, else 3 significant
+    digits (gold and souls reach 10^21)."""
+    if rate is None:
+        return "?"
+    return f"{rate:.1f}" if rate < 1000 else f"{rate:.3g}"

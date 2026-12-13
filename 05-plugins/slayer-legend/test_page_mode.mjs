@@ -11,7 +11,10 @@ const state = { configured: true, mode: 'mpw18', default: 'mpw18', state: 'farmi
 const posts = [];
 let setupResponse = null;
 // Gear Farming's automatic stage: off here, so a stage edit is a draft only.
-const search = { auto: false, search: null, measures: { 1069: { rate: 12.34, at: 1 } } };
+const search = { modes: {
+  mpw18: { auto: false, search: null, unit: 'L3/h', measures: { 1069: { rate: 12.34, at: 1 } } },
+  mpw4: { auto: false, search: null, unit: 'gold/h', measures: { 1095: { rate: 6.2e15, at: 1 } } },
+  soul: { auto: false, search: null, unit: 'souls/h', measures: {} } } };
 let watchdogIntent = null;
 let pressListener = null; let tapListener = null;
 const api = { setting: (key) => settings[key] ?? null, addTranslations() {}, refresh() {},
@@ -26,12 +29,16 @@ const api = { setting: (key) => settings[key] ?? null, addTranslations() {}, ref
     if (path === '/mode') return structuredClone(state);
     if (path === '/loadout') return { loadouts: { mpw18: { stage: 970, preset: 'III', soul_weapon: null, revision: 'accepted-revision' } } };
     if (path === '/engravings') return { weapons: [] };
-    if (path === '/stages') return { mpw18: [{ number: 970 }], mpw4: [] };
+    if (path === '/stages') return { mpw18: [{ number: 970 }], mpw4: [{ number: 1095, colour: 'green' }] };
     if (path === '/farming') return null;
     if (path === '/stage-search') return structuredClone(search);
     throw Error(path);
   }, post(path, body) { posts.push({ path, body });
     if (path === '/mode/setup') return setupResponse;
+    if (path === '/stage-search') {
+      search.modes[body.mode].auto = body.auto;
+      return Promise.resolve({ ok: true, body: structuredClone(search) });
+    }
     return Promise.resolve({ ok: true, body: structuredClone(state) }); },
 };
 const ui = modeFeature(api, { known: () => null, stage: null,
@@ -223,18 +230,39 @@ console.log('Requested mode, compact execution status and temporary destination/
 // The stage list: « auto » first for Gear Farming, the last L3/h measured
 // next to a stage's number (the user, 2026-12-11).
 {
-  search.auto = true;
+  search.modes.mpw18.auto = true;
   stateFor: {
     const gear = ui.options.find((option) => option.type === 'dialog' && option.select.value === 'mpw18')
       .tabs.find((tab) => tab.id === 'mpw18').options.find((option) => option.key === 'stage18');
     const before = posts.length;
     await ui.onSetting('stage18', 'auto');
     await flush();
-    assert.deepEqual(posts.slice(before).map((post) => [post.path, post.body]), [['/stage-search', { auto: true }]]);
+    assert.deepEqual(posts.slice(before).map((post) => [post.path, post.body]), [['/stage-search', { mode: 'mpw18', auto: true }]]);
     const choices = gear.choices();
     assert.equal(choices[0].value, 'auto');
     assert.match(choices[0].label, /^Auto \(meilleur L3\/h\)/);
     assert.equal(gear.value(), 'auto');
     break stateFor;
   }
+}
+
+// Gold and Souls too (the user, 2026-12-13): « auto » first, gold/h next
+// to a measured stage, a stage chosen turns that mode's auto off.
+{
+  const tab = (mode) => ui.options.find((option) => option.type === 'dialog' && option.select.value === mode)
+    .tabs.find((entry) => entry.id === mode);
+  const goldStage = tab('mpw4').options.find((option) => option.key === 'stage4');
+  const soulStage = tab('soul').options.find((option) => option.key === 'stageSoul');
+  assert.equal(goldStage.choices()[0].value, 'auto');
+  assert.match(goldStage.choices()[0].label, /^Auto \(meilleur gold\/h\)/);
+  assert.equal(soulStage.choices()[0].value, 'auto');
+  const before = posts.length;
+  await ui.onSetting('stage4', 'auto');
+  await ui.onSetting('stageSoul', 'auto');
+  await flush();
+  assert.deepEqual(posts.slice(before).map((post) => [post.path, post.body]),
+    [['/stage-search', { mode: 'mpw4', auto: true }], ['/stage-search', { mode: 'soul', auto: true }]]);
+  assert.equal(goldStage.value(), 'auto');
+  assert.match(goldStage.choices().find((choice) => choice.value === '1095').label, /· 1095 · 6\.20E gold\/h$/);
+  console.log('Automatic stage for Gold and Souls: OK');
 }

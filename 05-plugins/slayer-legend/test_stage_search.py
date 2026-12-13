@@ -92,112 +92,269 @@ class Search(unittest.TestCase):
 
 
 class Rate(unittest.TestCase):
-    def readings(self, values, every=300):
-        return [{"value": value, "seen": index * every} for index, value in enumerate(values)]
+    def measure(self, values, every=300, halve=False):
+        readings = [{"value": value, "seen": index * every} for index, value in enumerate(values)]
+        here = rules.blank()
+        for before, after in zip(readings, readings[1:]):
+            here = rules.added(here, *rules.interval(before, after, halve))
+        return here
 
     def test_per_hour(self):
-        self.assertAlmostEqual(rules.rate(self.readings(range(200, 213))), 12.0)
+        self.assertAlmostEqual(rules.rate(self.measure(range(200, 213))), 12.0)
 
-    def test_a_combine_is_skipped_not_a_loss(self):
+    def test_a_combine_is_skipped_with_its_time(self):
         values = [200, 201, 202, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206]
-        self.assertAlmostEqual(rules.rate(self.readings(values)), 11.0)
+        self.assertAlmostEqual(rules.rate(self.measure(values)), 12.0)
 
-    def test_too_short_or_too_few_is_none(self):
-        self.assertIsNone(rules.rate(self.readings([1, 2, 3])))
-        self.assertIsNone(rules.rate(self.readings([1, 2, 3, 4, 5], every=60)))
-        self.assertFalse(rules.complete(self.readings([1, 2, 3, 4], every=600)))
-        self.assertTrue(rules.complete(self.readings(range(13))))
+    def test_a_gap_counts_neither_gain_nor_time(self):
+        here = rules.added(rules.blank(), *rules.interval({"value": 1, "seen": 0}, {"value": 2, "seen": 300}))
+        here = rules.added(here, *rules.interval({"value": 2, "seen": 300}, {"value": 50, "seen": 300 + 3600}))
+        self.assertEqual(here, {"gained": 1, "seconds": 300.0})
+
+    def test_the_gold_scroll_is_taken_out(self):
+        self.assertAlmostEqual(rules.rate(self.measure(range(0, 1300, 100), halve=True)), 600.0)
+
+    def test_complete_follows_the_profile(self):
+        self.assertFalse(rules.complete({"gained": 5, "seconds": 3600.0}, "mpw18"))
+        self.assertTrue(rules.complete({"gained": 5, "seconds": 7200.0}, "mpw18"))
+        self.assertTrue(rules.complete({"gained": 5, "seconds": 3600.0}, "mpw4"))
+        self.assertIsNone(rules.rate(rules.blank()))
 
 
 class Feature(unittest.TestCase):
-    """features/stage_search.py on fake ports: readings of Equipment's L3
-    count while Gear Farming farms a verified stage; auto follows the
-    search; a stage chosen by the user turns auto off."""
+    """features/stage_search.py on fake ports: readings of each mode's
+    counter while that mode farms a verified stage; auto follows the
+    search; a stage chosen by the user turns that mode's auto off."""
 
-    def build(self, auto=True, highest=1156):
+    START = {"mpw18": 1069, "mpw4": 1095, "soul": 1069}
+
+    def build(self, auto=True, highest=1156, mode="mpw18", saved=None, scroll=False):
         from types import SimpleNamespace
         feature = load("features/stage_search")
-        world = {"now": 1000.0, "mode": "mpw18", "state": "farming", "stage": 1069, "highest": highest}
+        world = {"now": 1000.0, "mode": mode, "state": "farming", "highest": highest,
+                 "stages": dict(self.START), "value": 100}
         listeners = {"read": [], "verified": [], "change": []}
         logged = []
 
-        def set_stage(mode, number):
-            before = {"stage": world["stage"]}
-            world["stage"] = number
+        def set_stage(which, number):
+            before = {"stage": world["stages"][which]}
+            world["stages"][which] = number
             for listener in listeners["change"]:
-                listener(mode, before, {"stage": number})
+                listener(which, before, {"stage": number})
 
+        stored = saved if saved is not None else {"modes": {m: {"auto": auto} for m in rules.MODES}}
         ports = SimpleNamespace(
             clock=SimpleNamespace(wall=lambda: world["now"]),
-            store=SimpleNamespace(saved={"stage_search": {"auto": auto}}, register=lambda *a: None, save=lambda: None),
+            store=SimpleNamespace(saved={"stage_search": stored}, register=lambda *a: None, save=lambda: None),
             log=lambda level, text, notify=False: logged.append((level, text, notify)),
             respond=lambda value, status=200: (status, value))
         modes = {"state": lambda: {"mode": world["mode"], "state": world["state"], "highest": world["highest"]},
                  "on_setup_verified": listeners["verified"].append}
-        loadouts = {"stage": lambda mode: world["stage"], "set_stage": set_stage,
+        loadouts = {"stage": lambda which: world["stages"][which], "set_stage": set_stage,
                     "on_change": listeners["change"].append}
-        game = {"on_read": listeners["read"].append, "facts": lambda: {"stage": {"value": world["stage"]}}}
-        part = feature.stage_search(ports, rules, TABLE, modes, loadouts, game)
+        game = {"on_read": listeners["read"].append,
+                "facts": lambda: {"stage": {"value": world["stages"].get(world["mode"])}}}
+        part = feature.stage_search(ports, rules, TABLE, modes, loadouts, game,
+                                    scroll=lambda shot: world.get("scroll", scroll))
+        world["part"] = part
         return world, listeners, part, logged
 
     def verify(self, world, listeners):
+        """A verified setup, then the first reading (it only sets the base)."""
+        mode = world["mode"]
         for listener in listeners["verified"]:
-            listener({"mode": "mpw18", "result": "done", "target": {"stage": world["stage"]}, "at": world["now"]})
+            listener({"mode": mode, "result": "done", "target": {"stage": world["stages"][mode]},
+                      "at": world["now"]})
+        for listener in listeners["read"]:
+            listener({**self.event(world, round(world["value"])), "at": world["now"]})
 
-    def farm_hour(self, world, listeners, per_hour, start=100):
-        for step in range(13):
+    def event(self, world, value):
+        mode = world["mode"]
+        if mode == "mpw18":
+            return {"reader": "equipment_l3", "values": {"weapon_l3": value}}
+        if mode == "mpw4":
+            return {"reader": "gold", "values": {"gold": {"text": str(value), "value": value}}, "shot": "frame"}
+        colour = rules.row(TABLE, world["stages"]["soul"])["soul_colour"]
+        return {"reader": "souls", "values": {"souls": {colour: {"text": str(value), "value": value},
+                                                        "white": {"text": "1", "value": 1}}}}
+
+    def farm_hour(self, world, listeners, per_hour, hours=None):
+        """hours of farming at per_hour, one reading every 5 min."""
+        mode = world["mode"]
+        hours = hours or rules.PROFILES[mode]["measure"] / 3600
+        for _ in range(round(12 * hours)):
             world["now"] += 300
+            world["value"] += per_hour / 12
             for listener in listeners["read"]:
-                listener({"reader": "equipment_l3", "at": world["now"],
-                          "values": {"weapon_l3": start + round(per_hour * (step + 1) / 12)}})
+                listener({**self.event(world, round(world["value"])), "at": world["now"]})
+
+    def measures(self, part, mode="mpw18"):
+        return part["api"]["state"]()["modes"][mode]["measures"]
+
+    def search(self, part, mode="mpw18"):
+        return part["api"]["state"]()["modes"][mode]["search"]
 
     def test_auto_starts_the_search_and_follows_it(self):
         import asyncio
         world, listeners, part, logged = self.build()
         asyncio.run(part["startup"][0](None))
         first = rules.start(rules.candidates(TABLE, 1156), 1156)
-        self.assertEqual(world["stage"], first)
+        self.assertEqual(world["stages"]["mpw18"], first)
         self.verify(world, listeners)
         self.farm_hour(world, listeners, 12)
-        self.assertAlmostEqual(part["api"]["state"]()["measures"][str(first)]["rate"], 12, delta=1.5)
-        self.assertLess(world["stage"], first, "next stage down")
+        self.assertAlmostEqual(self.measures(part)[str(first)]["rate"], 12, delta=1.5)
+        self.assertLess(world["stages"]["mpw18"], first, "next stage down")
 
-    def test_finds_the_optimum_and_says_it_once(self):
+    def test_finds_the_optimum_says_it_once_and_keeps_it_for_a_day(self):
+        # 2026-12-12: the best stage found, a new search started at once
+        # (five searches in one day, never a stage kept).
         import asyncio
         world, listeners, part, logged = self.build()
         asyncio.run(part["startup"][0](None))
         peak = 1069
-        for _ in range(20):
-            if part["api"]["state"]()["search"]["phase"] == "done":
-                break
-            self.verify(world, listeners)
-            self.farm_hour(world, listeners, 100 - abs(world["stage"] - peak) / 2)
-        self.assertEqual(part["api"]["state"]()["search"]["best"], peak)
-        self.assertEqual(world["stage"], peak)
+
+        def farm_until_done():
+            for _ in range(20):
+                if self.search(part)["phase"] == "done":
+                    return
+                self.verify(world, listeners)
+                self.farm_hour(world, listeners, 100 - abs(world["stages"]["mpw18"] - peak) / 2)
+                asyncio.run(asyncio.sleep(0))
+        farm_until_done()
+        self.assertEqual(self.search(part)["best"], peak)
+        self.assertEqual(world["stages"]["mpw18"], peak)
         self.assertEqual(len([entry for entry in logged if entry[2]]), 1)
+        part["api"]["follow"]("mpw18")
+        self.verify(world, listeners)
+        self.farm_hour(world, listeners, 100)
+        part["api"]["follow"]("mpw18")
+        self.assertEqual(self.search(part)["phase"], "done", "kept, no new search")
+        self.assertEqual(world["stages"]["mpw18"], peak)
+        world["now"] += rules.RESEARCH_EVERY
+        part["api"]["follow"]("mpw18")
+        self.assertNotEqual(self.search(part)["phase"], "done", "searched again after a day")
+        farm_until_done()
+        self.assertEqual(len([entry for entry in logged if entry[2]]), 1, "the same optimum: told once")
+
+    def test_measures_are_pooled(self):
+        world, listeners, part, _ = self.build(auto=False)
+        self.verify(world, listeners)
+        self.farm_hour(world, listeners, 2)
+        self.farm_hour(world, listeners, 10)
+        row = self.measures(part)["1069"]
+        self.assertEqual(row["count"], 2)
+        self.assertAlmostEqual(row["rate"], 6, delta=0.6)
+
+    def test_a_misread_upwards_is_taken_back(self):
+        world, listeners, part, _ = self.build(auto=False)
+        self.verify(world, listeners)
+        values = [101, 102, 192, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112,
+                  113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123]
+        for value in values:
+            world["now"] += 300
+            for listener in listeners["read"]:
+                listener({**self.event(world, value), "at": world["now"]})
+        # 100 to 123 over 2 h (the verified reading at 100): 11.5, the
+        # misread 192 left out.
+        self.assertAlmostEqual(self.measures(part)["1069"]["rate"], 11.5, delta=0.01)
+
+    def test_a_misread_downwards_is_not_a_gain(self):
+        world, listeners, part, _ = self.build(auto=False)
+        self.verify(world, listeners)
+        values = [101, 102, 13, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112,
+                  113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123]
+        for value in values:
+            world["now"] += 300
+            for listener in listeners["read"]:
+                listener({**self.event(world, value), "at": world["now"]})
+        # 100 to 123 over 2 h: 11.5, the dip to 13 neither a loss nor 90 gained.
+        self.assertAlmostEqual(self.measures(part)["1069"]["rate"], 11.5, delta=0.01)
 
     def test_readings_before_the_verified_setup_or_off_mode_do_not_count(self):
         world, listeners, part, _ = self.build(auto=False)
         self.farm_hour(world, listeners, 12)
-        self.assertEqual(part["api"]["state"]()["measures"], {}, "no verified setup yet")
-        world["mode"] = "mpw4"
+        self.assertEqual(self.measures(part), {}, "no verified setup yet")
+        world["state"] = "idle"
         self.verify(world, listeners)
         self.farm_hour(world, listeners, 12)
-        self.assertEqual(part["api"]["state"]()["measures"], {})
+        self.assertEqual(self.measures(part), {})
 
     def test_a_stage_chosen_by_the_user_turns_auto_off_but_is_measured(self):
         import asyncio
         world, listeners, part, logged = self.build()
         asyncio.run(part["startup"][0](None))
-        before = world["stage"]
-        world["stage"] = 1079
+        before = world["stages"]["mpw18"]
+        world["stages"]["mpw18"] = 1079
         for listener in listeners["change"]:
             listener("mpw18", {"stage": before}, {"stage": 1079})
-        self.assertFalse(part["api"]["state"]()["auto"])
+        state = part["api"]["state"]()["modes"]
+        self.assertFalse(state["mpw18"]["auto"])
+        self.assertTrue(state["mpw4"]["auto"], "only that mode's auto")
         self.verify(world, listeners)
         self.farm_hour(world, listeners, 9)
-        self.assertIn("1079", part["api"]["state"]()["measures"])
-        self.assertEqual(world["stage"], 1079, "auto off: the stage stays")
+        self.assertIn("1079", self.measures(part))
+        self.assertEqual(world["stages"]["mpw18"], 1079, "auto off: the stage stays")
+
+    def test_an_older_state_is_kept(self):
+        saved = {"auto": True, "search": {"phase": "done", "path": [], "current": 1079, "best": 1079,
+                                          "highest": 1156, "done_at": 500},
+                 "measures": {"1079": {"rate": 13.3, "at": 400}}}
+        world, listeners, part, _ = self.build(saved=saved)
+        state = part["api"]["state"]()["modes"]["mpw18"]
+        self.assertEqual(state["measures"]["1079"]["rate"], 13.3)
+        self.assertEqual(state["search"]["best"], 1079)
+
+    def test_gold_farming_measures_gold_per_hour_on_4_per_wave_stages(self):
+        import asyncio
+        world, listeners, part, _ = self.build(mode="mpw4")
+        world["value"] = 10 ** 21
+        asyncio.run(part["startup"][0](None))
+        state = part["api"]["state"]()["modes"]["mpw4"]
+        self.assertTrue(all(rules.row(TABLE, n)["monsters_per_wave"] == 4 for n in state["candidates"]))
+        first = world["stages"]["mpw4"]
+        self.assertIn(first, state["candidates"])
+        self.verify(world, listeners)
+        self.farm_hour(world, listeners, 6 * 10 ** 12)
+        self.assertAlmostEqual(self.measures(part, "mpw4")[str(first)]["rate"] / 1e12, 6, delta=0.2)
+        self.assertNotEqual(world["stages"]["mpw4"], first, "next stage")
+
+    def test_gold_with_the_scroll_is_halved_and_unknown_is_not_counted(self):
+        world, listeners, part, _ = self.build(mode="mpw4", auto=False, scroll=True)
+        self.verify(world, listeners)
+        self.farm_hour(world, listeners, 1200)
+        self.assertAlmostEqual(self.measures(part, "mpw4")["1095"]["rate"], 600, delta=20)
+        world["scroll"] = None
+        self.farm_hour(world, listeners, 1200)
+        self.assertEqual(self.measures(part, "mpw4")["1095"]["count"], 1, "nothing counted, scroll unknown")
+
+    def test_soul_farming_measures_the_stage_colours_souls(self):
+        import asyncio
+        world, listeners, part, _ = self.build(mode="soul")
+        asyncio.run(part["startup"][0](None))
+        state = part["api"]["state"]()["modes"]["soul"]
+        self.assertEqual(state["search"]["colour"], "red", "the colour of the stage farmed before")
+        self.assertTrue(all(rules.row(TABLE, n)["soul_colour"] == "red"
+                            and rules.row(TABLE, n)["monsters_per_wave"] == 18 for n in state["candidates"]))
+        first = world["stages"]["soul"]
+        self.verify(world, listeners)
+        self.farm_hour(world, listeners, 3 * 10 ** 9)
+        self.assertAlmostEqual(self.measures(part, "soul")[str(first)]["rate"] / 1e9, 3, delta=0.1)
+
+    def test_post_sets_one_modes_auto(self):
+        import asyncio
+        from types import SimpleNamespace
+        world, listeners, part, _ = self.build()
+        handler = dict(((method, path), fn) for method, path, fn in part["routes"])[("POST", "/stage-search")]
+
+        async def post(body):
+            async def json():
+                return body
+            return await handler(SimpleNamespace(json=json))
+        status, answer = asyncio.run(post({"mode": "soul", "auto": False}))
+        self.assertEqual(status, 200)
+        self.assertFalse(answer["modes"]["soul"]["auto"])
+        self.assertTrue(answer["modes"]["mpw18"]["auto"])
+        self.assertEqual(asyncio.run(post({"mode": "mine", "auto": True}))[0], 400)
 
 
 class CleanContext(unittest.TestCase):
@@ -220,6 +377,7 @@ class CleanContext(unittest.TestCase):
             await part["startup"][0](None)
             case.verify(world, listeners)
             listeners["change"].append(lambda *args: seen.append(guard.get()))
+            world["now"] += 1
             token = guard.set("watchdog repair")
             try:
                 case.farm_hour(world, listeners, 12)

@@ -140,9 +140,12 @@ def setup(context):
     rate_history = feature("rate_history").rate_history(
         ports, feature("gold_rules"), mode["api"], engraving["api"], game["api"], watchdog["api"], table,
         module("screens"), module("gold_scroll"))
-    # Gear Farming's automatic stage (L3/h per stage, the best one).
-    stage_search = feature("stage_search").stage_search(ports, feature("stage_search_rules"), table,
-                                                        mode["api"], engraving["api"], game["api"])
+    # The farming modes' automatic stage (L3, gold or souls per hour per
+    # stage, the best one).
+    gold_scroll = module("gold_scroll")
+    stage_search = feature("stage_search").stage_search(
+        ports, feature("stage_search_rules"), table, mode["api"], engraving["api"], game["api"],
+        scroll=lambda shot: gold_scroll.rate_state(shot, screens.look))
     # The overlay's tone reads the watchdog's last look.
     mode["api"]["watched_by"](watchdog["api"]["look"])
     features = [
