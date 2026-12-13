@@ -43,6 +43,11 @@
   2 h for Gear.
 - [x] 2026-12-13: Gold Farming (gold/h, 4 per wave) and Soul Farming
   (souls/h of the farmed colour) searched too (c9b3fea).
+- [x] 2026-12-13: gold counted where the scroll is unreadable (20364c7);
+  first live gold/h measure: stage 1112, 2.48e22/h (16:41).
+- [x] 2026-12-13: the wanted soul colours are a setting per mode
+  (dabfed4): Gear red+green, Gold all, Souls red by default; Soul Farming
+  sums the wanted colours.
 - [ ] See a first live gold/h and souls/h measure, and each mode's alert
   naming its best stage. Gold Farming farmed 1112 from 2026-12-13 12:09
   with the counted time rising (20364c7: the scroll was unreadable on the
