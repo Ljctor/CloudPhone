@@ -104,6 +104,9 @@ BATTLE_RETURN = (0.5, 0.18)
 QUEST_CLOSE = (0.895, 0.183)
 # The game's « Exit game » dialog's grey X (navigation.json quit_dialog/close).
 QUIT_DIALOG_CLOSE = (0.9, 0.498)
+# The game's daily « Attendance check »'s red X (navigation.json
+# attendance/close); Claim is the user's.
+ATTENDANCE_CLOSE = (0.5, 0.808)
 # An ordinary weapon card's red X (navigation.json weapon_detail/close).
 WEAPON_CARD_CLOSE = (0.5, 0.955)
 LEASE_SECONDS = 240
@@ -282,6 +285,9 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None, writ
         if model.get("screen") == "quit_dialog":
             # The game's « Exit game » (an Android Back, 2026-12-11 03:33).
             return "quit_dialog"
+        if model.get("screen") == "attendance":
+            # The game's daily « Attendance check » (2026-12-13 00:00).
+            return "attendance"
         if getattr(screens, "memory_tree", lambda image: False)(shot):
             return "memory_tree"
         if getattr(screens, "latent_power", lambda image: False)(shot):
@@ -373,6 +379,16 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None, writ
                                       accept=lambda value: value not in (None, "quit_dialog"))
             if seen in (None, "quit_dialog"):
                 raise Stop("fermeture de « Exit game » non confirmée")
+        if seen == "attendance":
+            if not may_tap:
+                raise Plan("fermer « Attendance check »")
+            # Its red X only, never Claim (the user's reward).
+            await tap(shot, "attendance", "close", ATTENDANCE_CLOSE, verified=True,
+                      seen={"look": await ports.analyse(screens.look, shot)})
+            shot, seen = await settle(battle_or_panel, timeout=10.0,
+                                      accept=lambda value: value not in (None, "attendance"))
+            if seen in (None, "attendance"):
+                raise Stop("fermeture de « Attendance check » non confirmée")
         if seen == "weapon_card":
             if not may_tap:
                 raise Plan("fermer la fiche de l’arme")
@@ -839,6 +855,8 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None, writ
             return "weapon_card"
         if seen.get("screen") == "quit_dialog":
             return "quit_dialog"
+        if seen.get("screen") == "attendance":
+            return "attendance"
         if seen.get("screen") in ("latent_power", "memory_tree"):
             panel = seen["screen"]
             return panel if getattr(screens, panel, lambda image: False)(shot) else None

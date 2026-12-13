@@ -118,7 +118,7 @@ def game_state_visible(screen):
     if screen in ("dungeon_forest", "dungeon_training"):
         return True
     shown_shop = {"shop_summon", "shop_summon_equipment", "shop_summon_relic"}
-    hidden = {"quit_dialog", "quest_panel", "quest_daily", "quest_repeat", "quest_achievement",
+    hidden = {"quit_dialog", "attendance", "quest_panel", "quest_daily", "quest_repeat", "quest_achievement",
               "adventure_map", "top_menu"}
     ancestor, visited = screen, set()
     while ancestor and ancestor not in visited:

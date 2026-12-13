@@ -441,5 +441,7 @@
   "lien Miho-Lictor : emplacements illisibles, rien n’est changé": "Miho-Lictor bond: slots unreadable, nothing changed",
   "lien Miho-Lictor : bonus gold non vérifiés": "Miho-Lictor bond: gold bonuses not verified",
   "fermer « Exit game »": "close \"Exit game\"",
-  "fermeture de « Exit game » non confirmée": "closing \"Exit game\" not confirmed"
+  "fermeture de « Exit game » non confirmée": "closing \"Exit game\" not confirmed",
+  "fermer « Attendance check »": "close \"Attendance check\"",
+  "fermeture de « Attendance check » non confirmée": "closing \"Attendance check\" not confirmed"
 }

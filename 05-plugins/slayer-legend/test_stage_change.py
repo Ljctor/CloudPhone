@@ -137,7 +137,7 @@ class Game:
     # -- the moves
     def apply(self, screen, move, point):
         s = self.state
-        if screen == "quit_dialog" and move == "close":
+        if screen in ("quit_dialog", "attendance") and move == "close":
             s["screen"] = "battle"
         elif move == "close" and screen != "stage_select" and screen != "battle_settings":
             s["panel"] = None
@@ -754,6 +754,31 @@ class QuitDialog(unittest.TestCase):
         shot = model.screen("quit_dialog_title_480", "quit_dialog_question_480", "quit_dialog_close_480")
         self.assertEqual(model.screens.look(shot)["screen"], "quit_dialog")
         self.assertNotEqual(model.screens.look(model.screen("quit_dialog_title_480"))["screen"], "quit_dialog",
+                            "every landmark is needed")
+
+
+class Attendance(unittest.TestCase):
+    """2026-12-13 00:00: the game's daily « Attendance check » read as an
+    unknown screen; Gear Farming was blocked over an hour, two restarts
+    showed it again."""
+
+    def test_its_x_closes_it_and_farming_goes_on(self):
+        game = Game(stage=915, preset="III", screen="attendance")
+        answer = run(game, lambda api: api["farm"](915, "III", "mpw4"))
+        self.assertEqual(answer["result"], "done", answer["text"])
+        self.assertIn(("attendance", "close"), game.moves)
+        self.assertNotIn(("attendance", "claim"), game.moves)
+
+    def test_claim_is_never_allowed(self):
+        seen = {"look": {"screen": "attendance"}}
+        self.assertIsNone(nav.guard("attendance", "close", *feature.ATTENDANCE_CLOSE, verified=True, seen=seen))
+        self.assertIn("forbidden", nav.guard("attendance", "claim", 0.5, 0.698, verified=True, seen=seen))
+
+    def test_the_real_capture_reads_as_attendance(self):
+        import test_screen_model as model
+        shot = model.screen("attendance_title_480", "attendance_reset_480", "attendance_close_480")
+        self.assertEqual(model.screens.look(shot)["screen"], "attendance")
+        self.assertNotEqual(model.screens.look(model.screen("attendance_title_480"))["screen"], "attendance",
                             "every landmark is needed")
 
 

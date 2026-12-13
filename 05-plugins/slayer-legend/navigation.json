@@ -3383,6 +3383,17 @@
     }
    ]
   },
+  "attendance": {
+   "name": "Attendance check",
+   "recognise": "« Attendance check » title, the Reset timer and the red X (screens.look, real crops of 2026-12-13)",
+   "source": "failures/unknown_screen.png, 2026-12-13 00:00 (shown by the game after midnight)",
+   "moves": [
+    {"id": "close", "semantic_kind": "navigation", "to": "unknown", "tap": [0.5, 0.808],
+     "label": "red X: the game goes on", "needs": {"required_screen": "attendance"}},
+    {"id": "claim", "semantic_kind": "action", "to": "unknown", "area": [0.35, 0.67, 0.65, 0.72],
+     "forbidden": true, "reason": "a reward is the user's to claim"}
+   ]
+  },
   "quit_dialog": {
    "name": "Quit dialog",
    "recognise": "« Exit game » title, « Exit game? » and the grey X (screens.look, real crops of 2026-12-11)",
