@@ -347,6 +347,20 @@ def preview_pickup(cells, under, observed, learned=()):
     return point, (shape, tuple(point[i] - anchor[i] for i in range(2)))
 
 
+def translation(landed, target, most=2):
+    """(rows, cols) moving target onto landed when landed is target shifted
+    by at most `most` cells either way (and not equal); None otherwise."""
+    landed, target = sorted(map(tuple, landed)), sorted(map(tuple, target))
+    if not landed or len(landed) != len(target) or landed == target:
+        return None
+    dr, dc = landed[0][0] - target[0][0], landed[0][1] - target[0][1]
+    if abs(dr) > most or abs(dc) > most:
+        return None
+    if sorted((r + dr, c + dc) for r, c in target) != landed:
+        return None
+    return dr, dc
+
+
 def blind_pickup(under, now):
     """A cube certainly of the preview (read now, not under a placed piece)
     to drag when its exact position is ambiguous: the lowest, then leftmost.

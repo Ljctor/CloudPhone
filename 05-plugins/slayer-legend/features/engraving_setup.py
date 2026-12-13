@@ -64,6 +64,11 @@ BUDGET = 60
 TRANSITION_WAIT = 10.0
 
 
+def rules_redrop_most():
+    """The largest drop offset kept, in cells either way."""
+    return 2
+
+
 def engraving_setup(ports, screen, rules, helpers, wait_for, back_on, switch=lambda: "off", source_weapon=None,
                     keep=lambda shot: False):
     """screen: engraving_screen.py; rules: engraving_setup_rules.py;
@@ -89,6 +94,19 @@ def engraving_setup(ports, screen, rules, helpers, wait_for, back_on, switch=lam
 
     recovery = copy.deepcopy(ports.store.saved.get("engraving_recovery") or {})
     ports.store.register("engraving_recovery", lambda: dict(recovery))
+    # Where an inventory drop lands off its target, per shape and target
+    # orientation: (rows, cols) to take off the next drop. 2026-11-29 to
+    # 2026-12-13: a horizontal I always landed one column left, the
+    # preview's correction drag never moved it right, and the placing was
+    # cancelled (4 times, 02:29 on Transition).
+    drop_offsets = {str(key): list(value) for key, value in
+                    (ports.store.saved.get("engraving_drop_offsets") or {}).items()
+                    if isinstance(value, list) and len(value) == 2
+                    and all(type(v) is int and abs(v) <= rules_redrop_most() for v in value)}
+    ports.store.register("engraving_drop_offsets", lambda: dict(drop_offsets))
+
+    def drop_key(shape, cells):
+        return f"{shape}:{json.dumps(rules.normalised([tuple(c) for c in cells]))}"
 
     def remember_state(durable=False, **changes):
         recovery.update(changes, at=ports.clock.wall())
@@ -425,7 +443,9 @@ def engraving_setup(ports, screen, rules, helpers, wait_for, back_on, switch=lam
                 return False
             return True
 
-        async def place(index, cells, card):
+        async def place(index, cells, card, again=True):
+            """again: one re-drop allowed when the preview stays translated
+            off its target after a correction drag (drop_offsets)."""
             require_followups(("soul_weapon_engraving_preview", "rotate"),
                               ("soul_weapon_engraving_preview", "confirm"),
                               ("soul_weapon_engraving_preview", "cancel"),
@@ -440,6 +460,9 @@ def engraving_setup(ports, screen, rules, helpers, wait_for, back_on, switch=lam
             initial = rules.initial_placement_cells(base, cells, rules.ROTATION_PIVOTS.get(card["shape"]))
             if initial is None:
                 raise Stop("gravure : pivot non calibré pour {shape}", shape=card["shape"])
+            key_drop = drop_key(card["shape"], cells)
+            offset = drop_offsets.get(key_drop, [0, 0])
+            initial = tuple((r - offset[0], c - offset[1]) for r, c in initial)
             target = screen.hold_point(initial)
             await swipe(shot, "soul_weapon_engraving", "drag_piece", screen.drag_point(index), target,
                               DRAG_MS, verified=True)
@@ -534,6 +557,25 @@ def engraving_setup(ports, screen, rules, helpers, wait_for, back_on, switch=lam
                                   and (known_response is None or all(
                                       abs(a - b) < 1e-6 for a, b in zip(
                                           known_response["endpoint_offset"], response["endpoint_offset"]))))
+                    shift = rules.translation(current, cells) if current is not None and again else None
+                    if not compatible and shift is not None:
+                        # The correction drag did not move it (2026-11-29 to
+                        # 2026-12-13, a horizontal I one column left): cancel
+                        # and drop again from the inventory with the offset
+                        # taken off, kept for the next drops.
+                        learned = [offset[0] + shift[0], offset[1] + shift[1]]
+                        ports.log("normal", "Engraving drop offset: " + json.dumps({
+                            "weapon_id": entry["id"], "card": index + 1, "shape": card["shape"],
+                            "target": [list(cell) for cell in cells], "landed": [list(cell) for cell in current],
+                            "offset": learned}, sort_keys=True, separators=(",", ":")))
+                        await tap(shot, "soul_weapon_engraving_preview", "cancel", found["cancel"], verified=True)
+                        _, closed = await wait_for(lambda s: not screen.bar(s))
+                        if not closed:
+                            raise Stop("gravure : aperçu non fermé")
+                        if all(abs(v) <= rules_redrop_most() for v in learned):
+                            drop_offsets[key_drop] = learned
+                            ports.store.save()
+                        return await place(index, cells, card, again=False)
                     if not compatible:
                         motion_error = "preview drag response incompatible or position not stable"
                         step = ("cancel", ports.t("Erreur : {error}", error=motion_error))

@@ -444,6 +444,41 @@ class Recovery(unittest.IsolatedAsyncioTestCase):
         self.assertIn(('soul_weapon_engraving_preview', 'cancel'), game.moves)
         self.assertTrue(setup.state()['required'])
 
+    async def test_a_drop_landing_one_column_left_is_dropped_again_corrected(self):
+        # 2026-11-29 to 2026-12-13 02:29 (Transition, card #5): a horizontal
+        # I landed one column left after its drop and rotation; the preview
+        # drag never moved it, and the placing was cancelled. A whole
+        # preview off by a translation is now cancelled and dropped again
+        # with that offset taken off, and the offset is kept.
+        game = sw.vision_game(screen='engraving', pieces={})
+        apply = game.apply
+
+        # The preview drag has no effect (as live), the drop lands left.
+        def left(screen, action, point, end=None):
+            apply(screen, action, point, end)
+            if action == 'drag_piece':
+                preview = game.state['engraving']['preview']
+                preview['cells'] = [(r, c - 1) for r, c in preview['cells']]
+                row, col = preview['pivot']
+                preview['pivot'] = (row, col - 1)
+
+        def frozen(screen, action, point, end=None):
+            if action != 'move':
+                left(screen, action, point, end)
+
+        game.apply = frozen
+        setup, ports = self.setup_for(game)
+        logged = []
+        log = ports.log
+        ports.log = lambda level, text: (logged.append(text), log(level, text))
+        _, result = await self.apply(setup, game)
+        self.assertTrue(result['ok'], result)
+        self.assert_complete(game)
+        offsets = [text for text in logged if text.startswith('Engraving drop offset')]
+        self.assertTrue(offsets)
+        kept = ports.store.sections['engraving_drop_offsets']()
+        self.assertTrue(kept and all(value == [0, -1] for value in kept.values()), kept)
+
     async def test_an_unreadable_card_keeps_its_screen(self):
         # 11-27: card #6 unreadable for hours, no screen to calibrate on.
         game = sw.vision_game(screen='engraving', pieces={})
