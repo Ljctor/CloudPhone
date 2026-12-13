@@ -36,8 +36,16 @@ def run(rates, highest=1156):
 class Candidates(unittest.TestCase):
     def test_only_18_per_wave_weapon_red_or_green(self):
         stages = rules.candidates(TABLE, 1156)
-        self.assertEqual(stages[-8:], [1029, 1039, 1069, 1079, 1089, 1099, 1129, 1139][-8:] if 1149 not in stages
-                         else stages[-8:])
+        self.assertEqual(stages[-5:], [1089, 1099, 1129, 1139, 1149])
+        self.assertEqual(rules.candidates(TABLE, 1156, "mpw18", ["red"])[-5:], [1019, 1069, 1079, 1129, 1139])
+        self.assertEqual(rules.candidates(TABLE, 1156, "mpw18", ["green"])[-5:], [1029, 1039, 1089, 1099, 1149])
+        self.assertTrue(all(rules.row(TABLE, n)["soul_colour"] == "red"
+                            for n in rules.candidates(TABLE, 1156, "mpw18", ["red"])))
+        self.assertTrue(all(rules.row(TABLE, n)["monsters_per_wave"] == 4
+                            for n in rules.candidates(TABLE, 1156, "mpw4")))
+        self.assertEqual(rules.wanted(None, "mpw18"), ("red", "green"))
+        self.assertEqual(rules.wanted(["blue", "green"], "soul"), ("green", "blue"))
+        self.assertEqual(rules.wanted(["nope"], "soul"), ("red",), "none known: the default")
         for number in stages:
             name, per_wave, drop, grade, colour, _ = TABLE["stages"][number - 1]
             self.assertEqual((per_wave, drop), (18, "W"), number)
@@ -174,9 +182,10 @@ class Feature(unittest.TestCase):
             return {"reader": "equipment_l3", "values": {"weapon_l3": value}}
         if mode == "mpw4":
             return {"reader": "gold", "values": {"gold": {"text": str(value), "value": value}}, "shot": "frame"}
-        colour = rules.row(TABLE, world["stages"]["soul"])["soul_colour"]
-        return {"reader": "souls", "values": {"souls": {colour: {"text": str(value), "value": value},
-                                                        "white": {"text": "1", "value": 1}}}}
+        wanted = world["part"]["api"]["state"]()["modes"]["soul"]["colours"]
+        row = {colour: {"text": str(value), "value": value} for colour in wanted}
+        row["white"] = {"text": "1", "value": 1}
+        return {"reader": "souls", "values": {"souls": row}}
 
     def farm_hour(self, world, listeners, per_hour, hours=None):
         """hours of farming at per_hour, one reading every 5 min."""
@@ -340,12 +349,12 @@ class Feature(unittest.TestCase):
         self.assertAlmostEqual(row["rate"], 1200, delta=40)
         self.assertIsNone(row["scroll"], "the measure says the scroll was never read")
 
-    def test_soul_farming_measures_the_stage_colours_souls(self):
+    def test_soul_farming_measures_the_wanted_colours(self):
         import asyncio
         world, listeners, part, _ = self.build(mode="soul")
         asyncio.run(part["startup"][0](None))
         state = part["api"]["state"]()["modes"]["soul"]
-        self.assertEqual(state["search"]["colour"], "red", "the colour of the stage farmed before")
+        self.assertEqual(state["colours"], ["red"], "the default")
         self.assertTrue(all(rules.row(TABLE, n)["soul_colour"] == "red"
                             and rules.row(TABLE, n)["monsters_per_wave"] == 18 for n in state["candidates"]))
         first = world["stages"]["soul"]
@@ -368,6 +377,27 @@ class Feature(unittest.TestCase):
         self.assertFalse(answer["modes"]["soul"]["auto"])
         self.assertTrue(answer["modes"]["mpw18"]["auto"])
         self.assertEqual(asyncio.run(post({"mode": "mine", "auto": True}))[0], 400)
+
+    def test_post_sets_the_wanted_colours_and_restarts_the_search(self):
+        import asyncio
+        from types import SimpleNamespace
+        world, listeners, part, _ = self.build(mode="soul")
+        handler = dict(((method, path), fn) for method, path, fn in part["routes"])[("POST", "/stage-search")]
+        asyncio.run(part["startup"][0](None))
+
+        async def post(body):
+            async def json():
+                return body
+            return await handler(SimpleNamespace(json=json))
+        status, answer = asyncio.run(post({"mode": "soul", "colours": ["green", "blue"]}))
+        self.assertEqual(status, 200)
+        soul = answer["modes"]["soul"]
+        self.assertEqual(soul["colours"], ["green", "blue"])
+        self.assertTrue(all(rules.row(TABLE, n)["soul_colour"] in ("green", "blue")
+                            for n in soul["candidates"]))
+        self.assertIsNotNone(soul["search"], "a new search started")
+        self.assertEqual(asyncio.run(post({"mode": "soul", "colours": []}))[0], 400)
+        self.assertEqual(asyncio.run(post({"mode": "soul", "colours": ["pink"]}))[0], 400)
 
 
 class CleanContext(unittest.TestCase):

@@ -76,6 +76,8 @@ export default function modeFeature(api, { known, watchdog, stage }) {
     'Auto (meilleur L3/h)': 'Auto (best L3/h)', 'meilleur : {stage}': 'best: {stage}',
     'recherche : {stage}': 'searching: {stage}',
     'Auto (meilleur gold/h)': 'Auto (best gold/h)', 'Auto (meilleures âmes/h)': 'Auto (best souls/h)',
+    'Âmes voulues': 'Wanted souls', 'Mesure en cours': 'Measure running',
+    'Rouge': 'Red', 'Vert': 'Green', 'Bleu': 'Blue',
   });
   // chosen: when the mode was last chosen here; sending: a POST under way.
   // at: when answer came (Date.now()), for the hold's countdown.
@@ -193,6 +195,7 @@ export default function modeFeature(api, { known, watchdog, stage }) {
   };
   // The farming modes' automatic stage (features/stage_search.py): « auto »
   // by default, each stage's last measured rate next to its number.
+  const KEY_OF = { mpw18: 'stage18', mpw4: 'stage4', soul: 'stageSoul' };
   const STAGE_KEYS = { stage18: 'mpw18', stage4: 'mpw4', stageSoul: 'soul' };
   const searchOf = (mode) => farm.search?.modes?.[mode] ?? null;
   const loadSearch = async () => {
@@ -204,6 +207,29 @@ export default function modeFeature(api, { known, watchdog, stage }) {
     const result = await api.post('/stage-search', { mode, auto }).catch(() => null);
     if (result?.ok && result.body?.modes) farm.search = result.body;
     api.refresh();
+  };
+  // The soul colours each mode's search farms (the user, 2026-12-13):
+  // « we should configure which souls color are wanted ».
+  const SOUL_DOTS = { red: '🔴', green: '🟢', blue: '🔵' };
+  const COLOUR_NAMES = { red: 'Rouge', green: 'Vert', blue: 'Bleu' };
+  const COLOUR_SETS = ['red', 'green', 'blue', 'red,green', 'red,blue', 'green,blue', 'red,green,blue'];
+  const setColours = async (mode, value) => {
+    const colours = value ? value.split(',') : [];
+    const result = await api.post('/stage-search', { mode, colours }).catch(() => null);
+    if (result?.ok && result.body?.modes) farm.search = result.body;
+    api.refresh();
+  };
+  const colourChoices = () => COLOUR_SETS.map((set) => ({
+    value: set,
+    label: set.split(',').map((colour) => `${SOUL_DOTS[colour]} ${api.tr(COLOUR_NAMES[colour])}`).join(' + '),
+  }));
+  const colourValue = (mode) => (searchOf(mode)?.colours ?? []).join(',');
+  // A stage's measure running: « 62 min / 120 min ».
+  const counted = (mode) => {
+    const part = searchOf(mode);
+    if (!part || !part.measure || !part.stage || !(part.counted > 0)) return '';
+    const minutes = Math.floor(part.counted / 60);
+    return `${minutes} min / ${Math.round(part.measure / 60)} min`;
   };
   const UNITS = { 'L3/h': 'L3/h', 'gold/h': 'gold/h', 'souls/h': 'âmes/h' };
   const rateText = (mode, rate) => {
@@ -270,8 +296,14 @@ export default function modeFeature(api, { known, watchdog, stage }) {
         { value: '', label: api.tr('— choisir —') },
         ...[1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: String(n) })),
       ] },
-    ] : ['free', 'minigame'].includes(name) ? [] : loadouts.options(name, () => stageChoices(name), { configurationOnly: true,
-      stageValue: () => (searchOf(name) && searchOf(name).auto !== false ? 'auto' : null) })),
+    ] : ['free', 'minigame'].includes(name) ? [] : [
+      ...loadouts.options(name, () => stageChoices(name), { configurationOnly: true,
+        stageValue: () => (searchOf(name) && searchOf(name).auto !== false ? 'auto' : null) }),
+      { type: 'choice', key: `${name}Colours`, label: 'Âmes voulues',
+        value: () => colourValue(name), choices: colourChoices },
+      { type: 'status', label: 'Mesure en cours', value: () => counted(name),
+        visible: () => Boolean(counted(name)) },
+    ]),
     ...loadouts.rateOptions(name),
   ] }));
 
@@ -400,6 +432,10 @@ export default function modeFeature(api, { known, watchdog, stage }) {
         const mode = STAGE_KEYS[key];
         if (value === 'auto') { setAuto(mode, true); return; }
         if (searchOf(mode)?.auto !== false) setAuto(mode, false);
+      }
+      if (String(key).endsWith('Colours')) {
+        setColours(String(key).slice(0, -'Colours'.length), value);
+        return;
       }
       loadouts.onSetting(key, value);
       if (key === 'mode' || key === 'defaultMode') farm.chosen = Date.now();

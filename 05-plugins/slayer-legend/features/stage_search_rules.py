@@ -14,19 +14,25 @@ long a stage is farmed for one measure.
 Pure: no game, no clock of its own.
 """
 
+# The soul colours a stage can have, in the game's order.
+COLOURS = ("red", "green", "blue")
 # mode: name, unit, the game reader whose counter is measured, a stage's
 # measure in counted seconds, the stages it may farm (monsters per wave,
-# drops, soul colours; "same": the colour of the stage the search starts
-# from, its souls being the ones measured).
+# drops), and the soul colours it farms by default (the user, 2026-12-13:
+# « we should configure which souls color are wanted »: a mode's colours
+# are a setting, these are the defaults).
 PROFILES = {
     "mpw18": {"name": "Gear Farming", "unit": "L3/h", "reader": "equipment_l3",
               # 2026-12-12: one hour of L3 weapons read 1.0 to 9.9 on the
               # same stage; two hours halve that noise.
-              "measure": 2 * 3600, "per_wave": 18, "drops": ("W",), "colours": ("red", "green")},
+              "measure": 2 * 3600, "per_wave": 18, "drops": ("W",),
+              "default_colours": ("red", "green")},
     "mpw4": {"name": "Gold Farming", "unit": "gold/h", "reader": "gold",
-             "measure": 3600, "per_wave": 4, "drops": None, "colours": None},
+             "measure": 3600, "per_wave": 4, "drops": None,
+             "default_colours": COLOURS},
     "soul": {"name": "Soul Farming", "unit": "souls/h", "reader": "souls",
-             "measure": 3600, "per_wave": 18, "drops": None, "colours": "same"},
+             "measure": 3600, "per_wave": 18, "drops": None,
+             "default_colours": ("red",)},
 }
 MODES = tuple(PROFILES)
 # Kept for older callers: Gear Farming.
@@ -48,10 +54,20 @@ def row(table, number):
     return dict(zip(table["fields"], table["stages"][number - 1]))
 
 
-def candidates(table, highest, mode=MODE, colour=None):
-    """The stages a search of mode may farm, lowest first, at most highest.
-    colour: the soul colour of a "same" profile."""
+def wanted(colours, mode=MODE):
+    """The soul colours a search of mode farms: those asked that it knows,
+    in the game's order; its default when none is (2026-12-13: the user
+    chooses them, the mode's own list is only the default)."""
+    asked = [colour for colour in COLOURS if colour in (colours or ())]
+    return tuple(asked) or PROFILES[mode]["default_colours"]
+
+
+def candidates(table, highest, mode=MODE, colours=None):
+    """The stages a search of mode may farm, lowest first, at most highest:
+    its monsters per wave, its drops, and one of the soul colours it
+    farms."""
     profile = PROFILES[mode]
+    colours = wanted(colours, mode)
     found = []
     top = min(highest or 0, len(table["stages"]))
     for number in range(1, top + 1):
@@ -60,11 +76,7 @@ def candidates(table, highest, mode=MODE, colour=None):
             continue
         if profile["drops"] and entry["drop"] not in profile["drops"]:
             continue
-        colours = profile["colours"]
-        if colours == "same":
-            if colour is None or entry["soul_colour"] != colour:
-                continue
-        elif colours and entry["soul_colour"] not in colours:
+        if entry["soul_colour"] not in colours:
             continue
         found.append(number)
     return found
@@ -79,12 +91,12 @@ def start(stages, highest):
     return min(stages, key=lambda number: (abs(number - goal), number))
 
 
-def fresh(stages, highest, now, colour=None):
+def fresh(stages, highest, now, colours=None):
     """A new search, from start()."""
     first = start(stages, highest)
     return {"phase": "down" if first else "done", "path": [], "current": first, "best": None,
             "highest": highest, "started_at": now, "done_at": None if first else now,
-            "colour": colour, "here": blank()}
+            "colours": list(colours or ()), "here": blank()}
 
 
 def blank():

@@ -54,12 +54,15 @@ def stage_search(ports, rules, table, modes, loadouts, game, gold=None):
             search.setdefault("here", rules.blank())
         status[mode] = {
             "auto": part.get("auto", True) is not False, "search": search,
+            # The soul colours this mode's search farms (2026-12-13).
+            "colours": list(rules.wanted(part.get("colours"), mode)),
             "measures": {str(key): migrated(value) for key, value in (part.get("measures") or {}).items()
                          if migrated(value)},
             "here": rules.blank(), "last": None, "stage": None, "verified_at": None}
 
     ports.store.register("stage_search", lambda: {"modes": {
         mode: {"auto": part["auto"], "search": copy.deepcopy(part["search"]),
+               "colours": list(part["colours"]),
                "measures": copy.deepcopy(part["measures"])} for mode, part in status.items()}})
 
     def name(mode):
@@ -68,15 +71,8 @@ def stage_search(ports, rules, table, modes, loadouts, game, gold=None):
     def highest():
         return modes["state"]().get("highest")
 
-    def colour_of(number):
-        return rules.row(table, number)["soul_colour"] if number and 1 <= number <= len(table["stages"]) else None
-
     def stages(mode):
-        search = status[mode]["search"] or {}
-        colour = search.get("colour") if search else None
-        if colour is None and rules.PROFILES[mode]["colours"] == "same":
-            colour = colour_of(loadouts["stage"](mode))
-        return rules.candidates(table, highest(), mode, colour)
+        return rules.candidates(table, highest(), mode, status[mode]["colours"])
 
     def farming_stage(mode):
         """mode's stage while that mode farms, else None."""
@@ -109,7 +105,14 @@ def stage_search(ports, rules, table, modes, loadouts, game, gold=None):
         elif mode == "mpw4":
             value = values.get("gold")
         else:
-            value = (values.get("souls") or {}).get(colour_of(stage))
+            # Soul Farming measures the souls of every colour it farms: the
+            # sum of their counters, and nothing until all of them read
+            # (2026-12-13: the colours are the user's to choose).
+            row = values.get("souls") or {}
+            counts = [(row.get(colour) or {}).get("value") for colour in status[mode]["colours"]]
+            if not counts or any(type(count) is not int or count < 0 for count in counts):
+                return None
+            return sum(counts)
         value = value.get("value") if isinstance(value, dict) else value
         return value if type(value) is int and value >= 0 else None
 
@@ -233,9 +236,8 @@ def stage_search(ports, rules, table, modes, loadouts, game, gold=None):
         if search is not None and search.get("phase") == "done" and search.get("done_at") is None:
             search["done_at"] = now  # an older state: the day counts from now
         if highest() and rules.due_again(search, stages(mode), highest(), now):
-            colour = colour_of(loadouts["stage"](mode)) if rules.PROFILES[mode]["colours"] == "same" else None
             before = (search or {}).get("best_before") or (search or {}).get("best")
-            part["search"] = {**rules.fresh(rules.candidates(table, highest(), mode, colour), highest(), now, colour),
+            part["search"] = {**rules.fresh(stages(mode), highest(), now, part["colours"]),
                               "best_before": before}
             ports.log("normal", f"{name(mode)}: best stage search from {part['search']['current']}")
         wanted = (part["search"] or {}).get("current")
@@ -256,6 +258,7 @@ def stage_search(ports, rules, table, modes, loadouts, game, gold=None):
     def mode_state(mode):
         part = status[mode]
         return {"auto": part["auto"], "search": copy.deepcopy(part["search"]),
+                "colours": list(part["colours"]),
                 "measures": {key: {k: v for k, v in entry.items() if k != "runs"}
                              for key, entry in part["measures"].items()},
                 "stage": part["stage"], "counted": part["here"]["seconds"],
@@ -274,11 +277,33 @@ def stage_search(ports, rules, table, modes, loadouts, game, gold=None):
         except (ValueError, TypeError, AttributeError):
             body = None
         mode = body.get("mode", rules.MODE) if isinstance(body, dict) else None
-        if mode not in status or type(body.get("auto")) is not bool:
-            return ports.respond({"error": "mode: mpw18, mpw4 or soul; auto: true or false"}, status=400)
-        status[mode]["auto"] = body["auto"]
-        ports.log("normal", f"{name(mode)}: automatic stage {'on' if body['auto'] else 'off'}")
-        follow(mode)
+        if mode not in status:
+            return ports.respond({"error": "mode: mpw18, mpw4 or soul; auto: true or false; "
+                                           "colours: a list of red, green, blue"}, status=400)
+        part = status[mode]
+        if "colours" in body:
+            asked = body["colours"]
+            if (not isinstance(asked, list) or not asked
+                    or any(colour not in rules.COLOURS for colour in asked)):
+                return ports.respond({"error": "colours: a non-empty list of red, green, blue"}, status=400)
+            chosen = list(rules.wanted(asked, mode))
+            if chosen != part["colours"]:
+                part["colours"] = chosen
+                ports.log("normal", f"{mode}: wanted soul colours {', '.join(chosen)}")
+                # New colours: the stages and what they give change; a new
+                # search starts from the same place.
+                before = (part["search"] or {}).get("best_before") or (part["search"] or {}).get("best")
+                part["search"] = None
+                follow(mode)
+                if part["search"]:
+                    part["search"]["best_before"] = before
+                ports.store.save()
+        if "auto" in body:
+            if type(body["auto"]) is not bool:
+                return ports.respond({"error": "auto: true or false"}, status=400)
+            part["auto"] = body["auto"]
+            ports.log("normal", f"{name(mode)}: automatic stage {'on' if body['auto'] else 'off'}")
+            follow(mode)
         return ports.respond(state())
 
     async def start(app):

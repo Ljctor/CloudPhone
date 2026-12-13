@@ -116,7 +116,8 @@ python3 "$(dirname "$0")/../slayer-legend/test_soul_weapon.py" FailureScreen
   test_stage_change.ConfiguredPreset.test_a_stuck_stage_list_keeps_its_screen \
   test_stage_change.Attendance \
   test_engraving_recovery.Recovery.test_a_drop_landing_one_column_left_is_dropped_again_corrected \
-  test_stage_search.Feature.test_gold_counts_raw_when_the_scroll_was_never_read)
+  test_stage_search.Feature.test_gold_counts_raw_when_the_scroll_was_never_read \
+  test_stage_search.Feature.test_post_sets_the_wanted_colours_and_restarts_the_search)
 # Silent process loss, bounded reopen attempts, the launch deadline, and a
 # launch stuck 5 min (e.g. LOADING 99 %) force-stopped and opened again once.
 python3 -m unittest discover -s "$(dirname "$0")/../slayer-legend" -p test_launch.py -q

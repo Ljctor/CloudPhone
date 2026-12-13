@@ -14,7 +14,7 @@ let setupResponse = null;
 const search = { modes: {
   mpw18: { auto: false, search: null, unit: 'L3/h', measures: { 1069: { rate: 12.34, at: 1 } } },
   mpw4: { auto: false, search: null, unit: 'gold/h', measures: { 1095: { rate: 6.2e15, at: 1 } } },
-  soul: { auto: false, search: null, unit: 'souls/h', measures: {} } } };
+  soul: { auto: false, search: null, unit: 'souls/h', measures: {}, colours: ['red'] } } };
 let watchdogIntent = null;
 let pressListener = null; let tapListener = null;
 const api = { setting: (key) => settings[key] ?? null, addTranslations() {}, refresh() {},
@@ -36,7 +36,8 @@ const api = { setting: (key) => settings[key] ?? null, addTranslations() {}, ref
   }, post(path, body) { posts.push({ path, body });
     if (path === '/mode/setup') return setupResponse;
     if (path === '/stage-search') {
-      search.modes[body.mode].auto = body.auto;
+      if ('auto' in body) search.modes[body.mode].auto = body.auto;
+      if (body.colours) search.modes[body.mode].colours = body.colours;
       return Promise.resolve({ ok: true, body: structuredClone(search) });
     }
     return Promise.resolve({ ok: true, body: structuredClone(state) }); },
@@ -264,5 +265,26 @@ console.log('Requested mode, compact execution status and temporary destination/
     [['/stage-search', { mode: 'mpw4', auto: true }], ['/stage-search', { mode: 'soul', auto: true }]]);
   assert.equal(goldStage.value(), 'auto');
   assert.match(goldStage.choices().find((choice) => choice.value === '1095').label, /· 1095 · 6\.20E gold\/h$/);
+  // The wanted soul colours (the user, 2026-12-13): a choice per mode,
+  // posted for that mode alone; the running measure shows its progress.
+  const colours = tab('soul').options.find((option) => option.key === 'soulColours');
+  assert.ok(colours, 'a colours choice per farming mode');
+  assert.equal(colours.choices()[0].label, '🔴 Rouge');
+  const beforeColours = posts.length;
+  await ui.onSetting('soulColours', 'red,green');
+  await flush();
+  assert.deepEqual(posts.slice(beforeColours).map((post) => [post.path, post.body]),
+    [['/stage-search', { mode: 'soul', colours: ['red', 'green'] }]]);
+  search.modes.soul.colours = ['red', 'green'];
+  assert.equal(colours.value(), 'red,green');
+  const running = tab('mpw18').options.find((option) => option.label === 'Mesure en cours');
+  assert.equal(running.visible(), false, 'nothing counted yet');
+  search.modes.mpw18.counted = 3720;
+  search.modes.mpw18.measure = 7200;
+  search.modes.mpw18.stage = 1112;
+  await ui.onSetting('stage18', 'auto'); // the answer carries the fresh search
+  await flush();
+  assert.equal(running.visible(), true);
+  assert.equal(running.value(), '62 min / 120 min');
   console.log('Automatic stage for Gold and Souls: OK');
 }
