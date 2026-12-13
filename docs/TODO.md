@@ -46,6 +46,9 @@
 - [ ] See a first live gold/h and souls/h measure, and each mode's alert
   naming its best stage.
 - [ ] Attendance check closed by its X (4af2ce5): not seen live yet.
+- [ ] Engraving re-drop of a piece left off its target (b862164, 4 cancels
+  of a horizontal I since 2026-11-29): see an "Engraving drop offset" log
+  line live and the placing succeed.
 - [ ] Select Region stuck at 1088 twice (21:31, 21:33) on the way to 1099:
   calibrate on failures/stage_scroll_stuck.png once kept (78b9265).
 
