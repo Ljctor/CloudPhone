@@ -280,7 +280,16 @@ def stage_search(ports, rules, table, modes, loadouts, game, gold=None):
         if mode not in status:
             return ports.respond({"error": "mode: mpw18, mpw4 or soul; auto: true or false; "
                                            "colours: a list of red, green, blue"}, status=400)
+        # Validate the whole request before any state or loadout change.
+        if "auto" in body and type(body["auto"]) is not bool:
+            return ports.respond({"error": "auto: true or false"}, status=400)
+        asked = body.get("colours")
+        if "colours" in body and (not isinstance(asked, list) or not asked
+                                   or any(colour not in rules.COLOURS for colour in asked)):
+            return ports.respond({"error": "colours: a non-empty list of red, green, blue"}, status=400)
         part = status[mode]
+        if "auto" in body:
+            part["auto"] = body["auto"]
         if "colours" in body:
             asked = body["colours"]
             if (not isinstance(asked, list) or not asked
@@ -289,6 +298,10 @@ def stage_search(ports, rules, table, modes, loadouts, game, gold=None):
             chosen = list(rules.wanted(asked, mode))
             if chosen != part["colours"]:
                 part["colours"] = chosen
+                restart(part, part["stage"])
+                if mode == "soul":
+                    # A different sum of soul colours is a different metric.
+                    part["measures"] = {}
                 ports.log("normal", f"{mode}: wanted soul colours {', '.join(chosen)}")
                 # New colours: the stages and what they give change; a new
                 # search starts from the same place.
@@ -304,6 +317,7 @@ def stage_search(ports, rules, table, modes, loadouts, game, gold=None):
             part["auto"] = body["auto"]
             ports.log("normal", f"{name(mode)}: automatic stage {'on' if body['auto'] else 'off'}")
             follow(mode)
+        ports.store.save()
         return ports.respond(state())
 
     async def start(app):

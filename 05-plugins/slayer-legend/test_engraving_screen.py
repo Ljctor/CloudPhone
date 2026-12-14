@@ -77,6 +77,13 @@ class NativeSizes(unittest.TestCase):
         self.assertIsNone(es.level(damaged, 1))
 
 
+    def test_transition_locked_levels_64_and_65(self):
+        for fixture, index, expected in [('eg_transition_level_64', 1, 64),
+                                         ('eg_transition_level_65', 5, 65)]:
+            original = fixtures.screen(fixture)
+            self.assertEqual(es.level(original, index), expected)
+            self.assertTrue(es.locked(original, index))
+
     def test_real_level_fifty_with_wide_zero(self):
         original = fixtures.screen("eg_level_50")
         ink = es._digits_ink(original, 1)

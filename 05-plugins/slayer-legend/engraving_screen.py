@@ -134,6 +134,13 @@ DIGIT_VARIANTS[8].append(tuple(tuple(ch == "#" for ch in row) for row in
 DIGIT_VARIANTS[6].append(tuple(tuple(ch == "#" for ch in row) for row in
     ["..###", ".##..", ".#...", "#####", "##..#", "##...", "##..#", ".####"]))
 
+# Real locked Transition cards, fixtures/eg_transition_level_{64,65}:
+# neutral-text raster variants. Keep the distance and ambiguity gates.
+DIGIT_VARIANTS[6].append(tuple(tuple(ch == "#" for ch in row) for row in
+    [".###.", "##...", "#....", "####.", "#..##", "#...#", "#..##", "####."]))
+DIGIT_VARIANTS[5].append(tuple(tuple(ch == "#" for ch in row) for row in
+    ["#####", "##...", "##...", "#####", "....#", "....#", "##..#", ".####"]))
+
 # The padlock, locked, as each card's place renders it (white pixels, x 52
 # to 67 and y 1 to 13 from the card's top left; the places differ by a
 # pixel's phase: one leg can look short). Open padlocks have their own

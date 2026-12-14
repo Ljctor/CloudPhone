@@ -400,6 +400,56 @@ class Feature(unittest.TestCase):
         self.assertEqual(asyncio.run(post({"mode": "soul", "colours": ["pink"]}))[0], 400)
 
 
+class ColourTransactions(Feature):
+    def post(self, part, body):
+        import asyncio
+        from types import SimpleNamespace
+        handler = next(fn for method, path, fn in part['routes'] if method == 'POST')
+        async def payload():
+            return body
+        return asyncio.run(handler(SimpleNamespace(json=payload)))
+
+    def test_invalid_auto_cannot_mutate_colours_or_stage(self):
+        world, _, part, _ = self.build(mode='soul')
+        before = part['api']['state']()
+        stages = dict(world['stages'])
+        code, _ = self.post(part, {'mode': 'soul', 'colours': ['blue'], 'auto': 'no'})
+        self.assertEqual(code, 400)
+        self.assertEqual(part['api']['state'](), before)
+        self.assertEqual(world['stages'], stages)
+
+    def test_disabling_with_new_colours_never_moves_the_stage(self):
+        world, _, part, _ = self.build(mode='soul')
+        before = dict(world['stages'])
+        code, answer = self.post(part, {'mode': 'soul', 'auto': False, 'colours': ['blue']})
+        self.assertEqual(code, 200)
+        self.assertFalse(answer['modes']['soul']['auto'])
+        self.assertEqual(world['stages'], before)
+
+    def test_soul_colour_change_discards_incompatible_rates_and_baseline(self):
+        world, listeners, part, _ = self.build(auto=False, mode='soul')
+        self.verify(world, listeners)
+        self.farm_hour(world, listeners, 1200)
+        self.farm_hour(world, listeners, 1200, hours=0.5)
+        self.assertTrue(self.measures(part, 'soul'))
+        code, answer = self.post(part, {'mode': 'soul', 'colours': ['red', 'green']})
+        self.assertEqual(code, 200)
+        soul = answer['modes']['soul']
+        self.assertEqual(soul['measures'], {})
+        self.assertEqual(soul['counted'], 0)
+        self.verify(world, listeners)
+        self.farm_hour(world, listeners, 1200)
+        self.assertAlmostEqual(self.measures(part, 'soul')['1069']['rate'], 2400)
+
+    def test_disabling_auto_is_saved_even_without_following(self):
+        # Store registration snapshots must reflect a POST even when follow
+        # does nothing because auto is off.
+        world, _, part, _ = self.build()
+        code, answer = self.post(part, {'auto': False})
+        self.assertEqual(code, 200)
+        self.assertFalse(answer['modes']['mpw18']['auto'])
+
+
 class CleanContext(unittest.TestCase):
     """2026-12-11 21:13: stage 1129 measured inside the watchdog's re-equip;
     the next stage was set from that task, and the mode's switch inherited
