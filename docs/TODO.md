@@ -53,9 +53,12 @@
   with the counted time rising (20364c7: the scroll was unreadable on the
   parked screen); its first full measure is due about 13:15.
 - [ ] Attendance check closed by its X (4af2ce5): not seen live yet.
-- [ ] Engraving re-drop of a piece left off its target (b862164, 4 cancels
-  of a horizontal I since 2026-11-29): see an "Engraving drop offset" log
-  line live and the placing succeed.
+- [ ] Engraving re-drop of a piece left off its target: b862164 learned
+  the offset after the correction drag and blocked Gear Farming
+  2026-12-17 03:26-11:40; df44b78 learns it from the drop (new state key).
+  See a live re-drop succeed.
+- [ ] Closed Mine floor list left open by the user (2026-12-17 15:20):
+  farming leaves it by its back arrow (e8613fb); not seen live yet.
 - [ ] Select Region stuck at 1088 twice (21:31, 21:33) on the way to 1099:
   calibrate on failures/stage_scroll_stuck.png once kept (78b9265).
 
