@@ -476,8 +476,66 @@ class Recovery(unittest.IsolatedAsyncioTestCase):
         self.assert_complete(game)
         offsets = [text for text in logged if text.startswith('Engraving drop offset')]
         self.assertTrue(offsets)
-        kept = ports.store.sections['engraving_drop_offsets']()
+        kept = ports.store.sections['engraving_drop_offsets_v2']()
         self.assertTrue(kept and all(value == [0, -1] for value in kept.values()), kept)
+
+    async def test_the_offset_is_learned_on_the_drop_not_after_the_correction(self):
+        # 2026-12-17 03:26-11:40: the drop landed off its target, the
+        # correction drag then moved the I one row up (still wrong), and the
+        # offset was learned from that moved position ([-2, 0]): every
+        # re-drop fell further off, 9 cancels, Gear Farming blocked.
+        game = sw.vision_game(screen='engraving', pieces={})
+        apply = game.apply
+
+        moves = [0]
+
+        def is_i():
+            preview = game.state['engraving'].get('preview')
+            return bool(preview) and game.state['engraving']['cards'][preview['card']]['shape'] == 'I'
+
+        def wrong(screen, action, point, end=None):
+            if action == 'move' and is_i():
+                # Live: the first correction drag moved the I one row up
+                # (still off), later drags changed nothing.
+                moves[0] += 1
+                if moves[0] == 1:
+                    preview = game.state['engraving']['preview']
+                    preview['cells'] = [(r - 1, c) for r, c in preview['cells']]
+                    row, col = preview['pivot']
+                    preview['pivot'] = (row - 1, col)
+                return
+            apply(screen, action, point, end)
+            if action == 'drag_piece' and is_i():
+                moves[0] = 0
+                preview = game.state['engraving']['preview']
+                preview['cells'] = [(r, c - 1) for r, c in preview['cells']]
+                row, col = preview['pivot']
+                preview['pivot'] = (row, col - 1)
+
+        tracked = wrong
+        game.apply = tracked
+        setup, ports = self.setup_for(game)
+        logged = []
+        log = ports.log
+        ports.log = lambda level, text: (logged.append(text), log(level, text))
+        _, result = await self.apply(setup, game)
+        kept = ports.store.sections['engraving_drop_offsets_v2']()
+        self.assertTrue(kept, logged)
+        self.assertTrue(all(value == [0, -1] for value in kept.values()),
+                        f'the drop was one column left, never the corrected position: {kept}')
+        self.assertTrue(result['ok'], result)
+        self.assert_complete(game)
+
+    async def test_an_old_wrong_offset_is_never_read(self):
+        game = sw.vision_game(screen='engraving', pieces={})
+        saved = {'engraving_drop_offsets': {'I:[[0, 0], [0, 1], [0, 2], [0, 3]]': [-2, 0]}}
+        setup, ports = self.setup_for(game)
+        ports.store.saved.update(saved)
+        setup, ports = self.setup_for(game)
+        ports.store.saved.update(saved)
+        _, result = await self.apply(setup, game)
+        self.assertTrue(result['ok'], result)
+        self.assert_complete(game)
 
     async def test_an_unreadable_card_keeps_its_screen(self):
         # 11-27: card #6 unreadable for hours, no screen to calibrate on.

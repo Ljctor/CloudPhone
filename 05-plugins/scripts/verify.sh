@@ -116,6 +116,8 @@ python3 "$(dirname "$0")/../slayer-legend/test_soul_weapon.py" FailureScreen
   test_stage_change.ConfiguredPreset.test_a_stuck_stage_list_keeps_its_screen \
   test_stage_change.Attendance \
   test_engraving_recovery.Recovery.test_a_drop_landing_one_column_left_is_dropped_again_corrected \
+  test_engraving_recovery.Recovery.test_the_offset_is_learned_on_the_drop_not_after_the_correction \
+  test_engraving_recovery.Recovery.test_an_old_wrong_offset_is_never_read \
   test_stage_search.Feature.test_gold_counts_raw_when_the_scroll_was_never_read \
   test_stage_search.Feature.test_post_sets_the_wanted_colours_and_restarts_the_search \
   test_stage_search.ColourTransactions \

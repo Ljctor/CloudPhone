@@ -99,11 +99,16 @@ def engraving_setup(ports, screen, rules, helpers, wait_for, back_on, switch=lam
     # 2026-12-13: a horizontal I always landed one column left, the
     # preview's correction drag never moved it right, and the placing was
     # cancelled (4 times, 02:29 on Transition).
+    # 2026-12-17: the first version learned the offset AFTER the correction
+    # drag (which moves the piece), stored a wrong one ([-2, 0] for a piece
+    # one column off) and blocked Gear Farming 03:26-11:40. The offset is
+    # now measured on the drop's own landing, before any move, and kept
+    # under a new key: the old wrong value is never read again.
     drop_offsets = {str(key): list(value) for key, value in
-                    (ports.store.saved.get("engraving_drop_offsets") or {}).items()
+                    (ports.store.saved.get("engraving_drop_offsets_v2") or {}).items()
                     if isinstance(value, list) and len(value) == 2
                     and all(type(v) is int and abs(v) <= rules_redrop_most() for v in value)}
-    ports.store.register("engraving_drop_offsets", lambda: dict(drop_offsets))
+    ports.store.register("engraving_drop_offsets_v2", lambda: dict(drop_offsets))
 
     def drop_key(shape, cells):
         return f"{shape}:{json.dumps(rules.normalised([tuple(c) for c in cells]))}"
@@ -471,12 +476,41 @@ def engraving_setup(ports, screen, rules, helpers, wait_for, back_on, switch=lam
             # mix an inventory drop with a preview drag, another orientation,
             # or a different cube picked up relative to the piece's anchor.
             responses, sent_moves = {}, set()
+            # Where the drop itself landed (rotated, before any move): the
+            # only position a drop offset may be learned from.
+            landed = [None]
             pending_move = None
             motion_error = None
             # One move per placement may start from an ambiguous position.
             blind = [False]
             origin = screen.cell_centre(0, 0)
             diagonal = screen.cell_centre(1, 1)
+
+            def redrop_shift():
+                """How far the drop itself landed off its target (rows,
+                cols), when it may still be dropped again; else None."""
+                return rules.translation(landed[0], cells) if landed[0] is not None and again else None
+
+            async def redrop(shot, found, current):
+                """The correction drag did not bring the piece onto its
+                target (2026-11-29 to 2026-12-17, a horizontal I off by one
+                column): cancel, drop again from the inventory with the
+                drop's own offset taken off, kept for the next drops."""
+                shift = redrop_shift()
+                learned = [offset[0] + shift[0], offset[1] + shift[1]]
+                ports.log("normal", "Engraving drop offset: " + json.dumps({
+                    "weapon_id": entry["id"], "card": index + 1, "shape": card["shape"],
+                    "target": [list(cell) for cell in cells], "landed": [list(cell) for cell in landed[0]],
+                    "after_correction": [list(cell) for cell in current] if current is not None else None,
+                    "offset": learned}, sort_keys=True, separators=(",", ":")))
+                await tap(shot, "soul_weapon_engraving_preview", "cancel", found["cancel"], verified=True)
+                _, closed = await wait_for(lambda s: not screen.bar(s))
+                if not closed:
+                    raise Stop("gravure : aperçu non fermé")
+                if all(abs(v) <= rules_redrop_most() for v in learned):
+                    drop_offsets[key_drop] = learned
+                    ports.store.save()
+                return await place(index, cells, card, again=False)
 
             def grid_endpoint(point):
                 return ((point[1] - origin[1]) / (diagonal[1] - origin[1]),
@@ -557,25 +591,8 @@ def engraving_setup(ports, screen, rules, helpers, wait_for, back_on, switch=lam
                                   and (known_response is None or all(
                                       abs(a - b) < 1e-6 for a, b in zip(
                                           known_response["endpoint_offset"], response["endpoint_offset"]))))
-                    shift = rules.translation(current, cells) if current is not None and again else None
-                    if not compatible and shift is not None:
-                        # The correction drag did not move it (2026-11-29 to
-                        # 2026-12-13, a horizontal I one column left): cancel
-                        # and drop again from the inventory with the offset
-                        # taken off, kept for the next drops.
-                        learned = [offset[0] + shift[0], offset[1] + shift[1]]
-                        ports.log("normal", "Engraving drop offset: " + json.dumps({
-                            "weapon_id": entry["id"], "card": index + 1, "shape": card["shape"],
-                            "target": [list(cell) for cell in cells], "landed": [list(cell) for cell in current],
-                            "offset": learned}, sort_keys=True, separators=(",", ":")))
-                        await tap(shot, "soul_weapon_engraving_preview", "cancel", found["cancel"], verified=True)
-                        _, closed = await wait_for(lambda s: not screen.bar(s))
-                        if not closed:
-                            raise Stop("gravure : aperçu non fermé")
-                        if all(abs(v) <= rules_redrop_most() for v in learned):
-                            drop_offsets[key_drop] = learned
-                            ports.store.save()
-                        return await place(index, cells, card, again=False)
+                    if not compatible and redrop_shift() is not None:
+                        return await redrop(shot, found, current)
                     if not compatible:
                         motion_error = "preview drag response incompatible or position not stable"
                         step = ("cancel", ports.t("Erreur : {error}", error=motion_error))
@@ -588,6 +605,8 @@ def engraving_setup(ports, screen, rules, helpers, wait_for, back_on, switch=lam
                     await ports.clock.sleep(0.3)
                 elif step[0] == "move":
                     current = rules.unique_preview_cells(under, now, base, turns)
+                    if landed[0] is None and not sent_moves and not blind[0] and current is not None:
+                        landed[0] = tuple(map(tuple, current))
                     if current is None:
                         # The game lands a dragged preview by its release
                         # point (the lower-left anchor, hold_point), not by
@@ -629,6 +648,9 @@ def engraving_setup(ports, screen, rules, helpers, wait_for, back_on, switch=lam
                     destination = screen.cell_centre(*endpoint)
                     signature = (current, pickup, tuple(round(v, 9) for v in endpoint))
                     contains = getattr(ports, "move_contains", None)
+                    if signature in sent_moves and redrop_shift() is not None:
+                        # The same drag again would change nothing: drop again.
+                        return await redrop(shot, found, current)
                     if (signature in sent_moves or not callable(contains)
                             or not contains("soul_weapon_engraving_preview", "move", destination)):
                         motion_error = "preview drag made no progress or endpoint is outside the calibrated move area"
