@@ -139,6 +139,9 @@ class Game:
         s = self.state
         if screen in ("quit_dialog", "attendance") and move == "close":
             s["screen"] = "battle"
+        elif screen == "mine_list" and move == "back":
+            # Back to Adventure's Dungeon map: the battle with its panel.
+            s.update(screen="battle", panel="adventure_map")
         elif move == "close" and screen != "stage_select" and screen != "battle_settings":
             s["panel"] = None
         elif move == "close" and screen == "stage_select":
@@ -780,6 +783,45 @@ class Attendance(unittest.TestCase):
         self.assertEqual(model.screens.look(shot)["screen"], "attendance")
         self.assertNotEqual(model.screens.look(model.screen("attendance_title_480"))["screen"], "attendance",
                             "every landmark is needed")
+
+
+class MineList(unittest.TestCase):
+    """2026-12-17 15:20: the user left the Closed Mine's floor list open;
+    Gear Farming read an unknown screen, « panneau non reconnu », and stayed
+    blocked. Its red back arrow, then the Adventure panel closed, then
+    farming."""
+
+    def build(self, game):
+        fake_mine = SimpleNamespace(floor_list=lambda shot: shot[2]["screen"] == "mine_list",
+                                    area_popup=lambda shot: False, feather_popup=lambda shot: False)
+        part = feature.stage_change(game.ports(), *readers(game), rules, TABLE, mine=fake_mine)
+        return part
+
+    def test_its_back_arrow_then_the_panel_and_farming_goes_on(self):
+        game = Game(stage=915, preset="III", screen="mine_list")
+        part = self.build(game)
+        answer = asyncio.run(part["api"]["farm"](915, "III", "mpw4"))
+        self.assertEqual(answer["result"], "done", answer)
+        self.assertIn(("mine_list", "back"), game.moves)
+        self.assertNotIn(("mine_list", "floor"), game.moves)
+        self.assertEqual(game.state["panel"], None)
+
+    def test_the_menu_recovery_knows_it(self):
+        game = Game(stage=915, preset="III", screen="mine_list")
+        part = self.build(game)
+        self.assertEqual(part["api"]["menu_recovery_key"](game.snapshot()), "mine_list")
+
+    def test_a_floor_is_never_allowed_from_here(self):
+        seen = {"look": {"screen": "unknown"}}
+        self.assertIsNone(nav.guard("mine_list", "back", *feature.MINE_LIST_BACK, verified=True, seen=seen))
+
+    def test_the_real_capture_reads_as_the_floor_list(self):
+        import mine
+        import test_screen_model as model
+        shot = model.screen("mine_list_title_480", "mine_list_floors_480")
+        self.assertTrue(mine.floor_list(shot))
+        self.assertFalse(mine.area_popup(shot))
+        self.assertFalse(mine.floor_list(model.screen("mine_list_floors_480")), "the title is needed")
 
 
 class BondStep(unittest.TestCase):

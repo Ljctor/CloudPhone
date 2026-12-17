@@ -443,5 +443,7 @@
   "fermer « Exit game »": "close \"Exit game\"",
   "fermeture de « Exit game » non confirmée": "closing \"Exit game\" not confirmed",
   "fermer « Attendance check »": "close \"Attendance check\"",
-  "fermeture de « Attendance check » non confirmée": "closing \"Attendance check\" not confirmed"
+  "fermeture de « Attendance check » non confirmée": "closing \"Attendance check\" not confirmed",
+  "quitter la liste de la Mine fermée": "leave the Closed Mine's floor list",
+  "sortie de la liste de la Mine fermée non confirmée": "leaving the Closed Mine's floor list not confirmed"
 }

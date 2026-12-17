@@ -115,6 +115,7 @@ python3 "$(dirname "$0")/../slayer-legend/test_soul_weapon.py" FailureScreen
   test_resource_refresh.ResourceRefresh.test_gear_farming_reads_the_l3_weapons_first_even_short_of_time \
   test_stage_change.ConfiguredPreset.test_a_stuck_stage_list_keeps_its_screen \
   test_stage_change.Attendance \
+  test_stage_change.MineList \
   test_engraving_recovery.Recovery.test_a_drop_landing_one_column_left_is_dropped_again_corrected \
   test_engraving_recovery.Recovery.test_the_offset_is_learned_on_the_drop_not_after_the_correction \
   test_engraving_recovery.Recovery.test_an_old_wrong_offset_is_never_read \

@@ -113,7 +113,8 @@ def setup(context):
                                                    write_png=feature("soul_weapon").write_png,
                                                    bond={"setup": feature("bond_setup").bond_setup,
                                                          "reader": module("bond"),
-                                                         "every": feature("bond_setup").BOND_EVERY})
+                                                         "every": feature("bond_setup").BOND_EVERY},
+                                                   mine=module("mine"))
     mode = feature("mode").mode(ports, feature("mode_rules"), timer, values, mine["api"], screens,
                                 module("gold_scroll"), engraving["api"], farming["api"], feature("mode_setup").mode_setup, launch["api"])
     farming["api"]["bind_agent_context"](lambda: mode["api"]["state"]()["mode"] == "agent"

@@ -104,6 +104,10 @@ BATTLE_RETURN = (0.5, 0.18)
 QUEST_CLOSE = (0.895, 0.183)
 # The game's « Exit game » dialog's grey X (navigation.json quit_dialog/close).
 QUIT_DIALOG_CLOSE = (0.9, 0.498)
+# The Closed Mine's floor list: its red back arrow (navigation.json
+# mine_list/back). 2026-12-17 15:20: the user left the list open after
+# playing; Gear Farming read an unknown screen and stayed blocked.
+MINE_LIST_BACK = (0.11, 0.96)
 # The game's daily « Attendance check »'s red X (navigation.json
 # attendance/close); Claim is the user's.
 ATTENDANCE_CLOSE = (0.5, 0.808)
@@ -164,7 +168,7 @@ def kept_switches(saved):
     return {name: "real" if saved.get(name) == "real" else "plan" for name in SWITCHES}
 
 
-def stage_change(ports, screens, select, controls, rules, table, soul=None, write_png=None, bond=None):
+def stage_change(ports, screens, select, controls, rules, table, soul=None, write_png=None, bond=None, mine=None):
     """select: stage_select.py; controls: battle_controls.py; table:
     stages.json; soul: {feature (features/soul_weapon.py's soul_weapon),
     reader, rules, table, loadout, engraving} for the soul weapon step
@@ -274,6 +278,15 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None, writ
         except (TypeError, KeyError, IndexError):
             return False
 
+    def mine_list(shot):
+        """The Closed Mine's floor list with no pop-up over it (mine.py's
+        readers), outside the mine mode's own route."""
+        try:
+            return bool(mine and mine.floor_list(shot) and not mine.area_popup(shot)
+                        and not mine.feather_popup(shot))
+        except (TypeError, KeyError, IndexError, AttributeError):
+            return False
+
     def battle_or_panel(shot):
         """"plain", the open panel's tab, "saver", "parked" (the Soul
         Weapon screen), or None (another screen)."""
@@ -288,6 +301,8 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None, writ
         if model.get("screen") == "attendance":
             # The game's daily « Attendance check » (2026-12-13 00:00).
             return "attendance"
+        if mine_list(shot):
+            return "mine_list"
         if getattr(screens, "memory_tree", lambda image: False)(shot):
             return "memory_tree"
         if getattr(screens, "latent_power", lambda image: False)(shot):
@@ -379,6 +394,17 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None, writ
                                       accept=lambda value: value not in (None, "quit_dialog"))
             if seen in (None, "quit_dialog"):
                 raise Stop("fermeture de « Exit game » non confirmée")
+        if seen == "mine_list":
+            if not may_tap:
+                raise Plan("quitter la liste de la Mine fermée")
+            # Its red back arrow only, never a floor row; then the exposed
+            # screen must be recognised before any further move.
+            await tap(shot, "mine_list", "back", MINE_LIST_BACK, verified=True,
+                      seen={"look": await ports.analyse(screens.look, shot)})
+            shot, seen = await settle(battle_or_panel, timeout=10.0,
+                                      accept=lambda value: value not in (None, "mine_list"))
+            if seen in (None, "mine_list"):
+                raise Stop("sortie de la liste de la Mine fermée non confirmée")
         if seen == "attendance":
             if not may_tap:
                 raise Plan("fermer « Attendance check »")
@@ -857,6 +883,8 @@ def stage_change(ports, screens, select, controls, rules, table, soul=None, writ
             return "quit_dialog"
         if seen.get("screen") == "attendance":
             return "attendance"
+        if mine_list(shot):
+            return "mine_list"
         if seen.get("screen") in ("latent_power", "memory_tree"):
             panel = seen["screen"]
             return panel if getattr(screens, panel, lambda image: False)(shot) else None
